@@ -1,7 +1,7 @@
 {
   "name": "chess-helper",
   "productName": "Chess Helper",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Analizador de partidas y bots de ajedrez con Stockfish local",
   "author": "Arzatar",
   "license": "GPL-3.0-or-later",
