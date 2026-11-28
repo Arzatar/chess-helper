@@ -34,7 +34,34 @@ jobs:
       - name: Descargar Stockfish (última versión oficial)
         run: npm run setup
 
-      - name: Armar y publicar el instalador
-        run: npx electron-builder --publish always
+      # La versión se crea antes como borrador: si electron-builder la crea él mismo, sube los
+      # archivos en paralelo y puede crearla dos veces (pasó en la v1.1.1), dejando el instalador
+      # y su .blockmap repartidos. Además, nadie ve la versión hasta que esté completa.
+      - name: Crear la versión en borrador
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat > notas.md <<EOF
+          **Primera vez:** descarga \`ChessHelper-Setup-${GITHUB_REF_NAME#v}.exe\` y ábrelo. Si Windows muestra "Windows protegió su PC", haz clic en "Más información" y luego en "Ejecutar de todas formas".
+
+          **Si ya la tienes instalada:** no hace falta descargar nada; la app se actualiza sola.
+          EOF
+          gh release create "$GITHUB_REF_NAME" --draft --title "Chess Helper ${GITHUB_REF_NAME#v}" --notes-file notas.md --generate-notes
+
+      - name: Armar el instalador y subirlo al borrador
+        run: npx electron-builder --publish always -c.publish.releaseType=draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar la versión
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          assets=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '[.assets[].name] | join(" ")')
+          echo "Archivos: $assets"
+          for f in "ChessHelper-Setup-${GITHUB_REF_NAME#v}.exe" "ChessHelper-Setup-${GITHUB_REF_NAME#v}.exe.blockmap" latest.yml; do
+            if [[ " $assets " != *" $f "* ]]; then echo "::error::Falta $f en la versión"; exit 1; fi
+          done
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
