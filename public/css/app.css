@@ -258,6 +258,9 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 .comment .detail b { color: var(--text); }
 .comment .evals { margin-left: auto; font-size: 12px; color: var(--muted); font-weight: 400; }
 .comment .line { color: var(--muted); font-size: 13px; }
+.comment .why { line-height: 1.45; padding-left: 9px; border-left: 3px solid var(--line); }
+.comment .why.bad { border-left-color: #fa412d; }
+.comment .why.better, .comment .why.good { border-left-color: #81b64c; }
 
 /* Gráfica */
 .graph-card { padding: 0; overflow: hidden; }

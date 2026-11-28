@@ -19,6 +19,7 @@ La app **se actualiza sola**. Al abrirla (y cada 4 horas si queda abierta) busca
 - **Analizar**: evaluación en vivo, varias líneas del motor, flechas y barra de evaluación. Haz clic en cualquier jugada de una línea para explorarla.
 - **Importar**: trae tus partidas de chess.com o Lichess con solo tu nombre de usuario, o pega un PGN o un FEN.
 - **Revisar partida**: clasifica cada jugada como chess.com (Brillante, Genial, Mejor, Excelente, Bien, Libro, Imprecisión, Error, Omisión, Error grave), calcula la precisión de cada jugador, reconoce la apertura y dibuja una gráfica de ventaja. "Ver línea" muestra lo que había que jugar.
+- **Por qué**: en cada imprecisión, error u omisión explica qué salió mal y qué conseguía la mejor jugada, con la línea concreta: "Dejas el caballo de g5 sin defensa: 4...Ng5 5.Bxg5", "Permite mate en 2", "Permites que el rival corone un peón", "La mejor era R1e7#: da mate en 1". Las explicaciones salen de las líneas que calcula Stockfish; cuando no hay una causa concreta (algo de posición), lo dice con la evaluación.
 - **Jugar contra bots**: desde ~400 de Elo hasta la fuerza máxima de Stockfish, o un Elo exacto. Incluye pistas, deshacer y "Analizar partida" al terminar.
 
 Atajos: ← → para moverte por las jugadas, ↑ ↓ para ir al inicio o al final, F para girar el tablero, y la rueda del ratón sobre el tablero.

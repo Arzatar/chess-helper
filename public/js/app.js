@@ -3,6 +3,7 @@ import { Chessground } from 'chessground';
 import { EngineClient } from './engine.js';
 import { winPct, formatScore, analyzeGame, CLASSES, CLASS_ORDER } from './eval.js';
 import { classIcon } from './icons.js';
+import { explainMove } from './explain.js';
 
 const $ = id => document.getElementById(id);
 const START_FEN = new Chess().fen();
@@ -470,11 +471,19 @@ function renderComment() {
     const lost = cpAfter <= -9000 ? 'permitir un mate' : `perder ${((cpBefore - cpAfter) / 100).toFixed(1)} peones`;
     html += `<div class="line">${cpBefore > 0 ? 'Ya ibas ganando' : 'La posición ya estaba perdida'} (${formatScore(before)}), así que ${lost} casi no cambia el resultado.</div>`;
   }
+  // Por qué: causas concretas sacadas de las líneas del motor (pieza sin defensa, mate, material…)
+  const why = explainMove({ fenBefore, uci: m.uci, color: m.color, cls: inf.cls, before: S.review.results[i], after: S.review.results[i + 1] });
+  if (why.good) html += `<div class="why good"><b>${esc(m.san)}</b> ${esc(why.good)}.</div>`;
+  if (why.bad) html += `<div class="why bad">${esc(why.bad)}</div>`;
   if (inf.best && inf.best !== m.uci && inf.cls !== 'book') {
     const line = pvToSan(fenBefore, inf.bestPv || [inf.best], 10);
-    html += `<div class="detail">La mejor era <b>${line[0]?.san ?? inf.best}</b></div>
-      <div class="line">${line.map(x => `${x.prefix} ${x.san}`).join(' ')}
-      <button class="ghost small" id="btnShowLine">Ver línea ▶</button></div>`;
+    const bestSan = line[0]?.san ?? inf.best;
+    html += why.better
+      ? `<div class="why better">La mejor era <b>${esc(bestSan)}</b>: ${esc(why.better)}.</div>
+        <div class="line"><button class="ghost small" id="btnShowLine">Ver línea ▶</button></div>`
+      : `<div class="detail">La mejor era <b>${esc(bestSan)}</b></div>
+        <div class="line">${line.map(x => `${x.prefix} ${x.san}`).join(' ')}
+        <button class="ghost small" id="btnShowLine">Ver línea ▶</button></div>`;
   }
   card.innerHTML = html;
   card.classList.remove('hidden');
