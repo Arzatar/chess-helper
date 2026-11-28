@@ -47,17 +47,18 @@ export function formatScore(score, decimals = 2) {
   return (v > 0 ? '+' : '') + v.toFixed(decimals);
 }
 
+// Los íconos de cada categoría están en icons.js
 export const CLASSES = {
-  brilliant:  { label: 'Brillante',   symbol: '!!', color: '#26c2a3', verb: 'es brillante' },
-  great:      { label: 'Genial',      symbol: '!',  color: '#5c8bb0', verb: 'es genial (la única buena)' },
-  best:       { label: 'Mejor',       symbol: '★',  color: '#81b64c', verb: 'es la mejor jugada' },
-  excellent:  { label: 'Excelente',   symbol: '👍', color: '#96bc4b', verb: 'es excelente' },
-  good:       { label: 'Bien',        symbol: '✓',  color: '#96af8b', verb: 'está bien' },
-  book:       { label: 'Libro',       symbol: '📖', color: '#a88865', verb: 'es teoría de apertura' },
-  inaccuracy: { label: 'Imprecisión', symbol: '?!', color: '#f7c631', verb: 'es una imprecisión' },
-  mistake:    { label: 'Error',       symbol: '?',  color: '#ffa459', verb: 'es un error' },
-  miss:       { label: 'Omisión',     symbol: '✕',  color: '#ff7769', verb: 'es una omisión' },
-  blunder:    { label: 'Error grave', symbol: '??', color: '#fa412d', verb: 'es un error grave' },
+  brilliant:  { label: 'Brillante',   color: '#26c2a3', verb: 'es brillante' },
+  great:      { label: 'Genial',      color: '#5c8bb0', verb: 'es genial (la única buena)' },
+  best:       { label: 'Mejor',       color: '#81b64c', verb: 'es la mejor jugada' },
+  excellent:  { label: 'Excelente',   color: '#96bc4b', verb: 'es excelente' },
+  good:       { label: 'Bien',        color: '#96af8b', verb: 'está bien' },
+  book:       { label: 'Libro',       color: '#a88865', verb: 'es teoría de apertura' },
+  inaccuracy: { label: 'Imprecisión', color: '#f7c631', verb: 'es una imprecisión' },
+  mistake:    { label: 'Error',       color: '#ffa459', verb: 'es un error' },
+  miss:       { label: 'Omisión',     color: '#ff7769', verb: 'es una omisión' },
+  blunder:    { label: 'Error grave', color: '#fa412d', verb: 'es un error grave' },
 };
 export const CLASS_ORDER = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 const SEVERITY = ['inaccuracy', 'mistake', 'blunder'];

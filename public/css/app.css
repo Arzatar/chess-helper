@@ -230,7 +230,7 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 .progress span { position: relative; display: block; text-align: center; line-height: 22px; font-size: 12px; font-weight: 600; }
 
 /* Resumen */
-#summaryCard .opening { color: #cfcac3; font-size: 13px; text-align: center; margin-bottom: 10px; }
+#summaryCard .opening { display: flex; align-items: center; justify-content: center; gap: 6px; color: #cfcac3; font-size: 13px; margin-bottom: 10px; }
 .summary-players { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px 10px; align-items: center; }
 .summary-players .who { font-weight: 600; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .summary-players .acc-box { text-align: center; font-size: 26px; font-weight: 800; padding: 6px 0; border-radius: 6px; }
@@ -243,23 +243,17 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 .summary-table td.count { font-weight: 700; font-size: 15px; width: 25%; }
 
 .badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
+  display: inline-block;
+  width: 18px;
   height: 18px;
-  padding: 0 3px;
-  border-radius: 9px;
-  font-size: 11px;
-  font-weight: 800;
-  color: #fff;
   flex-shrink: 0;
+  line-height: 0;
 }
 
 /* Comentario de jugada */
 .comment { display: flex; flex-direction: column; gap: 6px; }
 .comment .title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
-.comment .title .badge { height: 22px; min-width: 22px; border-radius: 11px; font-size: 13px; }
+.comment .title .badge { width: 22px; height: 22px; }
 .comment .detail { color: #cfcac3; }
 .comment .detail b { color: var(--text); }
 .comment .evals { margin-left: auto; font-size: 12px; color: var(--muted); font-weight: 400; }

@@ -2,6 +2,7 @@ import { Chess, validateFen } from 'chess.js';
 import { Chessground } from 'chessground';
 import { EngineClient } from './engine.js';
 import { winPct, formatScore, analyzeGame, CLASSES, CLASS_ORDER } from './eval.js';
+import { classIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
 const START_FEN = new Chess().fen();
@@ -92,7 +93,7 @@ function gameOverText(c) {
 }
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-const badge = cls => `<span class="badge" style="background:${CLASSES[cls].color}" title="${CLASSES[cls].label}">${CLASSES[cls].symbol}</span>`;
+const badge = cls => `<span class="badge" title="${CLASSES[cls].label}">${classIcon(cls)}</span>`;
 
 function toast(text, ms = 2600) {
   const t = $('toast');
@@ -150,11 +151,9 @@ function updateBoard() {
   updateShapes();
 }
 
+// Ícono sobre la esquina superior derecha de la casilla (la casilla mide 100×100)
 function badgeSvg(cls) {
-  const { color, symbol } = CLASSES[cls];
-  const size = symbol.length > 1 ? 30 : 36;
-  return `<g><circle cx="84" cy="16" r="19" fill="${color}" stroke="#fff" stroke-width="3"/>` +
-    `<text x="84" y="16" text-anchor="middle" dominant-baseline="central" font-size="${size}" font-weight="800" fill="#fff" font-family="Segoe UI, sans-serif">${symbol}</text></g>`;
+  return classIcon(cls, { size: 42, x: 63, y: -5 });
 }
 
 function updateShapes() {
@@ -441,7 +440,7 @@ function renderSummary() {
   card.classList.remove('hidden');
   const opening = S.review.analysis?.opening;
   card.innerHTML = `
-    ${opening ? `<div class="opening">📖 ${esc(opening)}</div>` : ''}
+    ${opening ? `<div class="opening">${badge('book')} ${esc(opening)}</div>` : ''}
     <div class="summary-players">
       <div class="who">${esc(headerName(h, 'White'))}</div><div></div><div class="who">${esc(headerName(h, 'Black'))}</div>
       <div class="acc-box white">${st.w.accuracy?.toFixed(1) ?? '–'}</div><div class="label">Precisión</div><div class="acc-box black">${st.b.accuracy?.toFixed(1) ?? '–'}</div>
