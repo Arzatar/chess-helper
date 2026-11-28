@@ -49,8 +49,10 @@ jobs:
           EOF
           gh release create "$GITHUB_REF_NAME" --draft --title "Chess Helper ${GITHUB_REF_NAME#v}" --notes-file notas.md --generate-notes
 
+      # En bash: PowerShell partía "-c.publish..." en dos argumentos y electron-builder lo leía como archivo
       - name: Armar el instalador y subirlo al borrador
-        run: npx electron-builder --publish always -c.publish.releaseType=draft
+        shell: bash
+        run: npx electron-builder --publish always --config.publish.releaseType=draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
