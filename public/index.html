@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chess Helper</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♞</text></svg>">
+  <link rel="stylesheet" href="/vendor/chessground/assets/chessground.base.css">
+  <link rel="stylesheet" href="/vendor/chessground/assets/chessground.brown.css">
+  <link rel="stylesheet" href="/vendor/chessground/assets/chessground.cburnett.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script type="importmap">
+    { "imports": {
+      "chess.js": "/vendor/chess.js/chess.js",
+      "chessground": "/vendor/chessground/dist/chessground.js"
+    } }
+  </script>
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-icon">♞</span> Chess Helper <small class="app-version" id="appVersion"></small></div>
+    <nav class="tabs">
+      <button data-mode="analysis" class="active">Analizar</button>
+      <button data-mode="play">Jugar contra bots</button>
+    </nav>
+    <div class="engine-status" id="engineStatus" title="Stockfish usa solo lo que tu PC tiene libre, con prioridad baja"><span class="dot"></span><span>Conectando…</span></div>
+    <select id="maxCpu" class="cpu-limit" title="Máximo de CPU que puede usar Stockfish, aunque el PC esté libre">
+      <option value="0.5">Máx. 50% CPU</option>
+      <option value="0.75" selected>Máx. 75% CPU</option>
+      <option value="0.9">Máx. 90% CPU</option>
+    </select>
+  </header>
+
+  <main class="layout">
+    <section class="board-area">
+      <div class="player-tag" id="tagTop"></div>
+      <div class="board-row">
+        <div class="evalbar" id="evalbar">
+          <div class="evalbar-fill" id="evalFill"></div>
+          <span class="evalbar-label" id="evalLabel"></span>
+        </div>
+        <div class="board-wrap">
+          <div id="board"></div>
+          <div id="promo" class="promo hidden"></div>
+        </div>
+      </div>
+      <div class="player-tag" id="tagBottom"></div>
+      <div class="board-controls">
+        <button id="btnFirst" title="Inicio (↑)">⏮</button>
+        <button id="btnPrev" title="Anterior (←)">◀</button>
+        <button id="btnNext" title="Siguiente (→)">▶</button>
+        <button id="btnLast" title="Final (↓)">⏭</button>
+        <button id="btnFlip" title="Girar tablero (F)">⇅</button>
+      </div>
+    </section>
+
+    <!-- ===== Panel de análisis ===== -->
+    <aside class="panel" id="panelAnalysis">
+      <div class="card engine-card">
+        <div class="card-head">
+          <label class="switch" title="Encender/apagar motor">
+            <input type="checkbox" id="engineToggle" checked><span></span>
+          </label>
+          <div class="engine-title">
+            <strong id="engineName">Stockfish</strong>
+            <small id="engineMeta">—</small>
+          </div>
+          <div class="engine-opts">
+            <select id="multipv" title="Número de líneas">
+              <option value="1">1 línea</option>
+              <option value="2">2 líneas</option>
+              <option value="3" selected>3 líneas</option>
+              <option value="5">5 líneas</option>
+            </select>
+            <select id="liveDepth" title="Profundidad máxima">
+              <option value="24">Prof. 24</option>
+              <option value="30" selected>Prof. 30</option>
+              <option value="40">Prof. 40</option>
+              <option value="">Infinito</option>
+            </select>
+          </div>
+        </div>
+        <div id="pvLines" class="pv-lines"></div>
+      </div>
+
+      <div class="card">
+        <div class="btn-row">
+          <button id="btnImport" class="primary">⤓ Importar</button>
+          <button id="btnReview">Revisar partida</button>
+          <select id="reviewDepth" title="Profundidad de la revisión">
+            <option value="16">Rápida</option>
+            <option value="20" selected>Normal</option>
+            <option value="24">Profunda</option>
+          </select>
+          <button id="btnNew" class="ghost" title="Tablero nuevo">Nuevo</button>
+        </div>
+        <div id="reviewProgress" class="progress hidden"><div class="bar"></div><span></span></div>
+      </div>
+
+      <div class="card comment hidden" id="commentCard"></div>
+      <div class="card graph-card hidden" id="graphCard"><svg id="graph"></svg></div>
+
+      <div class="card moves-card">
+        <div class="moves-head">
+          <span id="gameTitle">Partida</span>
+          <button id="btnCopyPgn" class="ghost small" title="Copiar PGN">Copiar PGN</button>
+        </div>
+        <div id="moveList" class="move-list"></div>
+        <div id="variation" class="variation hidden"></div>
+      </div>
+
+      <div class="card hidden" id="summaryCard"></div>
+    </aside>
+
+    <!-- ===== Panel de juego ===== -->
+    <aside class="panel hidden" id="panelPlay">
+      <div id="playSetup">
+        <div class="card">
+          <h2>Elige un rival</h2>
+          <div class="bot-grid" id="botGrid"></div>
+          <div class="elo-custom">
+            <label for="eloSlider">Elo exacto: <strong id="eloValue">1500</strong></label>
+            <input type="range" id="eloSlider" min="400" max="3190" step="10" value="1500">
+          </div>
+          <div class="color-pick" id="colorPick">
+            <button data-color="white" title="Blancas"><span class="king white">♔</span></button>
+            <button data-color="random" class="active" title="Aleatorio"><span>?</span></button>
+            <button data-color="black" title="Negras"><span class="king black">♚</span></button>
+          </div>
+          <button class="primary big" id="btnStart">Jugar</button>
+        </div>
+      </div>
+
+      <div id="playGame" class="hidden">
+        <div class="card bot-current" id="botCurrent"></div>
+        <div class="card">
+          <div class="play-status" id="playStatus"></div>
+          <div id="playMoves" class="move-list compact"></div>
+          <div class="btn-row">
+            <button id="btnHint">💡 Pista</button>
+            <button id="btnUndo">↶ Deshacer</button>
+            <button id="btnResign" class="danger">⚑ Rendirse</button>
+          </div>
+          <label class="check"><input type="checkbox" id="showEvalPlay"> Mostrar evaluación</label>
+        </div>
+        <div class="card result hidden" id="playResult">
+          <div class="result-text" id="resultText"></div>
+          <div class="btn-row">
+            <button class="primary" id="btnAnalyzeGame">Analizar partida</button>
+            <button id="btnRematch">Revancha</button>
+            <button id="btnChangeBot" class="ghost">Cambiar rival</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ===== Importar ===== -->
+  <dialog id="importDialog">
+    <div class="dialog-head">
+      <div class="tabs small" id="importTabs">
+        <button data-src="chesscom" class="active">chess.com</button>
+        <button data-src="lichess">Lichess</button>
+        <button data-src="pgn">PGN / FEN</button>
+      </div>
+      <button class="ghost close" id="importClose">✕</button>
+    </div>
+    <div id="importUser">
+      <form class="user-form" id="userForm">
+        <input type="text" id="userInput" placeholder="Tu nombre de usuario" autocomplete="off" required>
+        <button class="primary" type="submit">Buscar partidas</button>
+      </form>
+      <div id="gameList" class="game-list"></div>
+    </div>
+    <div id="importPgn" class="hidden">
+      <textarea id="pgnInput" placeholder="Pega aquí el PGN de una partida o una posición FEN…"></textarea>
+      <div class="btn-row">
+        <button class="primary" id="btnLoadPgn">Cargar y revisar</button>
+        <button id="btnLoadPgnOnly">Solo cargar</button>
+      </div>
+      <p class="hint">En chess.com: abre la partida → Compartir → PGN → Copiar.</p>
+    </div>
+  </dialog>
+
+  <div class="toast hidden" id="toast"></div>
+</body>
+</html>

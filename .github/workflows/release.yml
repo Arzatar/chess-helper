@@ -1,0 +1,40 @@
+# Publica una versión al subir una etiqueta vX.Y.Z que coincida con "version" de package.json:
+# arma el instalador de Windows (con Stockfish incluido) y lo publica en GitHub Releases.
+# Las apps ya instaladas lo detectan solas con electron-updater.
+name: Publicar versión
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Verificar que la etiqueta coincide con package.json
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::La etiqueta $GITHUB_REF_NAME no coincide con la versión de package.json ($version)"
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Descargar Stockfish (última versión oficial)
+        run: npm run setup
+
+      - name: Armar y publicar el instalador
+        run: npx electron-builder --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

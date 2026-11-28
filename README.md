@@ -1,0 +1,70 @@
+# Chess Helper
+
+Aplicación de escritorio para Windows que analiza tus partidas de ajedrez con **Stockfish 19** en tu propio PC, gratis y sin conexión a servicios de pago. La revisión de partidas imita a la de chess.com: clasifica cada jugada y calcula tu precisión.
+
+## Instalación
+
+1. Ve a la [última versión](https://github.com/Arzatar/chess-helper/releases/latest) y descarga **`ChessHelper-Setup-X.Y.Z.exe`**.
+2. Ábrelo y sigue el instalador. Crea accesos directos en el Escritorio y en el menú Inicio.
+3. Si Windows muestra **"Windows protegió su PC"**, haz clic en **"Más información" → "Ejecutar de todas formas"**. Aparece porque el instalador no tiene firma digital de pago.
+
+No hace falta instalar nada más: Stockfish viene incluido.
+
+### Actualizaciones
+
+La app **se actualiza sola**. Al abrirla (y cada 4 horas si queda abierta) busca una versión nueva, la descarga en segundo plano y te ofrece reiniciar para instalarla. Si eliges "Más tarde", se instala sola la próxima vez que la cierres. También puedes buscar a mano en **Ayuda → Buscar actualizaciones**.
+
+## Qué hace
+
+- **Analizar**: evaluación en vivo, varias líneas del motor, flechas y barra de evaluación. Haz clic en cualquier jugada de una línea para explorarla.
+- **Importar**: trae tus partidas de chess.com o Lichess con solo tu nombre de usuario, o pega un PGN o un FEN.
+- **Revisar partida**: clasifica cada jugada como chess.com (Brillante, Genial, Mejor, Excelente, Bien, Libro, Imprecisión, Error, Omisión, Error grave), calcula la precisión de cada jugador, reconoce la apertura y dibuja una gráfica de ventaja. "Ver línea" muestra lo que había que jugar.
+- **Jugar contra bots**: desde ~400 de Elo hasta la fuerza máxima de Stockfish, o un Elo exacto. Incluye pistas, deshacer y "Analizar partida" al terminar.
+
+Atajos: ← → para moverte por las jugadas, ↑ ↓ para ir al inicio o al final, F para girar el tablero, y la rueda del ratón sobre el tablero.
+
+### Qué tan parecida es a chess.com
+
+chess.com no publica su fórmula de precisión, así que la app la aproxima. Con 150 partidas reales de chess.com (Elo de ~300 a ~3000), la precisión de la app queda en promedio a **~3,5 puntos** de la de chess.com en partidas que no se usaron para ajustarla. En partidas de nivel bajo la diferencia puede ser mayor.
+
+## Uso de recursos
+
+La app no usa una cantidad fija de CPU: se adapta a lo que tu PC tenga libre.
+
+- Stockfish corre con **prioridad baja**: tus juegos y demás programas siempre van primero.
+- Mide cada segundo y medio cuánta CPU usan los otros programas y le da a Stockfish solo lo que sobra, **sin pasar nunca del tope** (75 % por defecto; se cambia arriba a la derecha).
+- La RAM también se adapta y siempre deja al menos 4 GB libres.
+
+## Si algo falla
+
+En **Ayuda → Abrir carpeta de registros** está el archivo `chess-helper.log` con todo lo que pasó en la última sesión (y `chess-helper.old.log` con la anterior). Si la app no abre, el registro está en `%APPDATA%\Chess Helper\logs`.
+
+## Desarrollo
+
+Requiere [Node.js](https://nodejs.org/) 20 o superior.
+
+```
+npm install
+npm run setup     # descarga Stockfish en engine/
+npm start         # abre la app de escritorio
+npm run web       # o la misma app en el navegador (http://localhost:3777)
+```
+
+Otros comandos: `npm run update-engine` (actualiza Stockfish), `npm run build-openings` (regenera la base de aperturas), `npm run icon` (regenera el ícono) y `npm run dist` (arma el instalador en `dist/`).
+
+### Publicar una versión
+
+1. Sube `version` en `package.json` y haz commit.
+2. Crea y sube la etiqueta correspondiente: `git tag vX.Y.Z` y `git push origin vX.Y.Z`.
+
+El flujo de GitHub Actions (`.github/workflows/release.yml`) arma el instalador con Stockfish incluido y lo publica en GitHub Releases. Las apps ya instaladas lo detectan solas. Sin la etiqueta no se publica nada.
+
+## Licencia y créditos
+
+Chess Helper se distribuye bajo la licencia [GPL-3.0](LICENSE).
+
+- [Stockfish](https://stockfishchess.org/) — motor de ajedrez, GPL-3.0. Su licencia viaja junto al ejecutable.
+- [chessground](https://github.com/lichess-org/chessground) (Lichess) — tablero, GPL-3.0.
+- [chess.js](https://github.com/jhlywa/chess.js) — reglas de ajedrez, BSD-2-Clause.
+- [Base de aperturas de Lichess](https://github.com/lichess-org/chess-openings) — dominio público (CC0).
+- [Electron](https://www.electronjs.org/), [electron-updater](https://www.electron.build/), [Express](https://expressjs.com/) y [ws](https://github.com/websockets/ws) — MIT.

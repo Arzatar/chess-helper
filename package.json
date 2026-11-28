@@ -1,0 +1,78 @@
+{
+  "name": "chess-helper",
+  "productName": "Chess Helper",
+  "version": "1.1.0",
+  "description": "Analizador de partidas y bots de ajedrez con Stockfish local",
+  "author": "Arzatar",
+  "license": "GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Arzatar/chess-helper.git"
+  },
+  "type": "module",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "web": "node server/server.js",
+    "setup": "node scripts/setup-engine.js",
+    "update-engine": "node scripts/setup-engine.js --force",
+    "build-openings": "node scripts/build-openings.js",
+    "icon": "electron scripts/generate-icon.mjs",
+    "dist": "electron-builder",
+    "dist:publish": "electron-builder --publish always"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "chessground": "^9.2.1",
+    "electron-updater": "^6.8.11",
+    "express": "^5.3.0",
+    "ws": "^8.22.0"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.arzatar.chesshelper",
+    "productName": "Chess Helper",
+    "artifactName": "ChessHelper-Setup-${version}.${ext}",
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "include": "build/installer.nsh"
+    },
+    "files": [
+      "electron/**/*",
+      "server/**/*",
+      "public/**/*",
+      "scripts/sin-regulacion.ps1",
+      "assets/icon.png",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "scripts/sin-regulacion.ps1"
+    ],
+    "extraResources": [
+      {
+        "from": "engine",
+        "to": "engine",
+        "filter": [
+          "stockfish.exe",
+          "LICENSE-Stockfish.txt"
+        ]
+      }
+    ],
+    "publish": {
+      "provider": "github",
+      "owner": "Arzatar",
+      "repo": "chess-helper",
+      "releaseType": "release"
+    }
+  }
+}
