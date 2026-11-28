@@ -8,6 +8,7 @@ import { exec } from 'node:child_process';
 import { Engine, PRIORITY } from './engine.js';
 import { ResourceGovernor, pickHashMB, MEM_RESERVE_MB } from './resources.js';
 import { stopPowerHelper } from './power.js';
+import { createHistory, historyRouter } from './historial.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
@@ -15,7 +16,8 @@ const ENGINE_MB = 260; // memoria medida de cada motor extra de revisión (red n
 
 /**
  * Arranca el servidor local (interfaz + motores). Lo usan la app de escritorio y `npm run web`.
- * opts: { port, enginePath, hash, maxCpu, portFallback, onFatal }
+ * opts: { port, enginePath, dataDir, hash, maxCpu, portFallback, onFatal }
+ *   dataDir: carpeta donde se guardan los datos de la app (el historial va en dataDir/partidas)
  *   portFallback: si el puerto está ocupado, usa uno libre cualquiera (app de escritorio)
  *   onFatal(mensaje): se llama si un motor principal se cae; quien arrancó decide qué hacer
  * Devuelve { port, url, stop() }.
@@ -23,6 +25,7 @@ const ENGINE_MB = 260; // memoria medida de cada motor extra de revisión (red n
 export async function startServer({
   port = 3777,
   enginePath = join(root, 'engine', 'stockfish.exe'),
+  dataDir = join(root, 'datos'),
   hash = 0,
   maxCpu = 0,
   portFallback = false,
@@ -146,6 +149,7 @@ export async function startServer({
   app.use(express.static(join(root, 'public')));
   app.use('/vendor/chessground', express.static(join(root, 'node_modules/chessground')));
   app.use('/vendor/chess.js', express.static(join(root, 'node_modules/chess.js/dist/esm')));
+  app.use('/api/partidas', historyRouter(createHistory(join(dataDir, 'partidas'))));
 
   app.get('/api/status', (_req, res) => {
     res.json({
@@ -385,6 +389,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const srv = await startServer({
       port: +process.env.PORT || 3777,
       enginePath: process.env.STOCKFISH || undefined,
+      dataDir: process.env.CHESS_HELPER_DATA || undefined,
       hash: +process.env.HASH || 0,
       maxCpu: +process.env.MAX_CPU || 0,
       onFatal: msg => { console.error(msg); process.exit(1); },

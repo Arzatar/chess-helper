@@ -46,7 +46,7 @@ async function start() {
     : join(here, '..', 'engine', 'stockfish.exe');
   try {
     const { startServer } = await import('../server/server.js');
-    srv = await startServer({ port: 3777, portFallback: true, enginePath, onFatal: fatal });
+    srv = await startServer({ port: 3777, portFallback: true, enginePath, dataDir: app.getPath('userData'), onFatal: fatal });
   } catch (err) {
     return fatal(`No se pudo iniciar el motor de análisis: ${err.message}`);
   }
