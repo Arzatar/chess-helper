@@ -21,6 +21,7 @@ export async function initUpdater(windowGetter) {
   ({ autoUpdater } = (await import('electron-updater')).default);
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.disableWebInstaller = true; // se publica el instalador completo, no uno "web"
   autoUpdater.logger = {
     info: m => log('[actualizador]', m),
     warn: m => log('[actualizador:aviso]', m),
