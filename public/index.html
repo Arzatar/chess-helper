@@ -19,10 +19,11 @@
 </head>
 <body>
   <header class="topbar">
+    <button class="ghost history-toggle" id="btnHistory" title="Historial de partidas (H)">☰ Historial</button>
     <div class="brand"><span class="brand-icon">♞</span> Chess Helper <small class="app-version" id="appVersion"></small></div>
     <nav class="tabs">
-      <button data-mode="analysis" class="active">Analizar</button>
-      <button data-mode="play">Jugar contra bots</button>
+      <button data-view="game" class="active">Partida</button>
+      <button data-view="new">Nueva partida</button>
     </nav>
     <div class="engine-status" id="engineStatus" title="Stockfish usa solo lo que tu PC tiene libre, con prioridad baja"><span class="dot"></span><span>Conectando…</span></div>
     <select id="maxCpu" class="cpu-limit" title="Máximo de CPU que puede usar Stockfish, aunque el PC esté libre">
@@ -31,6 +32,17 @@
       <option value="0.9">Máx. 90% CPU</option>
     </select>
   </header>
+
+  <!-- ===== Historial (panel desplegable a la izquierda) ===== -->
+  <aside class="history" id="historyPanel" aria-hidden="true">
+    <div class="history-head">
+      <strong>Historial</strong>
+      <button class="ghost small" id="historyClose" title="Cerrar">✕</button>
+    </div>
+    <input type="search" id="historySearch" placeholder="Buscar por jugador, apertura…" autocomplete="off">
+    <div id="historyList" class="history-list"></div>
+  </aside>
+  <div class="history-backdrop hidden" id="historyBackdrop"></div>
 
   <main class="layout">
     <section class="board-area">
@@ -55,8 +67,26 @@
       </div>
     </section>
 
-    <!-- ===== Panel de análisis ===== -->
-    <aside class="panel" id="panelAnalysis">
+    <!-- ===== Partida: jugar y analizar ===== -->
+    <aside class="panel" id="panelGame">
+      <div class="card players-card">
+        <div class="side-row">
+          <span class="swatch white"></span><span class="side-label">Blancas</span>
+          <select id="sideW" title="Quién lleva las blancas (se puede cambiar a mitad de partida)"></select>
+        </div>
+        <div class="side-row">
+          <span class="swatch black"></span><span class="side-label">Negras</span>
+          <select id="sideB" title="Quién lleva las negras (se puede cambiar a mitad de partida)"></select>
+        </div>
+        <div class="play-status" id="playStatus"></div>
+        <div class="btn-row" id="playButtons">
+          <button id="btnHint" title="Muestra la mejor jugada">💡 Pista</button>
+          <button id="btnUndo" title="Deshace hasta tu último turno">↶ Deshacer</button>
+          <button id="btnResign" class="danger">⚑ Rendirse</button>
+          <button id="btnPause" title="Detener o seguir la partida entre bots">⏸ Pausar</button>
+        </div>
+      </div>
+
       <div class="card engine-card">
         <div class="card-head">
           <label class="switch" title="Encender/apagar motor">
@@ -87,13 +117,13 @@
       <div class="card">
         <div class="btn-row">
           <button id="btnImport" class="primary">⤓ Importar</button>
-          <button id="btnReview">Revisar partida</button>
+          <button id="btnReview" title="Analiza solo las jugadas que todavía no están analizadas">★ Analizar</button>
           <select id="reviewDepth" title="Profundidad de la revisión">
             <option value="16">Rápida</option>
             <option value="20" selected>Normal</option>
             <option value="24">Profunda</option>
           </select>
-          <button id="btnNew" class="ghost" title="Tablero nuevo">Nuevo</button>
+          <button id="btnNew" class="ghost" title="Tablero vacío para analizar (tú en ambos lados)">Tablero libre</button>
         </div>
         <div id="reviewProgress" class="progress hidden"><div class="bar"></div><span></span></div>
       </div>
@@ -104,7 +134,10 @@
       <div class="card moves-card">
         <div class="moves-head">
           <span id="gameTitle">Partida</span>
-          <button id="btnCopyPgn" class="ghost small" title="Copiar PGN">Copiar PGN</button>
+          <span class="moves-actions">
+            <button id="btnRename" class="ghost small" title="Cambiar el nombre de la partida">✎ Renombrar</button>
+            <button id="btnCopyPgn" class="ghost small" title="Copiar PGN">Copiar PGN</button>
+          </span>
         </div>
         <div id="moveList" class="move-list"></div>
         <div id="variation" class="variation hidden"></div>
@@ -113,45 +146,25 @@
       <div class="card hidden" id="summaryCard"></div>
     </aside>
 
-    <!-- ===== Panel de juego ===== -->
-    <aside class="panel hidden" id="panelPlay">
-      <div id="playSetup">
-        <div class="card">
-          <h2>Elige un rival</h2>
-          <div class="bot-grid" id="botGrid"></div>
-          <div class="elo-custom">
-            <label for="eloSlider">Elo exacto: <strong id="eloValue">1500</strong></label>
-            <input type="range" id="eloSlider" min="400" max="3190" step="10" value="1500">
-          </div>
-          <div class="color-pick" id="colorPick">
-            <button data-color="white" title="Blancas"><span class="king white">♔</span></button>
-            <button data-color="random" class="active" title="Aleatorio"><span>?</span></button>
-            <button data-color="black" title="Negras"><span class="king black">♚</span></button>
-          </div>
-          <button class="primary big" id="btnStart">Jugar</button>
+    <!-- ===== Nueva partida ===== -->
+    <aside class="panel hidden" id="panelNew">
+      <div class="card">
+        <h2>Nueva partida</h2>
+        <p class="hint">Cada lado puede ser tuyo o de un bot: juega contra un bot, mueve ambos lados para estudiar o mira jugar a dos bots.</p>
+        <div class="setup-sides">
+          <label class="setup-side"><span><span class="swatch white"></span> Blancas</span><select id="newSideW"></select></label>
+          <label class="setup-side"><span><span class="swatch black"></span> Negras</span><select id="newSideB"></select></label>
         </div>
-      </div>
-
-      <div id="playGame" class="hidden">
-        <div class="card bot-current" id="botCurrent"></div>
-        <div class="card">
-          <div class="play-status" id="playStatus"></div>
-          <div id="playMoves" class="move-list compact"></div>
-          <div class="btn-row">
-            <button id="btnHint">💡 Pista</button>
-            <button id="btnUndo">↶ Deshacer</button>
-            <button id="btnResign" class="danger">⚑ Rendirse</button>
-          </div>
-          <label class="check"><input type="checkbox" id="showEvalPlay"> Mostrar evaluación</label>
+        <div class="btn-row setup-tools">
+          <button id="btnSwapSides" class="ghost">⇄ Intercambiar colores</button>
+          <button id="btnRandomSides" class="ghost">🎲 Colores al azar</button>
         </div>
-        <div class="card result hidden" id="playResult">
-          <div class="result-text" id="resultText"></div>
-          <div class="btn-row">
-            <button class="primary" id="btnAnalyzeGame">Analizar partida</button>
-            <button id="btnRematch">Revancha</button>
-            <button id="btnChangeBot" class="ghost">Cambiar rival</button>
-          </div>
+        <div class="bot-info" id="newBotInfo"></div>
+        <div class="elo-custom hidden" id="eloCustom">
+          <label for="eloSlider">Elo del bot personalizado: <strong id="eloValue">1500</strong></label>
+          <input type="range" id="eloSlider" min="400" max="3190" step="10" value="1500">
         </div>
+        <button class="primary big" id="btnStart">Empezar</button>
       </div>
     </aside>
   </main>

@@ -402,3 +402,69 @@ textarea { width: 100%; height: 220px; resize: vertical; font-family: Consolas, 
   .topbar { gap: 10px; padding: 0 10px; }
   .engine-status span:last-child { display: none; }
 }
+
+/* ---------- Historial (panel desplegable a la izquierda) ---------- */
+.history-toggle { font-weight: 600; color: var(--text); }
+.history {
+  position: fixed;
+  top: 52px; left: 0; bottom: 0;
+  width: min(360px, 92vw);
+  background: var(--bg-2);
+  border-right: 1px solid var(--line);
+  box-shadow: 6px 0 24px rgba(0, 0, 0, .45);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  transform: translateX(-105%);
+  transition: transform .18s ease;
+}
+.history.open { transform: none; }
+.history-backdrop { position: fixed; inset: 52px 0 0 0; z-index: 40; background: rgba(0, 0, 0, .35); }
+.history-head { display: flex; align-items: center; justify-content: space-between; font-size: 15px; }
+.history input[type=search] {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px 10px;
+}
+.history-list { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.history-item {
+  background: var(--panel);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+}
+.history-item:hover { border-color: #4a4640; }
+.history-item.current { border-color: var(--accent); background: #2f3528; }
+.history-item .h-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-item .h-meta { grid-column: 1 / -1; color: var(--muted); font-size: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+.history-item .h-acc { color: var(--text); }
+.history-item .h-actions { display: flex; gap: 2px; }
+.history-item .h-actions button { padding: 2px 7px; font-size: 14px; color: #cfcac3; }
+.history-item .h-actions button:hover { color: var(--text); background: #3a3632; }
+.history-empty { color: var(--muted); padding: 12px 4px; }
+
+/* ---------- Jugadores de la partida ---------- */
+.players-card { display: flex; flex-direction: column; gap: 6px; }
+.side-row { display: flex; align-items: center; gap: 8px; }
+.side-row .side-label { width: 54px; color: var(--muted); }
+.side-row select { flex: 1; min-width: 0; }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid #777; vertical-align: -1px; }
+.swatch.white { background: #f2f2f2; }
+.swatch.black { background: #222; }
+.players-card .play-status { margin: 4px 0 0; }
+.moves-actions { display: flex; gap: 2px; }
+
+/* ---------- Nueva partida ---------- */
+.setup-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.setup-side { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.setup-side select { font-weight: 400; }
+.setup-tools { margin-top: 10px; }
+.bot-info { margin-top: 10px; color: var(--muted); font-size: 13px; line-height: 1.5; min-height: 20px; }
+.bot-info b { color: var(--text); }

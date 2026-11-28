@@ -160,6 +160,12 @@ export function sideName(game, color) {
   return 'Tú';
 }
 
+/** Enlace de origen de una partida importada (chess.com: Link; Lichess: Site), para no importarla dos veces. */
+export function sourceLink(game) {
+  const link = game.headers.Link || game.headers.Site;
+  return typeof link === 'string' && /^https?:\/\//.test(link) ? link.replace(/[?#].*$/, '') : null;
+}
+
 export function defaultTitle(game) {
   if (game.source === 'custom' && !game.moves.length) return 'Posición personalizada';
   return `${sideName(game, 'w')} vs ${sideName(game, 'b')}`;
@@ -182,6 +188,7 @@ export function withSummary(game, { accuracy = null, opening = null } = {}) {
       accuracy: accuracy && accuracy.w != null ? { w: +accuracy.w.toFixed(1), b: +accuracy.b.toFixed(1) } : null,
       opening,
       custom: game.startFen !== START_FEN,
+      link: sourceLink(game),
     },
   };
 }

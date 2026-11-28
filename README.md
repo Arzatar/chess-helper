@@ -16,11 +16,15 @@ La app **se actualiza sola**. Al abrirla (y cada 4 horas si queda abierta) busca
 
 ## Qué hace
 
-- **Analizar**: evaluación en vivo, varias líneas del motor, flechas y barra de evaluación. Haz clic en cualquier jugada de una línea para explorarla.
+- **Partidas**: cada lado lo llevas tú o un bot, en cualquier combinación — juega contra un bot, mueve ambos lados para estudiar o mira jugar a dos bots (con pausa). El bot se puede cambiar a mitad de partida.
+- **Historial**: toda partida que juegues, importes o analices se guarda sola (**☰ Historial** o tecla H). Ábrela para seguir jugando o analizando donde la dejaste; renómbrala o bórrala. Cada partida es una sola entrada aunque la analices varias veces o cambies de bot.
+- **Analizar sobre la marcha**: juega unas jugadas, pulsa "Analizar", sigue jugando y vuelve a analizar — solo se procesan las jugadas nuevas.
+- **Análisis en vivo**: evaluación, varias líneas del motor, flechas y barra de evaluación. Haz clic en cualquier jugada de una línea para explorarla como variante. Contra un bot arranca apagado, para no ver la solución.
 - **Importar**: trae tus partidas de chess.com o Lichess con solo tu nombre de usuario, o pega un PGN o un FEN.
 - **Revisar partida**: clasifica cada jugada como chess.com (Brillante, Genial, Mejor, Excelente, Bien, Libro, Imprecisión, Error, Omisión, Error grave), calcula la precisión de cada jugador, reconoce la apertura y dibuja una gráfica de ventaja. "Ver línea" muestra lo que había que jugar.
 - **Por qué**: en cada imprecisión, error u omisión explica qué salió mal y qué conseguía la mejor jugada, con la línea concreta: "Dejas el caballo de g5 sin defensa: 4...Ng5 5.Bxg5", "Permite mate en 2", "Permites que el rival corone un peón", "La mejor era R1e7#: da mate en 1". Las explicaciones salen de las líneas que calcula Stockfish; cuando no hay una causa concreta (algo de posición), lo dice con la evaluación.
-- **Jugar contra bots**: desde ~400 de Elo hasta la fuerza máxima de Stockfish, o un Elo exacto. Incluye pistas, deshacer y "Analizar partida" al terminar.
+- **Bots**: desde ~400 de Elo hasta la fuerza máxima de Stockfish, o un Elo exacto. Incluye pistas, deshacer y rendirse.
+- **Volver atrás**: en tus partidas, jugar otra cosa desde una posición anterior reemplaza la continuación; en las importadas abre una variante y la partida real no se toca.
 
 Atajos: ← → para moverte por las jugadas, ↑ ↓ para ir al inicio o al final, F para girar el tablero, y la rueda del ratón sobre el tablero.
 
@@ -51,7 +55,13 @@ npm start         # abre la app de escritorio
 npm run web       # o la misma app en el navegador (http://localhost:3777)
 ```
 
-Otros comandos: `npm run update-engine` (actualiza Stockfish), `npm run build-openings` (regenera la base de aperturas), `npm run icon` (regenera el ícono) y `npm run dist` (arma el instalador en `dist/`).
+Otros comandos: `npm test` (pruebas automáticas), `npm run update-engine` (actualiza Stockfish), `npm run build-openings` (regenera la base de aperturas), `npm run icon` (regenera el ícono) y `npm run dist` (arma el instalador en `dist/`).
+
+Las partidas guardadas van en `%APPDATA%\Chess Helper\partidas` en la app instalada, y en `datos/partidas` con `npm run web`.
+
+### Pruebas
+
+`npm test` corre las pruebas con el probador de Node. Cubren la revisión (las partidas de referencia en `test/fixtures` deben dar las mismas categorías y precisión), las explicaciones, el modelo de partida (jugadas, cambios de bot, análisis incremental) y el historial (guardar dos veces no duplica). Se ejecutan en GitHub en cada cambio y antes de publicar una versión: si alguna falla, no se publica. Si un cambio en la revisión es intencional, `node test/actualizar-esperados.mjs` actualiza los valores esperados.
 
 ### Publicar una versión
 

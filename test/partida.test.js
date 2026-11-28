@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   createGame, addMove, undoMoves, setSide, setResult, setTitle, replay, fenAt, positions, turnAt,
   canOverwrite, recordAnalysis, pendingAnalysis, analysisResults, isFullyAnalyzed, withSummary,
-  parseGame, defaultTitle, botSide, HUMAN, START_FEN, positionKey,
+  parseGame, defaultTitle, botSide, HUMAN, START_FEN, positionKey, sourceLink,
 } from '../public/js/partida.js';
 
 const BRUNO = botSide({ name: 'Bruno', elo: 1000, avatar: 'B' });
@@ -119,11 +119,19 @@ test('resumen para el historial', () => {
   g = withSummary(setResult(g, '0-1', 'Te rendiste'), { accuracy: { w: 71.234, b: 80 } });
   assert.deepEqual(g.summary, {
     title: 'Tú vs Bruno (1000)', white: 'Tú', black: 'Bruno (1000)', source: 'bot', moves: 1,
-    result: '0-1', accuracy: { w: 71.2, b: 80 }, opening: null, custom: false,
+    result: '0-1', accuracy: { w: 71.2, b: 80 }, opening: null, custom: false, link: null,
   });
   assert.equal(withSummary(setTitle(g, '  Mi partida ')).summary.title, 'Mi partida');
   const imported = createGame({ source: 'import', headers: { White: 'Hikaru', Black: 'Magnus' } });
   assert.equal(defaultTitle(imported), 'Hikaru vs Magnus');
+});
+
+test('enlace de origen de partidas importadas (para no duplicarlas)', () => {
+  const cc = createGame({ source: 'import', headers: { Site: 'Chess.com', Link: 'https://www.chess.com/game/live/123?move=0' } });
+  assert.equal(sourceLink(cc), 'https://www.chess.com/game/live/123');
+  assert.equal(withSummary(cc).summary.link, 'https://www.chess.com/game/live/123');
+  assert.equal(sourceLink(createGame({ source: 'import', headers: { Site: 'https://lichess.org/abcd1234' } })), 'https://lichess.org/abcd1234');
+  assert.equal(sourceLink(createGame({ headers: { Site: '?' } })), null);
 });
 
 test('guardar y leer devuelve la misma partida', () => {
