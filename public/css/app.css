@@ -469,28 +469,49 @@ textarea { width: 100%; height: 220px; resize: vertical; font-family: Consolas, 
 .bot-info { margin-top: 10px; color: var(--muted); font-size: 13px; line-height: 1.5; min-height: 20px; }
 .bot-info b { color: var(--text); }
 
-/* ---------- Empezar desde / editor de posición ---------- */
-.start-from { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
-.setup-label { font-weight: 600; }
-.start-from .tabs button { border: 1px solid var(--line); }
-.custom-start { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 13px; }
-.palette { display: flex; gap: 4px; margin-bottom: 6px; background: var(--bg-2); border-radius: 8px; padding: 4px; }
+/* ---------- Nueva partida: armar el tablero ---------- */
+.setup-step h2 { display: flex; align-items: center; gap: 8px; }
+.step {
+  display: inline-grid; place-items: center;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--accent); color: #fff; font-size: 13px; font-weight: 700;
+}
+.setup-step .btn-row { margin: 8px 0; }
+.palette-row { display: grid; grid-template-columns: auto auto auto; grid-template-rows: auto auto; gap: 4px; justify-content: start; }
+.palette-row #paletteW { grid-area: 1 / 1; }
+.palette-row #paletteB { grid-area: 2 / 1; }
+.palette-row #btnEraser { grid-area: 1 / 2 / 3 / 3; }
+.palette-row #btnHand { grid-area: 1 / 3 / 3 / 4; }
+.palette { display: flex; gap: 4px; background: var(--bg-2); border-radius: 8px; padding: 4px; }
 .palette piece {
   position: static;
   display: block;
-  width: 46px;
-  height: 46px;
-  cursor: grab;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
   border-radius: 6px;
   pointer-events: auto;
+  border: 2px solid transparent;
 }
 .palette piece:hover { background-color: #3a3632; }
-.editor .btn-row { margin: 8px 0; }
-#btnEraser.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-.editor-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+.palette piece.selected { background-color: #4a5e34; border-color: var(--accent-2); }
+.tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 20px; padding: 6px 10px; min-width: 62px; }
+.tool span { font-size: 12px; }
+.tool.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.brush-hint { margin-top: 8px; padding: 6px 10px; border-radius: 6px; background: var(--bg-2); color: #cfcac3; font-size: 13px; line-height: 1.4; }
+.brush-hint b { color: var(--accent-2); }
+.budget { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+.budget span { cursor: help; }
+.budget b { color: var(--text); }
+.budget .over, .budget .over b { color: #ff8a7a; }
+.editor-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; font-weight: 600; }
+.editor-row select { font-weight: 400; }
+details.more { margin-top: 6px; color: var(--muted); font-size: 13px; }
+details.more summary { cursor: pointer; padding: 4px 0; }
+details.more summary:hover { color: var(--text); }
+.castling { font-weight: 400; }
 .castling label { display: flex; align-items: center; gap: 4px; color: #cfcac3; font-size: 13px; margin-right: 8px; }
 .castling input { accent-color: var(--accent); }
-.castling input:disabled + span { color: var(--muted); opacity: .6; }
 .fen-row input {
   flex: 1;
   min-width: 0;
@@ -501,8 +522,26 @@ textarea { width: 100%; height: 220px; resize: vertical; font-family: Consolas, 
   border-radius: 6px;
   padding: 6px 8px;
 }
+#panelNew > .problems { padding: 0 4px; }
 .problems { color: #ff8a7a; font-size: 13px; line-height: 1.5; min-height: 18px; }
 .problems.ok { color: var(--accent-2); }
 
-/* En el editor no hay jugadores ni navegación de la partida */
+/* Mientras se arma el tablero no hay jugadores ni navegación de la partida */
 body.editing .player-tag, body.editing #btnFirst, body.editing #btnPrev, body.editing #btnNext, body.editing #btnLast { visibility: hidden; }
+
+/* Nombre de la partida, editable en el sitio */
+.title-edit { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; cursor: text; }
+.title-edit input {
+  flex: 1; min-width: 0;
+  background: transparent; border: 1px solid transparent; border-radius: 6px;
+  color: var(--text); font: inherit; font-weight: 600; padding: 3px 6px; margin-left: -6px;
+  text-overflow: ellipsis;
+}
+.title-edit:hover input { border-color: var(--line); }
+.title-edit input:focus { outline: none; border-color: var(--accent); background: var(--bg-2); }
+.title-edit .pencil { color: var(--muted); font-size: 13px; }
+.title-edit:hover .pencil { color: var(--text); }
+.h-rename {
+  width: 100%; background: var(--bg-2); border: 1px solid var(--accent); border-radius: 4px;
+  color: var(--text); font: inherit; padding: 2px 6px;
+}

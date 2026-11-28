@@ -44,6 +44,32 @@ export function buildFen(board, turn = 'w', castling = possibleCastling(board)) 
   return `${board} ${turn} ${rights} - 0 1`;
 }
 
+// Piezas de un bando al empezar una partida normal (sin contar rey ni peones)
+const BASE = { q: 1, r: 2, b: 2, n: 2 };
+export const MAX_EXTRA = 8;
+const NAMES = { q: ['dama', 'damas'], r: ['torre', 'torres'], b: ['alfil', 'alfiles'], n: ['caballo', 'caballos'], p: ['peón', 'peones'] };
+
+/**
+ * Cuántas piezas "de más" tiene cada bando según el límite de Stockfish: solo acepta posiciones
+ * que podrían salir coronando peones, así que cada pieza por encima de 1 dama, 2 torres,
+ * 2 alfiles y 2 caballos, más cada peón que quede, gasta uno de los 8 peones posibles.
+ * → { w: { used, pawns, counts }, b: {…} } (used ≤ MAX_EXTRA para que se pueda jugar).
+ */
+export function pieceBudget(board) {
+  const result = {};
+  for (const color of ['w', 'b']) {
+    const counts = { q: 0, r: 0, b: 0, n: 0, p: 0 };
+    for (const p of boardMap(board).values()) {
+      const own = color === 'w' ? p === p.toUpperCase() : p === p.toLowerCase();
+      const t = p.toLowerCase();
+      if (own && t in counts) counts[t]++;
+    }
+    const promoted = Object.entries(BASE).reduce((sum, [t, base]) => sum + Math.max(0, counts[t] - base), 0);
+    result[color] = { used: counts.p + promoted, pawns: counts.p, counts };
+  }
+  return result;
+}
+
 /**
  * Problemas que impiden jugar la posición, en palabras (lista vacía si se puede jugar).
  */
@@ -57,10 +83,17 @@ export function positionProblems(fen) {
     if (count(ch) > 1) problems.push(`Hay más de un rey ${name}.`);
   }
   if (pieces.some(([sq, p]) => /[pP]/.test(p) && /[18]$/.test(sq))) problems.push('Hay peones en la primera o la última fila.');
-  for (const [color, name, isOwn] of [['w', 'blancas', p => p === p.toUpperCase()], ['b', 'negras', p => p === p.toLowerCase()]]) {
-    const own = pieces.filter(([, p]) => isOwn(p));
-    if (own.filter(([, p]) => /[pP]/.test(p)).length > 8) problems.push(`Las ${name} tienen más de 8 peones.`);
-    if (own.length > 16) problems.push(`Las ${name} tienen más de 16 piezas.`);
+  const budget = pieceBudget(board);
+  for (const [color, name] of [['w', 'blancas'], ['b', 'negras']]) {
+    const { used, pawns, counts } = budget[color];
+    if (used <= MAX_EXTRA) continue;
+    if (pawns > MAX_EXTRA) { problems.push(`Las ${name} tienen ${pawns} peones; el máximo es 8.`); continue; }
+    const extra = Object.entries(BASE).filter(([t, base]) => counts[t] > base)
+      .map(([t]) => `${counts[t]} ${NAMES[t][counts[t] === 1 ? 0 : 1]}`);
+    if (pawns) extra.push(`${pawns} ${NAMES.p[pawns === 1 ? 0 : 1]}`);
+    problems.push(`Las ${name} tienen demasiadas piezas para Stockfish (${extra.join(', ')}): usan ${used} de 8 piezas extra. ` +
+      'Stockfish solo acepta lo que podría salir coronando peones: además de 1 dama, 2 torres, 2 alfiles y 2 caballos, ' +
+      'cada bando puede tener hasta 8 piezas más, y cada peón en el tablero resta una (por ejemplo, rey y 9 damas).');
   }
   if (problems.length) return problems;
 

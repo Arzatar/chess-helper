@@ -123,7 +123,6 @@
             <option value="20" selected>Normal</option>
             <option value="24">Profunda</option>
           </select>
-          <button id="btnNew" class="ghost" title="Tablero vacío para analizar (tú en ambos lados)">Tablero libre</button>
         </div>
         <div id="reviewProgress" class="progress hidden"><div class="bar"></div><span></span></div>
       </div>
@@ -133,9 +132,10 @@
 
       <div class="card moves-card">
         <div class="moves-head">
-          <span id="gameTitle">Partida</span>
+          <label class="title-edit" title="Nombre con que aparece en el historial. Haz clic para cambiarlo.">
+            <input id="gameTitle" maxlength="120" spellcheck="false"><span class="pencil">✎</span>
+          </label>
           <span class="moves-actions">
-            <button id="btnRename" class="ghost small" title="Cambiar el nombre de la partida">✎ Renombrar</button>
             <button id="btnCopyPgn" class="ghost small" title="Copiar PGN">Copiar PGN</button>
           </span>
         </div>
@@ -146,68 +146,59 @@
       <div class="card hidden" id="summaryCard"></div>
     </aside>
 
-    <!-- ===== Nueva partida ===== -->
+    <!-- ===== Nueva partida: armar el tablero y elegir quién juega ===== -->
     <aside class="panel hidden" id="panelNew">
-      <div class="card">
-        <h2>Nueva partida</h2>
-        <p class="hint">Cada lado puede ser tuyo o de un bot: juega contra un bot, mueve ambos lados para estudiar o mira jugar a dos bots.</p>
+      <div class="card setup-step">
+        <h2><span class="step">1</span> Arma el tablero</h2>
+        <p class="hint">Elige una pieza y haz clic en las casillas donde la quieras: puedes poner todas las que quieras. También puedes arrastrarlas. Para quitar una, arrástrala fuera del tablero o usa la goma.</p>
+        <div class="palette-row">
+          <div class="palette cg-wrap" id="paletteW"></div>
+          <div class="palette cg-wrap" id="paletteB"></div>
+          <button class="tool" id="btnEraser" title="Goma: haz clic en una pieza del tablero para quitarla">🧽<span>Goma</span></button>
+          <button class="tool" id="btnHand" title="Mano: arrastra las piezas del tablero para moverlas">✋<span>Mover</span></button>
+        </div>
+        <div class="brush-hint" id="brushHint"></div>
+        <div class="btn-row">
+          <button id="btnEditStart" title="Las piezas como al empezar una partida normal">♟ Posición inicial</button>
+          <button id="btnEditClear" title="Deja solo los dos reyes">Vaciar tablero</button>
+          <button id="btnEditFromGame" title="Copia la posición que se ve en la pestaña Partida">Copiar de la partida</button>
+        </div>
+        <div class="budget" id="pieceBudget"></div>
+        <label class="editor-row">¿Quién mueve primero?
+          <select id="editTurn">
+            <option value="w">Las blancas</option>
+            <option value="b">Las negras</option>
+          </select>
+        </label>
+        <details class="more">
+          <summary>Más opciones: enroques y FEN</summary>
+          <div class="editor-row castling" id="editCastling"></div>
+          <div class="editor-row fen-row">
+            <input type="text" id="editFen" spellcheck="false" title="La posición en notación FEN: puedes pegar una de otra página">
+            <button id="btnFenApply">Usar FEN</button>
+          </div>
+        </details>
+      </div>
+
+      <div class="card setup-step">
+        <h2><span class="step">2</span> ¿Quién juega cada lado?</h2>
         <div class="setup-sides">
           <label class="setup-side"><span><span class="swatch white"></span> Blancas</span><select id="newSideW"></select></label>
           <label class="setup-side"><span><span class="swatch black"></span> Negras</span><select id="newSideB"></select></label>
         </div>
         <div class="btn-row setup-tools">
-          <button id="btnSwapSides" class="ghost">⇄ Intercambiar colores</button>
-          <button id="btnRandomSides" class="ghost">🎲 Colores al azar</button>
-        </div>
-        <div class="start-from">
-          <span class="setup-label">Empezar desde</span>
-          <div class="tabs small" id="startFrom">
-            <button data-from="start" class="active">Posición inicial</button>
-            <button data-from="custom">Posición personalizada</button>
-          </div>
-          <div class="custom-start hidden" id="customStart">
-            <div id="customDesc"></div>
-            <button id="btnEditPosition">✎ Editar posición</button>
-          </div>
+          <button id="btnSwapSides" class="ghost">⇄ Intercambiar</button>
+          <button id="btnRandomSides" class="ghost">🎲 Al azar</button>
         </div>
         <div class="bot-info" id="newBotInfo"></div>
         <div class="elo-custom hidden" id="eloCustom">
           <label for="eloSlider">Elo del bot personalizado: <strong id="eloValue">1500</strong></label>
           <input type="range" id="eloSlider" min="400" max="3190" step="10" value="1500">
         </div>
-        <button class="primary big" id="btnStart">Empezar</button>
       </div>
-    </aside>
-    <!-- ===== Editor de posición ===== -->
-    <aside class="panel hidden" id="panelEditor">
-      <div class="card editor">
-        <h2>Editar posición</h2>
-        <p class="hint">Arrastra piezas desde las paletas al tablero. Para quitar una, arrástrala fuera del tablero o activa la goma y haz clic sobre ella.</p>
-        <div class="palette cg-wrap" id="paletteW"></div>
-        <div class="palette cg-wrap" id="paletteB"></div>
-        <div class="btn-row">
-          <button id="btnEraser" title="Con la goma activada, un clic quita la pieza">🧽 Goma</button>
-          <button id="btnEditStart">Posición inicial</button>
-          <button id="btnEditClear">Vaciar</button>
-          <button id="btnEditFromGame" title="Copia la posición que se está viendo en la partida">Desde la partida</button>
-        </div>
-        <label class="editor-row">Turno
-          <select id="editTurn">
-            <option value="w">Juegan las blancas</option>
-            <option value="b">Juegan las negras</option>
-          </select>
-        </label>
-        <div class="editor-row castling" id="editCastling"></div>
-        <div class="editor-row fen-row">
-          <input type="text" id="editFen" spellcheck="false" title="Posición en notación FEN: puedes pegar una">
-          <button id="btnFenApply">Usar FEN</button>
-        </div>
-        <div class="problems" id="editProblems"></div>
-        <div class="btn-row">
-          <button class="primary" id="btnEditDone">Usar esta posición</button>
-          <button class="ghost" id="btnEditCancel">Cancelar</button>
-        </div>
-      </div>
+
+      <div class="problems" id="editProblems"></div>
+      <button class="primary big" id="btnStart">▶ Empezar partida</button>
     </aside>
   </main>
 

@@ -9,7 +9,7 @@ import {
   recordAnalysis, pendingAnalysis, analysisResults, isFullyAnalyzed, withSummary, parseGame,
   defaultTitle, sideName, sourceLink, botSide, HUMAN, START_FEN,
 } from './partida.js';
-import { possibleCastling, buildFen, positionProblems, parseFenParts, START_BOARD, EMPTY_BOARD } from './posicion.js';
+import { possibleCastling, buildFen, positionProblems, parseFenParts, pieceBudget, MAX_EXTRA, START_BOARD } from './posicion.js';
 
 const $ = id => document.getElementById(id);
 const engine = new EngineClient();
@@ -31,7 +31,7 @@ const customBot = elo => ({ name: 'Bot', elo, avatar: '⚙️', desc: `Bot perso
 
 // ---------------------------------------------------------------- Estado
 const S = {
-  view: 'game',          // 'game' (jugar y analizar) | 'new' (configurar una partida nueva) | 'edit' (editor de posición)
+  view: 'game',          // 'game' (jugar y analizar) | 'new' (armar el tablero y elegir quién juega)
   orientation: 'white',
   game: createGame(),    // la Partida actual (ver partida.js): fuente de verdad de jugadas y análisis
   ply: 0,                // posición que se está viendo en la línea principal
@@ -43,8 +43,8 @@ const S = {
   multipv: 3,
   liveDepth: 30,
   bot: { thinking: false, token: 0, hint: false, paused: false },
-  setup: { w: 'human', b: 'bot:3', customElo: 1500, from: 'start', customFen: null }, // panel "Nueva partida"
-  edit: null,            // editor de posición: { board, turn, off (enroques desmarcados), eraser }
+  setup: { w: 'human', b: 'bot:3', customElo: 1500, position: null }, // panel "Nueva partida" (position: el tablero armado)
+  edit: null,            // tablero en edición: { board, turn, off (enroques desmarcados), brush (pieza a poner | 'eraser' | null) }
   history: { open: false, list: [], filter: '' },
 };
 
@@ -734,7 +734,9 @@ function scrollActive(list) {
 
 function renderMoveList() {
   const g = S.game, el = $('moveList');
-  $('gameTitle').textContent = g.title || defaultTitle(g);
+  const title = $('gameTitle');
+  title.placeholder = defaultTitle(g);
+  if (document.activeElement !== title) title.value = g.title || defaultTitle(g);
   if (!g.moves.length) {
     el.innerHTML = '<div class="empty">Mueve las piezas en el tablero, empieza una partida nueva o importa una para analizarla.</div>';
     return;
@@ -799,18 +801,15 @@ function setGame(game, { ply = game.moves.length, orientation = null } = {}) {
   maybeBotMove();
 }
 
-function newBoard() {
-  setGame(createGame(), { orientation: 'white' });
-}
-
 function startNewGame() {
+  if (!S.edit) return;
+  const fen = editFen();
+  const problems = positionProblems(fen);
+  if (problems.length) return toast(problems[0], 5000);
   const sides = { w: sideFromValue($('newSideW').value), b: sideFromValue($('newSideB').value) };
-  const custom = S.setup.from === 'custom';
-  if (custom && !S.setup.customFen) return openEditor();
-  const source = custom ? 'custom' : sides.w.type === 'bot' || sides.b.type === 'bot' ? 'bot' : 'manual';
+  const source = fen !== START_FEN ? 'custom' : sides.w.type === 'bot' || sides.b.type === 'bot' ? 'bot' : 'manual';
   engine.newGame();
-  const game = createGame({ sides, source, startFen: custom ? S.setup.customFen : START_FEN });
-  setGame(game, { orientation: sides.w.type === 'bot' && sides.b.type !== 'bot' ? 'black' : 'white' });
+  setGame(createGame({ sides, source, startFen: fen }), { orientation: sides.w.type === 'bot' && sides.b.type !== 'bot' ? 'black' : 'white' });
   scheduleSave();
 }
 
@@ -912,16 +911,59 @@ async function deleteSaved(id) {
   refreshHistory();
 }
 
-async function renameSaved(id) {
-  if (id !== S.game.id) await openSaved(id);
-  const title = prompt('Nombre de la partida:', S.game.title || defaultTitle(S.game));
-  if (title == null) return;
+// Cambia el nombre de la partida abierta (vacío = nombre automático)
+function renameCurrent(text) {
+  const title = text.trim() === defaultTitle(S.game) ? '' : text;
+  if ((S.game.title || '') === title.trim()) return;
   S.game = setTitle(S.game, title);
   renderMoveList();
-  await saveNow();
+  saveNow();
 }
 
-const SOURCE_LABEL = { bot: 'Contra bot', manual: 'Tablero libre', custom: 'Posición propia', import: 'Importada' };
+// Cambia el nombre de una partida del historial sin abrirla
+async function renameSaved(id, text) {
+  if (id === S.game.id) return renameCurrent(text);
+  try {
+    const r = await fetch(`/api/partidas/${id}`);
+    if (!r.ok) throw new Error('no se encontró');
+    const data = await r.json();
+    const game = setTitle(parseGame(data), text.trim() === defaultTitle(parseGame(data)) ? '' : text);
+    const record = withSummary(game, { accuracy: data.summary?.accuracy, opening: data.summary?.opening });
+    const w = await fetch(`/api/partidas/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) });
+    if (!w.ok) throw new Error(w.status);
+  } catch (err) {
+    toast(`No se pudo cambiar el nombre: ${err.message}`);
+  }
+  refreshHistory();
+}
+
+// Convierte el título de una entrada del historial en un campo de texto
+function startHistoryRename(item) {
+  const el = item.querySelector('.h-title');
+  if (!el || el.querySelector('input')) return;
+  const entry = S.history.list.find(e => e.id === item.dataset.id);
+  el.innerHTML = '<input class="h-rename" maxlength="120" spellcheck="false">';
+  const input = el.querySelector('input');
+  input.value = entry?.title || '';
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = save => {
+    if (done) return;
+    done = true;
+    if (save && input.value.trim() && input.value !== entry?.title) renameSaved(item.dataset.id, input.value);
+    else renderHistory();
+  };
+  input.onkeydown = e => {
+    e.stopPropagation();
+    if (e.key === 'Enter') finish(true);
+    if (e.key === 'Escape') finish(false);
+  };
+  input.onblur = () => finish(true);
+  input.onclick = e => e.stopPropagation();
+}
+
+const SOURCE_LABEL = { bot: 'Contra bot', manual: 'Sin bots', custom: 'Tablero armado', import: 'Importada' };
 
 function renderHistory() {
   if (!S.history.open) return;
@@ -932,7 +974,7 @@ function renderHistory() {
     <div class="history-item ${e.id === S.game.id ? 'current' : ''}" data-id="${esc(e.id)}">
       <div class="h-title" title="${esc(e.title)}">${esc(e.title)}</div>
       <div class="h-actions">
-        <button class="ghost" data-act="rename" title="Renombrar">✎</button>
+        <button class="ghost" data-act="rename" title="Cambiar el nombre">✎</button>
         <button class="ghost" data-act="delete" title="Borrar">🗑</button>
       </div>
       <div class="h-meta">
@@ -967,17 +1009,18 @@ function renderNewGame() {
     return `<b>${label}:</b> ${bot.avatar} ${bot.name} (${eloLabel(bot.elo)}) — ${bot.desc}`;
   };
   $('newBotInfo').innerHTML = `${describe(S.setup.w, 'Blancas')}<br>${describe(S.setup.b, 'Negras')}`;
-  document.querySelectorAll('#startFrom button').forEach(b => b.classList.toggle('active', b.dataset.from === S.setup.from));
-  $('customStart').classList.toggle('hidden', S.setup.from !== 'custom');
-  const fen = S.setup.customFen;
-  $('customDesc').textContent = fen
-    ? `Posición armada · empiezan las ${fen.split(' ')[1] === 'w' ? 'blancas' : 'negras'}`
-    : 'Todavía no armaste la posición.';
-  $('btnStart').textContent = S.setup.from === 'custom' && !fen ? '✎ Armar la posición' : 'Empezar';
+  renderEditor();
 }
 
-// ---------------------------------------------------------------- Editor de posición
+// ---------------------------------------------------------------- Armar el tablero
+// En la pestaña "Nueva partida" el tablero se puede editar: poner piezas con un clic (pincel),
+// arrastrarlas desde la paleta, moverlas o quitarlas. Lo armado se recuerda al cambiar de pestaña.
 const ROLES = ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn'];
+const ROLE_NAMES = { king: 'rey', queen: 'dama', rook: 'torre', bishop: 'alfil', knight: 'caballo', pawn: 'peón' };
+const FEMININE = new Set(['queen', 'rook']);
+// "dama negra", "caballo blanco"
+const pieceName = (role, color) => `${ROLE_NAMES[role]} ${color === 'white' ? 'blanc' : 'negr'}${FEMININE.has(role) ? 'a' : 'o'}`;
+const KINGS_ONLY = '4k3/8/8/8/8/8/8/4K3';
 
 // Enroques que el usuario desmarcó entre los que la posición permite
 const offRights = parts => new Set([...possibleCastling(parts.board)].filter(r => !parts.castling.includes(r)));
@@ -988,48 +1031,38 @@ function loadEditParts(parts) {
   renderEditor();
 }
 
-function openEditor() {
-  const parts = parseFenParts(S.setup.customFen || START_FEN);
-  S.edit = { board: parts.board, turn: parts.turn, off: offRights(parts), eraser: false };
-  S.bot.token++; // un bot de la partida abierta no mueve mientras editas
+function enterEditMode() {
+  if (S.edit) return;
+  const saved = S.setup.position;
+  const parts = parseFenParts(START_FEN);
+  S.edit = saved ? { ...saved, off: new Set(saved.off), brush: null } : { board: parts.board, turn: parts.turn, off: new Set(), brush: null };
+  S.bot.token++; // un bot de la partida abierta no mueve mientras armas el tablero
   S.bot.thinking = false;
   engine.stop();
   for (const [id, color] of [['paletteW', 'white'], ['paletteB', 'black']]) {
-    $(id).innerHTML = ROLES.map(role => `<piece class="${role} ${color}" data-role="${role}" data-color="${color}" title="Arrastra al tablero"></piece>`).join('');
+    $(id).innerHTML = ROLES.map(role => `<piece class="${role} ${color}" data-role="${role}" data-color="${color}" title="${pieceName(role, color)}: clic para elegir, o arrastra al tablero"></piece>`).join('');
   }
-  switchView('edit');
-  refresh();
-  renderEditor();
 }
 
 function leaveEditMode() {
+  if (!S.edit) return;
+  S.setup.position = { board: S.edit.board, turn: S.edit.turn, off: [...S.edit.off] };
   S.edit = null;
   cg.set({ movable: { free: false }, draggable: { deleteOnDropOff: false } });
-}
-
-function closeEditor(apply) {
-  if (apply) {
-    S.setup.customFen = editFen();
-    S.setup.from = 'custom';
-  } else if (!S.setup.customFen) {
-    S.setup.from = 'start';
-  }
-  leaveEditMode();
-  switchView('new');
-  refresh();
 }
 
 const editCastling = () => [...possibleCastling(S.edit.board)].filter(r => !S.edit.off.has(r)).join('');
 const editFen = () => buildFen(S.edit.board, S.edit.turn, editCastling());
 
 function applyEditBoard() {
+  const painting = S.edit.brush != null;
   cg.set({
     fen: S.edit.board,
     orientation: S.orientation,
     lastMove: undefined,
     check: false,
     turnColor: S.edit.turn === 'w' ? 'white' : 'black',
-    movable: { free: true, color: 'both', dests: new Map() },
+    movable: { free: true, color: painting ? undefined : 'both', dests: new Map() },
     draggable: { deleteOnDropOff: true },
   });
   cg.setAutoShapes([]);
@@ -1041,15 +1074,38 @@ function onEditChange() {
   renderEditor();
 }
 
+// Clic en una casilla con el pincel o la goma
 function onSquareSelect(key) {
-  if (!S.edit?.eraser) return;
-  cg.setPieces(new Map([[key, undefined]]));
+  const brush = S.edit?.brush;
+  if (!brush) return;
+  if (brush === 'eraser') cg.setPieces(new Map([[key, undefined]]));
+  else {
+    // Volver a hacer clic con la misma pieza la quita (para corregir rápido)
+    const there = cg.state.pieces.get(key);
+    const same = there && there.role === brush.role && there.color === brush.color;
+    cg.setPieces(new Map([[key, same ? undefined : { role: brush.role, color: brush.color }]]));
+  }
   cg.selectSquare(null);
   onEditChange();
 }
 
+function setBrush(brush) {
+  S.edit.brush = brush;
+  applyEditBoard();
+  renderEditor();
+}
+
 function renderEditor() {
   if (!S.edit) return;
+  const { brush } = S.edit;
+  document.querySelectorAll('.palette piece').forEach(p =>
+    p.classList.toggle('selected', !!brush?.role && p.dataset.role === brush.role && p.dataset.color === brush.color));
+  $('btnEraser').classList.toggle('active', brush === 'eraser');
+  $('btnHand').classList.toggle('active', brush == null);
+  $('brushHint').innerHTML = brush === 'eraser' ? 'Goma: haz clic en las piezas que quieras quitar.'
+    : brush ? `Haz clic en las casillas para poner <b>${pieceName(brush.role, brush.color)}</b>. Clic de nuevo sobre una la quita.`
+      : 'Mover: arrastra las piezas del tablero. Elige una pieza de arriba para ponerla con clics.';
+
   const possible = possibleCastling(S.edit.board);
   const labels = { K: 'Blancas O-O', Q: 'Blancas O-O-O', k: 'Negras O-O', q: 'Negras O-O-O' };
   $('editCastling').innerHTML = '<span>Enroques</span>' + [...'KQkq'].map(r => {
@@ -1057,13 +1113,19 @@ function renderEditor() {
     return `<label title="${ok ? '' : 'El rey o la torre no están en su casilla inicial'}"><input type="checkbox" data-right="${r}" ${ok ? '' : 'disabled'} ${ok && !S.edit.off.has(r) ? 'checked' : ''}> ${labels[r]}</label>`;
   }).join('');
   $('editTurn').value = S.edit.turn;
-  $('btnEraser').classList.toggle('active', S.edit.eraser);
+
+  const budget = pieceBudget(S.edit.board);
+  $('pieceBudget').innerHTML = [['w', 'Blancas'], ['b', 'Negras']].map(([c, name]) => {
+    const { used } = budget[c];
+    return `<span class="${used > MAX_EXTRA ? 'over' : ''}" title="Stockfish acepta hasta 8 piezas además de las de una partida normal (1 dama, 2 torres, 2 alfiles y 2 caballos); cada peón cuenta como una.">${name}: <b>${used}</b> de ${MAX_EXTRA} piezas extra</span>`;
+  }).join('');
+
   const fen = editFen();
   if (document.activeElement !== $('editFen')) $('editFen').value = fen;
   const problems = positionProblems(fen);
   $('editProblems').classList.toggle('ok', !problems.length);
   $('editProblems').innerHTML = problems.length ? problems.map(esc).join('<br>') : '✓ La posición se puede jugar.';
-  $('btnEditDone').disabled = problems.length > 0;
+  $('btnStart').disabled = problems.length > 0;
 }
 
 // ---------------------------------------------------------------- Render general
@@ -1085,16 +1147,16 @@ function refresh() {
 
 function switchView(view) {
   const wasEditing = !!S.edit;
-  if (S.edit && view !== 'edit') leaveEditMode();
+  if (view !== 'new') leaveEditMode();
+  else enterEditMode();
   S.view = view;
-  document.querySelectorAll('.topbar .tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === (view === 'edit' ? 'new' : view)));
+  document.querySelectorAll('.topbar .tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
   $('panelGame').classList.toggle('hidden', view !== 'game');
   $('panelNew').classList.toggle('hidden', view !== 'new');
-  $('panelEditor').classList.toggle('hidden', view !== 'edit');
-  document.body.classList.toggle('editing', view === 'edit');
+  document.body.classList.toggle('editing', view === 'new');
   if (view === 'new') renderNewGame();
-  if (wasEditing && !S.edit) refresh();
-  if (view === 'game') maybeBotMove(); // retoma el bot si quedó esperando por el editor
+  if (wasEditing !== !!S.edit) refresh();
+  if (view === 'game') maybeBotMove(); // retoma el bot si quedó esperando mientras armabas el tablero
   scheduleLive();
 }
 
@@ -1203,9 +1265,13 @@ $('pvLines').addEventListener('click', e => {
 
 $('btnReview').onclick = startReview;
 $('reviewDepth').onchange = renderReviewButton;
-$('btnNew').onclick = newBoard;
 $('btnImport').onclick = openImport;
-$('btnRename').onclick = () => renameSaved(S.game.id);
+$('gameTitle').onchange = e => renameCurrent(e.target.value);
+$('gameTitle').onkeydown = e => {
+  if (e.key === 'Enter') e.target.blur();
+  if (e.key === 'Escape') { e.target.value = S.game.title || defaultTitle(S.game); e.target.blur(); }
+};
+$('gameTitle').onfocus = e => e.target.select();
 $('btnCopyPgn').onclick = async () => {
   try { await navigator.clipboard.writeText(buildPgn()); toast('PGN copiado'); } catch { toast('No se pudo copiar'); }
 };
@@ -1239,32 +1305,34 @@ $('btnSwapSides').onclick = () => { [S.setup.w, S.setup.b] = [S.setup.b, S.setup
 $('btnRandomSides').onclick = () => { if (Math.random() < 0.5) [S.setup.w, S.setup.b] = [S.setup.b, S.setup.w]; renderNewGame(); };
 $('eloSlider').oninput = e => { S.setup.customElo = +e.target.value; $('eloValue').textContent = S.setup.customElo; renderNewGame(); };
 $('btnStart').onclick = startNewGame;
-$('startFrom').addEventListener('click', e => {
-  const b = e.target.closest('[data-from]');
-  if (!b) return;
-  S.setup.from = b.dataset.from;
-  renderNewGame();
-  if (S.setup.from === 'custom' && !S.setup.customFen) openEditor();
-});
-$('btnEditPosition').onclick = openEditor;
 
-// Editor de posición
+// Armar el tablero: clic en la paleta elige la pieza (pincel); arrastrar la pone donde la sueltes
 for (const id of ['paletteW', 'paletteB']) {
   const start = e => {
     const p = e.target.closest('piece');
     if (!p || !S.edit) return;
     if (e.cancelable) e.preventDefault();
-    S.edit.eraser = false;
-    $('btnEraser').classList.remove('active');
     cg.dragNewPiece({ role: p.dataset.role, color: p.dataset.color }, e, true);
   };
   $(id).addEventListener('mousedown', start);
   $(id).addEventListener('touchstart', start, { passive: false });
+  $(id).addEventListener('click', e => {
+    const p = e.target.closest('piece');
+    if (!p || !S.edit) return;
+    const b = S.edit.brush;
+    const same = b?.role === p.dataset.role && b?.color === p.dataset.color;
+    setBrush(same ? null : { role: p.dataset.role, color: p.dataset.color });
+  });
 }
-$('btnEraser').onclick = () => { S.edit.eraser = !S.edit.eraser; renderEditor(); };
+$('btnEraser').onclick = () => setBrush(S.edit.brush === 'eraser' ? null : 'eraser');
+$('btnHand').onclick = () => setBrush(null);
 $('btnEditStart').onclick = () => loadEditParts({ board: START_BOARD, turn: 'w', castling: 'KQkq' });
-$('btnEditClear').onclick = () => loadEditParts({ board: EMPTY_BOARD, turn: S.edit.turn, castling: '' });
-$('btnEditFromGame').onclick = () => loadEditParts(parseFenParts(current().fen));
+$('btnEditClear').onclick = () => loadEditParts({ board: KINGS_ONLY, turn: S.edit.turn, castling: '' });
+$('btnEditFromGame').onclick = () => {
+  const node = S.variation ? current() : { fen: mainFen(S.ply) };
+  loadEditParts(parseFenParts(node.fen));
+  toast('Posición copiada de la partida');
+};
 $('editTurn').onchange = e => { S.edit.turn = e.target.value; refresh(); renderEditor(); };
 $('editCastling').addEventListener('change', e => {
   const r = e.target.dataset.right;
@@ -1279,8 +1347,6 @@ $('btnFenApply').onclick = () => {
   loadEditParts(parts);
 };
 $('editFen').onkeydown = e => { if (e.key === 'Enter') $('btnFenApply').click(); };
-$('btnEditDone').onclick = () => closeEditor(true);
-$('btnEditCancel').onclick = () => closeEditor(false);
 
 // Historial
 $('btnHistory').onclick = () => toggleHistory();
@@ -1292,7 +1358,8 @@ $('historyList').addEventListener('click', e => {
   if (!item) return;
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'delete') deleteSaved(item.dataset.id);
-  else if (act === 'rename') renameSaved(item.dataset.id);
+  else if (act === 'rename') startHistoryRename(item);
+  else if (e.target.closest('.h-rename')) return;
   else openSaved(item.dataset.id);
 });
 
@@ -1307,6 +1374,7 @@ $('btnLoadPgnOnly').onclick = () => loadPgnFromDialog(false);
 // Teclado y rueda del ratón
 document.addEventListener('keydown', e => {
   if (e.target.matches('input, textarea, select') || $('importDialog').open) return;
+  if (e.key === 'Escape' && S.edit?.brush) return setBrush(null);
   const keys = { ArrowLeft: 'prev', ArrowRight: 'next', ArrowUp: 'first', ArrowDown: 'last' };
   if (keys[e.key] && !S.edit) { e.preventDefault(); navigate(keys[e.key]); }
   else if (e.key === 'f' || e.key === 'F') $('btnFlip').click();
