@@ -1,0 +1,11 @@
+[White "Juan-BOT"]
+[Black "Arzatar"]
+[WhiteElo "400"]
+[BlackElo "337"]
+[Result "0-1"]
+
+1. Nf3 d5 2. Ng5 f6 3. Nf7 Kxf7 4. e4 e5 5. Bd3 Nc6 6. Qh5+ g6 7. Qd1 Nb4 8. Nc3
+Nxd3+ 9. cxd3 f5 10. Nxd5 Be6 11. d4 Bxd5 12. Qe2 Bxe4 13. b3 exd4 14. Qc4+ Ke8
+15. Bb2 Bxg2 16. Rg1 Bd5 17. Qxd4 Nf6 18. Qe3+ Be4 19. Qg5 Rg8 20. d3 Qxd3 21.
+Bxf6 Rd8 22. Rd1 Qf3 23. Rg3 Qh5 24. Qf4 Bb4+ 25. Qd2 Qxh2 26. a3 Bxd2+ 27. Rxd2
+Rxd2 28. Rg2 Qxg2 29. a4 Qxf2# 0-1

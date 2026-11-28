@@ -1,0 +1,13 @@
+[White "Arzatar"]
+[Black "Jamie-BOT"]
+[WhiteElo "337"]
+[BlackElo "650"]
+[Result "1-0"]
+
+1. d4 Nf6 2. Nc3 Nc6 3. e4 e5 4. dxe5 Bb4 5. exf6 Qxf6 6. a3 Bxc3+ 7. bxc3 Qxc3+
+8. Bd2 Qb2 9. Nf3 Nd4 10. Bb5 Nxb5 11. O-O b6 12. Re1 d5 13. exd5+ Kd8 14. Re3
+Ba6 15. a4 f5 16. axb5 Bc8 17. Rd3 Qxb5 18. d6 cxd6 19. Rxd6+ Ke7 20. Rd3 Ke8
+21. Rc1 Be6 22. c4 Qc6 23. Re3 g5 24. Qe2 h6 25. Rxe6+ Qxe6 26. Qxe6+ Kd8 27. c5
+Rh7 28. cxb6 axb6 29. Qxb6+ Ke8 30. Qb5+ Kf7 31. Qxf5+ Kg8 32. Nxg5 hxg5 33.
+Qxg5+ Kf8 34. Qd5 Rd7 35. Bb4+ Re7 36. Qxa8+ Kf7 37. Bxe7 Kxe7 38. Rc7+ Ke6 39.
+Qa5 Kf6 40. Rc6+ Kf7 41. Qa6 Kg8 42. Rc7 Kh8 43. Qa8# 1-0

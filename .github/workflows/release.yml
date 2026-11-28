@@ -31,6 +31,9 @@ jobs:
 
       - run: npm ci
 
+      # Si alguna prueba falla, no se publica nada
+      - run: npm test
+
       - name: Descargar Stockfish (última versión oficial)
         run: npm run setup
 

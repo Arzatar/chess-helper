@@ -19,7 +19,8 @@
     "build-openings": "node scripts/build-openings.js",
     "icon": "electron scripts/generate-icon.mjs",
     "dist": "electron-builder",
-    "dist:publish": "electron-builder --publish always"
+    "dist:publish": "electron-builder --publish always",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "chess.js": "^1.4.0",

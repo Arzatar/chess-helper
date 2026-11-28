@@ -1,0 +1,22 @@
+# Corre las pruebas (npm test) en cada cambio subido a main y en cada pull request.
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      # Sin scripts de instalación: las pruebas no necesitan el binario de Electron
+      - run: npm ci --ignore-scripts
+
+      - run: npm test
