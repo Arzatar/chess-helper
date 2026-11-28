@@ -17,6 +17,7 @@ La app **se actualiza sola**. Al abrirla (y cada 4 horas si queda abierta) busca
 ## Qué hace
 
 - **Partidas**: cada lado lo llevas tú o un bot, en cualquier combinación — juega contra un bot, mueve ambos lados para estudiar o mira jugar a dos bots (con pausa). El bot se puede cambiar a mitad de partida.
+- **Posición personalizada**: en "Nueva partida" elige "Posición personalizada" y arma el tablero como quieras — arrastra piezas desde las paletas, quítalas con la goma o arrastrándolas fuera, parte de la posición inicial, de un tablero vacío o de la partida que estás viendo, o pega un FEN. Eliges a quién le toca y qué enroques valen; si la posición no se puede jugar (falta un rey, peones en la última fila, jaque imposible…) te dice por qué. Luego asigna un bot o "Tú" a cada lado y a jugar.
 - **Historial**: toda partida que juegues, importes o analices se guarda sola (**☰ Historial** o tecla H). Ábrela para seguir jugando o analizando donde la dejaste; renómbrala o bórrala. Cada partida es una sola entrada aunque la analices varias veces o cambies de bot.
 - **Analizar sobre la marcha**: juega unas jugadas, pulsa "Analizar", sigue jugando y vuelve a analizar — solo se procesan las jugadas nuevas.
 - **Análisis en vivo**: evaluación, varias líneas del motor, flechas y barra de evaluación. Haz clic en cualquier jugada de una línea para explorarla como variante. Contra un bot arranca apagado, para no ver la solución.
@@ -61,7 +62,7 @@ Las partidas guardadas van en `%APPDATA%\Chess Helper\partidas` en la app instal
 
 ### Pruebas
 
-`npm test` corre las pruebas con el probador de Node. Cubren la revisión (las partidas de referencia en `test/fixtures` deben dar las mismas categorías y precisión), las explicaciones, el modelo de partida (jugadas, cambios de bot, análisis incremental) y el historial (guardar dos veces no duplica). Se ejecutan en GitHub en cada cambio y antes de publicar una versión: si alguna falla, no se publica. Si un cambio en la revisión es intencional, `node test/actualizar-esperados.mjs` actualiza los valores esperados.
+`npm test` corre las pruebas con el probador de Node. Cubren la revisión (las partidas de referencia en `test/fixtures` deben dar las mismas categorías y precisión), las explicaciones, el modelo de partida (jugadas, cambios de bot, análisis incremental), el editor de posiciones y el historial (guardar dos veces no duplica). Se ejecutan en GitHub en cada cambio y antes de publicar una versión: si alguna falla, no se publica. Si un cambio en la revisión es intencional, `node test/actualizar-esperados.mjs` actualiza los valores esperados.
 
 ### Publicar una versión
 

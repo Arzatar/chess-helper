@@ -9,6 +9,7 @@ import {
   recordAnalysis, pendingAnalysis, analysisResults, isFullyAnalyzed, withSummary, parseGame,
   defaultTitle, sideName, sourceLink, botSide, HUMAN, START_FEN,
 } from './partida.js';
+import { possibleCastling, buildFen, positionProblems, parseFenParts, START_BOARD, EMPTY_BOARD } from './posicion.js';
 
 const $ = id => document.getElementById(id);
 const engine = new EngineClient();
@@ -30,7 +31,7 @@ const customBot = elo => ({ name: 'Bot', elo, avatar: '⚙️', desc: `Bot perso
 
 // ---------------------------------------------------------------- Estado
 const S = {
-  view: 'game',          // 'game' (jugar y analizar) | 'new' (configurar una partida nueva)
+  view: 'game',          // 'game' (jugar y analizar) | 'new' (configurar una partida nueva) | 'edit' (editor de posición)
   orientation: 'white',
   game: createGame(),    // la Partida actual (ver partida.js): fuente de verdad de jugadas y análisis
   ply: 0,                // posición que se está viendo en la línea principal
@@ -42,7 +43,8 @@ const S = {
   multipv: 3,
   liveDepth: 30,
   bot: { thinking: false, token: 0, hint: false, paused: false },
-  setup: { w: 'human', b: 'bot:3', customElo: 1500 }, // panel "Nueva partida"
+  setup: { w: 'human', b: 'bot:3', customElo: 1500, from: 'start', customFen: null }, // panel "Nueva partida"
+  edit: null,            // editor de posición: { board, turn, off (enroques desmarcados), eraser }
   history: { open: false, list: [], filter: '' },
 };
 
@@ -139,6 +141,7 @@ const cg = Chessground($('board'), {
   premovable: { enabled: false },
   draggable: { showGhost: true },
   drawable: { enabled: true, visible: true },
+  events: { change: onEditChange, select: onSquareSelect },
 });
 
 // ¿Puede mover el usuario en la posición que se ve? En una variante, siempre (es exploración);
@@ -150,6 +153,7 @@ function canUserMove(fen) {
 }
 
 function updateBoard() {
+  if (S.edit) return applyEditBoard();
   const node = current();
   const c = new Chess(node.fen);
   const turn = colorName(c.turn());
@@ -210,6 +214,7 @@ function pickPromotion(color) {
 }
 
 async function onBoardMove(orig, dest) {
+  if (S.edit) return; // en el editor las piezas se mueven libremente
   const fen = current().fen;
   const piece = new Chess(fen).get(orig);
   let promotion;
@@ -301,7 +306,7 @@ function afterGameChange() {
 // ---------------------------------------------------------------- Bots
 // Un bot juega cuando le toca en la última posición de la partida (no en variantes ni en pausa).
 function maybeBotMove() {
-  if (S.bot.thinking || S.bot.paused || S.variation || S.game.result) return;
+  if (S.edit || S.bot.thinking || S.bot.paused || S.variation || S.game.result) return;
   const n = S.game.moves.length;
   const fen = mainFen(n);
   const color = turnOf(fen);
@@ -800,9 +805,12 @@ function newBoard() {
 
 function startNewGame() {
   const sides = { w: sideFromValue($('newSideW').value), b: sideFromValue($('newSideB').value) };
-  const source = sides.w.type === 'bot' || sides.b.type === 'bot' ? 'bot' : 'manual';
+  const custom = S.setup.from === 'custom';
+  if (custom && !S.setup.customFen) return openEditor();
+  const source = custom ? 'custom' : sides.w.type === 'bot' || sides.b.type === 'bot' ? 'bot' : 'manual';
   engine.newGame();
-  setGame(createGame({ sides, source }), { orientation: sides.w.type === 'bot' && sides.b.type !== 'bot' ? 'black' : 'white' });
+  const game = createGame({ sides, source, startFen: custom ? S.setup.customFen : START_FEN });
+  setGame(game, { orientation: sides.w.type === 'bot' && sides.b.type !== 'bot' ? 'black' : 'white' });
   scheduleSave();
 }
 
@@ -959,6 +967,103 @@ function renderNewGame() {
     return `<b>${label}:</b> ${bot.avatar} ${bot.name} (${eloLabel(bot.elo)}) — ${bot.desc}`;
   };
   $('newBotInfo').innerHTML = `${describe(S.setup.w, 'Blancas')}<br>${describe(S.setup.b, 'Negras')}`;
+  document.querySelectorAll('#startFrom button').forEach(b => b.classList.toggle('active', b.dataset.from === S.setup.from));
+  $('customStart').classList.toggle('hidden', S.setup.from !== 'custom');
+  const fen = S.setup.customFen;
+  $('customDesc').textContent = fen
+    ? `Posición armada · empiezan las ${fen.split(' ')[1] === 'w' ? 'blancas' : 'negras'}`
+    : 'Todavía no armaste la posición.';
+  $('btnStart').textContent = S.setup.from === 'custom' && !fen ? '✎ Armar la posición' : 'Empezar';
+}
+
+// ---------------------------------------------------------------- Editor de posición
+const ROLES = ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn'];
+
+// Enroques que el usuario desmarcó entre los que la posición permite
+const offRights = parts => new Set([...possibleCastling(parts.board)].filter(r => !parts.castling.includes(r)));
+
+function loadEditParts(parts) {
+  Object.assign(S.edit, { board: parts.board, turn: parts.turn, off: offRights(parts) });
+  refresh();
+  renderEditor();
+}
+
+function openEditor() {
+  const parts = parseFenParts(S.setup.customFen || START_FEN);
+  S.edit = { board: parts.board, turn: parts.turn, off: offRights(parts), eraser: false };
+  S.bot.token++; // un bot de la partida abierta no mueve mientras editas
+  S.bot.thinking = false;
+  engine.stop();
+  for (const [id, color] of [['paletteW', 'white'], ['paletteB', 'black']]) {
+    $(id).innerHTML = ROLES.map(role => `<piece class="${role} ${color}" data-role="${role}" data-color="${color}" title="Arrastra al tablero"></piece>`).join('');
+  }
+  switchView('edit');
+  refresh();
+  renderEditor();
+}
+
+function leaveEditMode() {
+  S.edit = null;
+  cg.set({ movable: { free: false }, draggable: { deleteOnDropOff: false } });
+}
+
+function closeEditor(apply) {
+  if (apply) {
+    S.setup.customFen = editFen();
+    S.setup.from = 'custom';
+  } else if (!S.setup.customFen) {
+    S.setup.from = 'start';
+  }
+  leaveEditMode();
+  switchView('new');
+  refresh();
+}
+
+const editCastling = () => [...possibleCastling(S.edit.board)].filter(r => !S.edit.off.has(r)).join('');
+const editFen = () => buildFen(S.edit.board, S.edit.turn, editCastling());
+
+function applyEditBoard() {
+  cg.set({
+    fen: S.edit.board,
+    orientation: S.orientation,
+    lastMove: undefined,
+    check: false,
+    turnColor: S.edit.turn === 'w' ? 'white' : 'black',
+    movable: { free: true, color: 'both', dests: new Map() },
+    draggable: { deleteOnDropOff: true },
+  });
+  cg.setAutoShapes([]);
+}
+
+function onEditChange() {
+  if (!S.edit) return;
+  S.edit.board = cg.getFen();
+  renderEditor();
+}
+
+function onSquareSelect(key) {
+  if (!S.edit?.eraser) return;
+  cg.setPieces(new Map([[key, undefined]]));
+  cg.selectSquare(null);
+  onEditChange();
+}
+
+function renderEditor() {
+  if (!S.edit) return;
+  const possible = possibleCastling(S.edit.board);
+  const labels = { K: 'Blancas O-O', Q: 'Blancas O-O-O', k: 'Negras O-O', q: 'Negras O-O-O' };
+  $('editCastling').innerHTML = '<span>Enroques</span>' + [...'KQkq'].map(r => {
+    const ok = possible.includes(r);
+    return `<label title="${ok ? '' : 'El rey o la torre no están en su casilla inicial'}"><input type="checkbox" data-right="${r}" ${ok ? '' : 'disabled'} ${ok && !S.edit.off.has(r) ? 'checked' : ''}> ${labels[r]}</label>`;
+  }).join('');
+  $('editTurn').value = S.edit.turn;
+  $('btnEraser').classList.toggle('active', S.edit.eraser);
+  const fen = editFen();
+  if (document.activeElement !== $('editFen')) $('editFen').value = fen;
+  const problems = positionProblems(fen);
+  $('editProblems').classList.toggle('ok', !problems.length);
+  $('editProblems').innerHTML = problems.length ? problems.map(esc).join('<br>') : '✓ La posición se puede jugar.';
+  $('btnEditDone').disabled = problems.length > 0;
 }
 
 // ---------------------------------------------------------------- Render general
@@ -979,11 +1084,17 @@ function refresh() {
 }
 
 function switchView(view) {
+  const wasEditing = !!S.edit;
+  if (S.edit && view !== 'edit') leaveEditMode();
   S.view = view;
-  document.querySelectorAll('.topbar .tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  document.querySelectorAll('.topbar .tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === (view === 'edit' ? 'new' : view)));
   $('panelGame').classList.toggle('hidden', view !== 'game');
   $('panelNew').classList.toggle('hidden', view !== 'new');
+  $('panelEditor').classList.toggle('hidden', view !== 'edit');
+  document.body.classList.toggle('editing', view === 'edit');
   if (view === 'new') renderNewGame();
+  if (wasEditing && !S.edit) refresh();
+  if (view === 'game') maybeBotMove(); // retoma el bot si quedó esperando por el editor
   scheduleLive();
 }
 
@@ -1128,6 +1239,48 @@ $('btnSwapSides').onclick = () => { [S.setup.w, S.setup.b] = [S.setup.b, S.setup
 $('btnRandomSides').onclick = () => { if (Math.random() < 0.5) [S.setup.w, S.setup.b] = [S.setup.b, S.setup.w]; renderNewGame(); };
 $('eloSlider').oninput = e => { S.setup.customElo = +e.target.value; $('eloValue').textContent = S.setup.customElo; renderNewGame(); };
 $('btnStart').onclick = startNewGame;
+$('startFrom').addEventListener('click', e => {
+  const b = e.target.closest('[data-from]');
+  if (!b) return;
+  S.setup.from = b.dataset.from;
+  renderNewGame();
+  if (S.setup.from === 'custom' && !S.setup.customFen) openEditor();
+});
+$('btnEditPosition').onclick = openEditor;
+
+// Editor de posición
+for (const id of ['paletteW', 'paletteB']) {
+  const start = e => {
+    const p = e.target.closest('piece');
+    if (!p || !S.edit) return;
+    if (e.cancelable) e.preventDefault();
+    S.edit.eraser = false;
+    $('btnEraser').classList.remove('active');
+    cg.dragNewPiece({ role: p.dataset.role, color: p.dataset.color }, e, true);
+  };
+  $(id).addEventListener('mousedown', start);
+  $(id).addEventListener('touchstart', start, { passive: false });
+}
+$('btnEraser').onclick = () => { S.edit.eraser = !S.edit.eraser; renderEditor(); };
+$('btnEditStart').onclick = () => loadEditParts({ board: START_BOARD, turn: 'w', castling: 'KQkq' });
+$('btnEditClear').onclick = () => loadEditParts({ board: EMPTY_BOARD, turn: S.edit.turn, castling: '' });
+$('btnEditFromGame').onclick = () => loadEditParts(parseFenParts(current().fen));
+$('editTurn').onchange = e => { S.edit.turn = e.target.value; refresh(); renderEditor(); };
+$('editCastling').addEventListener('change', e => {
+  const r = e.target.dataset.right;
+  if (!r) return;
+  if (e.target.checked) S.edit.off.delete(r); else S.edit.off.add(r);
+  renderEditor();
+});
+$('btnFenApply').onclick = () => {
+  const parts = parseFenParts($('editFen').value);
+  if (!parts) return toast('Ese FEN no se puede leer');
+  $('editFen').blur();
+  loadEditParts(parts);
+};
+$('editFen').onkeydown = e => { if (e.key === 'Enter') $('btnFenApply').click(); };
+$('btnEditDone').onclick = () => closeEditor(true);
+$('btnEditCancel').onclick = () => closeEditor(false);
 
 // Historial
 $('btnHistory').onclick = () => toggleHistory();
@@ -1155,12 +1308,13 @@ $('btnLoadPgnOnly').onclick = () => loadPgnFromDialog(false);
 document.addEventListener('keydown', e => {
   if (e.target.matches('input, textarea, select') || $('importDialog').open) return;
   const keys = { ArrowLeft: 'prev', ArrowRight: 'next', ArrowUp: 'first', ArrowDown: 'last' };
-  if (keys[e.key]) { e.preventDefault(); navigate(keys[e.key]); }
+  if (keys[e.key] && !S.edit) { e.preventDefault(); navigate(keys[e.key]); }
   else if (e.key === 'f' || e.key === 'F') $('btnFlip').click();
   else if (e.key === 'h' || e.key === 'H') toggleHistory();
   else if (e.key === 'Escape' && S.history.open) toggleHistory(false);
 });
 document.querySelector('.board-wrap').addEventListener('wheel', e => {
+  if (S.edit) return;
   e.preventDefault();
   navigate(e.deltaY > 0 ? 'next' : 'prev');
 }, { passive: false });

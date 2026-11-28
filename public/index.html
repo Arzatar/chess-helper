@@ -159,12 +159,54 @@
           <button id="btnSwapSides" class="ghost">⇄ Intercambiar colores</button>
           <button id="btnRandomSides" class="ghost">🎲 Colores al azar</button>
         </div>
+        <div class="start-from">
+          <span class="setup-label">Empezar desde</span>
+          <div class="tabs small" id="startFrom">
+            <button data-from="start" class="active">Posición inicial</button>
+            <button data-from="custom">Posición personalizada</button>
+          </div>
+          <div class="custom-start hidden" id="customStart">
+            <div id="customDesc"></div>
+            <button id="btnEditPosition">✎ Editar posición</button>
+          </div>
+        </div>
         <div class="bot-info" id="newBotInfo"></div>
         <div class="elo-custom hidden" id="eloCustom">
           <label for="eloSlider">Elo del bot personalizado: <strong id="eloValue">1500</strong></label>
           <input type="range" id="eloSlider" min="400" max="3190" step="10" value="1500">
         </div>
         <button class="primary big" id="btnStart">Empezar</button>
+      </div>
+    </aside>
+    <!-- ===== Editor de posición ===== -->
+    <aside class="panel hidden" id="panelEditor">
+      <div class="card editor">
+        <h2>Editar posición</h2>
+        <p class="hint">Arrastra piezas desde las paletas al tablero. Para quitar una, arrástrala fuera del tablero o activa la goma y haz clic sobre ella.</p>
+        <div class="palette cg-wrap" id="paletteW"></div>
+        <div class="palette cg-wrap" id="paletteB"></div>
+        <div class="btn-row">
+          <button id="btnEraser" title="Con la goma activada, un clic quita la pieza">🧽 Goma</button>
+          <button id="btnEditStart">Posición inicial</button>
+          <button id="btnEditClear">Vaciar</button>
+          <button id="btnEditFromGame" title="Copia la posición que se está viendo en la partida">Desde la partida</button>
+        </div>
+        <label class="editor-row">Turno
+          <select id="editTurn">
+            <option value="w">Juegan las blancas</option>
+            <option value="b">Juegan las negras</option>
+          </select>
+        </label>
+        <div class="editor-row castling" id="editCastling"></div>
+        <div class="editor-row fen-row">
+          <input type="text" id="editFen" spellcheck="false" title="Posición en notación FEN: puedes pegar una">
+          <button id="btnFenApply">Usar FEN</button>
+        </div>
+        <div class="problems" id="editProblems"></div>
+        <div class="btn-row">
+          <button class="primary" id="btnEditDone">Usar esta posición</button>
+          <button class="ghost" id="btnEditCancel">Cancelar</button>
+        </div>
       </div>
     </aside>
   </main>
