@@ -195,7 +195,7 @@ export async function startServer({
   app.get('/api/lichess/:user', async (req, res) => {
     try {
       const user = encodeURIComponent(req.params.user.trim());
-      const r = await fetch(`https://lichess.org/api/games/user/${user}?max=40&pgnInJson=true&opening=true`, {
+      const r = await fetch(`https://lichess.org/api/games/user/${user}?max=40&pgnInJson=true&opening=true&clocks=true`, {
         headers: { ...UA, Accept: 'application/x-ndjson' },
       });
       if (r.status === 404) return res.status(404).json({ error: 'Usuario no encontrado en Lichess' });

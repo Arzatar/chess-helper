@@ -7,8 +7,9 @@ import { explainMove } from './explain.js';
 import {
   createGame, addMove, undoMoves, setSide, setResult, setTitle, replay, fenAt, canOverwrite,
   recordAnalysis, pendingAnalysis, analysisResults, isFullyAnalyzed, withSummary, parseGame,
-  defaultTitle, sideName, sourceLink, botSide, HUMAN, START_FEN,
+  defaultTitle, sideName, sourceLink, botSide, HUMAN, START_FEN, gameClocks,
 } from './partida.js';
+import { parseTimeControl, readClocks, moveTimes, clocksAt, formatClock, formatSpent, pressureLimits } from './reloj.js';
 import { possibleCastling, buildFen, positionProblems, parseFenParts, pieceBudget, MAX_EXTRA, START_BOARD } from './posicion.js';
 
 const $ = id => document.getElementById(id);
@@ -617,6 +618,23 @@ function computeStats() {
     const inf = S.analysis.info[i];
     if (inf) st[m.color].counts[inf.cls] = (st[m.color].counts[inf.cls] || 0) + 1;
   });
+  const timing = gameTimes();
+  if (timing) {
+    const ERR = ['inaccuracy', 'mistake', 'miss', 'blunder'];
+    for (const c of ['w', 'b']) Object.assign(st[c], { spent: [], pressured: 0, pressuredErrors: 0 });
+    mainMoves().forEach((m, i) => {
+      const t = timing.times[i];
+      if (!t) return;
+      const s = st[m.color];
+      if (t.spent != null) s.spent.push(t.spent);
+      if (t.pressure) {
+        s.pressured++;
+        if (ERR.includes(S.analysis.info[i]?.cls)) s.pressuredErrors++;
+      }
+    });
+    for (const c of ['w', 'b']) st[c].avg = st[c].spent.length ? st[c].spent.reduce((a, b) => a + b, 0) / st[c].spent.length : null;
+    st.timed = true;
+  }
   st.w.accuracy = S.analysis.accuracy.w ?? null;
   st.b.accuracy = S.analysis.accuracy.b ?? null;
   return st;
@@ -639,6 +657,10 @@ function renderSummary() {
       <tr><td class="count" style="color:${CLASSES[cls].color}">${st.w.counts[cls] || 0}</td>
       <td class="name">${badge(cls)} ${CLASSES[cls].label}</td>
       <td class="count" style="color:${CLASSES[cls].color}">${st.b.counts[cls] || 0}</td></tr>`).join('')}
+    ${st.timed ? `
+      <tr class="time-row first"><td class="count">${formatSpent(st.w.avg)}</td><td class="name">⏱ Tiempo medio por jugada</td><td class="count">${formatSpent(st.b.avg)}</td></tr>
+      <tr class="time-row"><td class="count">${st.w.pressured}</td><td class="name">⏱ Jugadas con poco tiempo</td><td class="count">${st.b.pressured}</td></tr>
+      <tr class="time-row"><td class="count ${st.w.pressuredErrors ? 'bad' : ''}">${st.w.pressuredErrors}</td><td class="name">⏱ Errores con poco tiempo</td><td class="count ${st.b.pressuredErrors ? 'bad' : ''}">${st.b.pressuredErrors}</td></tr>` : ''}
     </table>`;
 }
 
@@ -673,6 +695,12 @@ function renderComment() {
       : `<div class="detail">La mejor era <b>${esc(bestSan)}</b></div>
         <div class="line">${line.map(x => `${x.prefix} ${x.san}`).join(' ')}
         <button class="ghost small" id="btnShowLine">Ver línea ▶</button></div>`;
+  }
+  const t = gameTimes()?.times[i];
+  if (t?.spent != null) {
+    html += t.pressure
+      ? `<div class="clock-note ${t.pressure}">⏱ Jugada con ${PRESSURE_TEXT[t.pressure]}: la pensó con ${formatClock(t.before)} en el reloj (usó ${formatSpent(t.spent)}).</div>`
+      : `<div class="clock-note">⏱ Usó ${formatSpent(t.spent)} · le quedaban ${formatClock(t.clock)}</div>`;
   }
   card.innerHTML = html;
   card.classList.remove('hidden');
@@ -711,17 +739,47 @@ function renderGraph() {
     ${marks}`;
 }
 
+// ---------------------------------------------------------------- Relojes
+// Tiempos de la partida abierta: { tc, times, first } o null si no tiene reloj.
+const timesCache = new WeakMap();
+function gameTimes() {
+  const g = S.game;
+  if (timesCache.has(g.moves)) return timesCache.get(g.moves);
+  const clocks = gameClocks(g);
+  const tc = parseTimeControl(g.headers.TimeControl);
+  const first = turnOf(g.startFen);
+  const t = clocks.length && !tc?.daily ? { tc, times: moveTimes(clocks, tc, first), first } : null;
+  timesCache.set(g.moves, t);
+  return t;
+}
+
+const PRESSURE_TEXT = { low: 'poco tiempo', critical: 'apuro de tiempo' };
+
 // ---------------------------------------------------------------- Lista de jugadas
-function moveRows(moves, startFen, activeIdx, cellAttrs) {
+function moveRows(moves, startFen, activeIdx, cellAttrs, timing = null) {
   if (!moves.length) return '';
   let num = +startFen.split(' ')[5] || 1;
   let html = '';
+  // Columna de tiempo usado: una barra por jugada, proporcional a la que más tardó
+  const max = timing ? Math.max(1, ...timing.times.map(t => t?.spent || 0)) : 0;
+  const bar = (i, color) => {
+    const t = timing.times[i];
+    if (!t || t.spent == null) return `<div class="t ${color}"></div>`;
+    const tip = `Usó ${formatSpent(t.spent)}; le quedaban ${formatClock(t.clock)}${t.pressure ? ` (${PRESSURE_TEXT[t.pressure]})` : ''}`;
+    return `<div class="t ${color} ${t.pressure || ''}" title="${tip}"><span class="bar" style="width:${Math.max(3, (t.spent / max) * 100).toFixed(0)}%"></span><span class="sec">${formatSpent(t.spent)}</span></div>`;
+  };
+  let rowStart = 0;
   moves.forEach((m, i) => {
-    if (m.color === 'w') html += `<div class="num">${num}.</div>`;
-    else if (i === 0) html += `<div class="num">${num}.</div><div class="move">…</div>`;
+    if (m.color === 'w') { html += `<div class="num">${num}.</div>`; rowStart = i; }
+    else if (i === 0) { html += `<div class="num">${num}.</div><div class="move">…</div>`; rowStart = -1; }
     const inf = S.analysis?.info[i];
     const showBadge = inf && ['brilliant', 'great', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'].includes(inf.cls);
     html += `<div class="move ${i === activeIdx ? 'active' : ''}" ${cellAttrs(i)}><span>${m.san}</span>${showBadge ? badge(inf.cls) : ''}</div>`;
+    const rowEnds = m.color === 'b' || i === moves.length - 1;
+    if (timing && rowEnds) {
+      if (m.color === 'w') html += '<div class="move filler"></div>';
+      html += `<div class="times">${rowStart >= 0 ? bar(rowStart, 'w') : '<div class="t w"></div>'}${m.color === 'b' ? bar(i, 'b') : '<div class="t b"></div>'}</div>`;
+    }
     if (m.color === 'b') num++;
   });
   return html;
@@ -737,12 +795,14 @@ function renderMoveList() {
   const title = $('gameTitle');
   title.placeholder = defaultTitle(g);
   if (document.activeElement !== title) title.value = g.title || defaultTitle(g);
+  const timing = gameTimes();
+  el.classList.toggle('timed', !!timing);
   if (!g.moves.length) {
     el.innerHTML = '<div class="empty">Mueve las piezas en el tablero, empieza una partida nueva o importa una para analizarla.</div>';
     return;
   }
   const active = S.variation ? -1 : S.ply - 1;
-  el.innerHTML = moveRows(mainMoves(), g.startFen, active, i => `data-ply="${i + 1}"`) +
+  el.innerHTML = moveRows(mainMoves(), g.startFen, active, i => `data-ply="${i + 1}"`, timing) +
     (g.result ? `<div class="result-row">${g.result.result}</div>` : '');
   scrollActive(el);
 }
@@ -762,12 +822,23 @@ function renderVariation() {
 function renderTags() {
   const st = S.analysis && isFullyAnalyzed(S.game) ? computeStats() : null;
   const r = ratings();
+  const timing = gameTimes();
+  const ply = S.variation ? S.variation.basePly : S.ply;
+  const clocks = timing && clocksAt(timing.times, timing.tc, ply, timing.first);
+  const limits = timing && pressureLimits(timing.tc);
+  const toMove = turnOf(mainFen(ply));
+  const clock = color => {
+    if (!clocks || clocks[color] == null) return '';
+    const sec = clocks[color];
+    const level = sec <= limits.critical ? 'critical' : sec <= limits.low ? 'low' : '';
+    return `<span class="clock ${level} ${color === toMove ? 'running' : ''}" title="Reloj en esta posición">${formatClock(sec)}</span>`;
+  };
   const tag = color => {
     const side = sideOf(color);
     const name = side.type === 'bot' ? `${side.bot.avatar || ''} ${side.bot.name}` : sideName(S.game, color);
     const rating = Number.isFinite(r[color]) ? (side.type === 'bot' && side.bot.elo === 'max' ? 'máx' : r[color]) : null;
     const acc = st?.[color].accuracy;
-    return `<span class="swatch ${colorName(color)}"></span>${esc(name)}${rating ? ` <span class="rating">(${esc(rating)})</span>` : ''}${acc != null ? `<span class="acc">Precisión ${acc.toFixed(1)}</span>` : ''}`;
+    return `<span class="swatch ${colorName(color)}"></span>${esc(name)}${rating ? ` <span class="rating">(${esc(rating)})</span>` : ''}<span class="tag-right">${acc != null ? `<span class="acc">Precisión ${acc.toFixed(1)}</span>` : ''}${clock(color)}</span>`;
   };
   const [top, bottom] = S.orientation === 'white' ? ['b', 'w'] : ['w', 'b'];
   $('tagTop').innerHTML = tag(top);
@@ -823,6 +894,7 @@ async function importPgn(pgn, { orientation = null } = {}) {
     headers: c.getHeaders(),
     startFen: hist.length ? hist[0].before : c.fen(),
     moves: hist.map(m => m.from + m.to + (m.promotion || '')),
+    clocks: readClocks(c),
   });
   const link = sourceLink(game);
   if (link) {

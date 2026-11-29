@@ -545,3 +545,34 @@ body.editing .player-tag, body.editing #btnFirst, body.editing #btnPrev, body.ed
   width: 100%; background: var(--bg-2); border: 1px solid var(--accent); border-radius: 4px;
   color: var(--text); font: inherit; padding: 2px 6px;
 }
+
+/* ---------- Relojes (partidas importadas con tiempo) ---------- */
+.player-tag .tag-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.player-tag .acc { margin-left: 0; }
+.player-tag .clock {
+  font-family: Consolas, monospace; font-size: 14px; font-weight: 700;
+  padding: 1px 8px; border-radius: 4px; background: var(--panel-2); color: var(--muted);
+  min-width: 58px; text-align: right;
+}
+.player-tag .clock.running { background: #e6e3df; color: #1a1917; }
+.player-tag .clock.low { color: #f0a640; }
+.player-tag .clock.running.low { background: #f0a640; color: #1a1917; }
+.player-tag .clock.critical, .player-tag .clock.running.critical { background: var(--danger); color: #fff; }
+.move-list.timed { grid-template-columns: 42px 1fr 1fr 84px; }
+.move-list .move.filler { cursor: default; }
+.move-list .move.filler:hover { background: none; }
+.move-list .times { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 2px 8px 2px 0; border-bottom: 1px solid #2a2825; }
+.move-list .t { display: flex; align-items: center; justify-content: flex-end; gap: 4px; height: 11px; font-size: 10px; color: var(--muted); font-family: Consolas, monospace; }
+.move-list .t .bar { height: 5px; border-radius: 2px; max-width: 34px; flex: none; }
+.move-list .t.w .bar { background: #d8d4ce; }
+.move-list .t.b .bar { background: #6b6762; }
+.move-list .t .sec { min-width: 38px; text-align: right; }
+.move-list .t.low .sec { color: #f0a640; }
+.move-list .t.critical .sec { color: #ff6b5e; font-weight: 700; }
+.move-list .t.low .bar, .move-list .t.critical .bar { background: #f0a640; }
+.clock-note { font-size: 13px; color: var(--muted); }
+.clock-note.low { color: #f0a640; }
+.clock-note.critical { color: #ff8a7a; font-weight: 600; }
+.summary-table .time-row td { color: #cfcac3; }
+.summary-table .time-row.first td { border-top: 1px solid var(--line); padding-top: 8px; }
+.summary-table .time-row .bad { color: #ff8a7a; font-weight: 700; }

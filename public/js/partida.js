@@ -25,11 +25,13 @@ const touch = (game, changes, now = Date.now()) => ({ ...game, ...changes, updat
 
 /**
  * Crea una partida. `moves` (opcional) es una lista de jugadas en notación UCI ("e2e4").
+ * `clocks` (opcional, partidas importadas): segundos que le quedaban a quien movió tras cada
+ * jugada; se guardan en cada jugada como `clock`.
  * Lanza un error si la posición inicial o alguna jugada no son válidas.
  */
 export function createGame({
   startFen = START_FEN, sides = { w: HUMAN, b: HUMAN }, source = 'manual', headers = {},
-  moves = [], id = newId(), now = Date.now(),
+  moves = [], clocks = [], id = newId(), now = Date.now(),
 } = {}) {
   new Chess(startFen); // valida la posición
   if (!SOURCES.includes(source)) throw new Error(`Origen desconocido: ${source}`);
@@ -39,8 +41,14 @@ export function createGame({
     result: null, analysis: { positions: {} }, summary: null,
   };
   for (const uci of moves) game = addMove(game, uci, { now });
+  if (clocks.some(c => Number.isFinite(c))) {
+    game = { ...game, moves: game.moves.map((m, i) => (Number.isFinite(clocks[i]) ? { ...m, clock: clocks[i] } : m)) };
+  }
   return game;
 }
+
+/** Segundos de reloj tras cada jugada (null donde no hay). Lista vacía si la partida no tiene reloj. */
+export const gameClocks = game => (game.moves.some(m => m.clock != null) ? game.moves.map(m => m.clock ?? null) : []);
 
 // Reproducir las jugadas es lo más costoso: se guarda el resultado por lista de jugadas
 const replayCache = new WeakMap();
