@@ -1,6 +1,8 @@
 // Actualización automática con electron-updater desde GitHub Releases, como Discord: busca al abrir
-// y cada hora, descarga sola en segundo plano y, cuando está lista, la interfaz muestra un botón
-// verde junto a los botones de la ventana. Nunca se instala sin que el usuario pulse ese botón.
+// y cada hora y descarga sola en segundo plano. Cuando está lista, la interfaz muestra una flecha
+// verde junto a los botones de la ventana para instalarla al momento; si no se pulsa, se instala en
+// silencio al cerrar la app (sin ventanas), así al volver a abrirla ya está al día. Nunca se fuerza
+// un reinicio ni se pregunta con diálogos (estándar: ../guia-diseno-apps, regla 7).
 import { app, ipcMain } from 'electron';
 import { log } from './logger.js';
 
@@ -31,7 +33,7 @@ export async function initUpdater(windowGetter) {
   // consulta app.getVersion() demasiado pronto y falla (lección de Lyricslay)
   ({ autoUpdater } = (await import('electron-updater')).default);
   autoUpdater.autoDownload = true;          // descarga en segundo plano apenas la encuentra
-  autoUpdater.autoInstallOnAppQuit = false; // instalar solo cuando el usuario lo pide
+  autoUpdater.autoInstallOnAppQuit = true;  // si no se pulsó la flecha, en silencio al cerrar
   autoUpdater.disableWebInstaller = true;   // se publica el instalador completo, no uno "web"
   autoUpdater.logger = {
     info: m => log('[actualizador]', m),

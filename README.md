@@ -12,7 +12,7 @@ No hace falta instalar nada más: Stockfish viene incluido.
 
 ### Actualizaciones
 
-La app **se actualiza sola**, como Discord. Al abrirla (y cada hora si queda abierta) busca una versión nueva y la descarga en segundo plano: suele ser poco, porque solo baja lo que cambió. Cuando está lista aparece una **flecha verde** arriba a la derecha, junto a los botones de minimizar y cerrar. Al pulsarlo, la app se cierra, se actualiza y se vuelve a abrir sola. Nunca se instala nada sin que pulses ese botón. También puedes buscar a mano en **? → Buscar actualizaciones** (junto al nombre de la app).
+La app **se actualiza sola**, como Discord. Al abrirla (y cada hora si queda abierta) busca una versión nueva y la descarga en segundo plano: suele ser poco, porque solo baja lo que cambió. Cuando está lista aparece una **flecha verde** arriba a la derecha, junto a los botones de minimizar y cerrar. Al pulsarla, la app se cierra, se actualiza y se vuelve a abrir sola. Si no la pulsas, la actualización se instala en silencio cuando cierras la app, y la próxima vez que la abras ya estará al día. Nunca te obliga a reiniciar ni te interrumpe con preguntas. También puedes buscar a mano en **? → Buscar actualizaciones** (junto al nombre de la app).
 
 ## Qué hace
 
