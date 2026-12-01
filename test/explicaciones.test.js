@@ -13,6 +13,39 @@ function explain(id, ply) {
   return explainMove({ fenBefore: history[ply].before, uci: m.uci, color: m.color, cls: info[ply].cls, before: results[ply], after: results[ply + 1] });
 }
 
+// Error típico de partidas ganadas contra bots: ahogar al rey en vez de darle mate
+test('ahogado: explica por qué son tablas y cuál era el mate', () => {
+  const e = explainMove({
+    fenBefore: 'k7/8/1K6/8/8/8/8/2Q5 w - - 0 1', uci: 'c1c7', color: 'w', cls: 'blunder',
+    before: { score: { mate: 1, win: 'w' }, best: 'c1c8', pv: ['c1c8'] },
+    after: { score: { cp: 0 }, pv: [] },
+  });
+  assert.match(e.bad, /^Ahogas al rey negro: no está en jaque pero no tiene ninguna jugada legal, así que la partida termina en tablas, y tenías mate en 1\./);
+  assert.match(e.bad, /revisa que el rey rival siga teniendo alguna casilla libre/);
+  assert.match(e.better, /da mate en 1/);
+  // Con las negras y ventaja sin mate a la vista
+  const n = explainMove({
+    fenBefore: '8/8/8/8/8/1k6/8/K1q5 b - - 0 1', uci: 'c1c2', color: 'b', cls: 'blunder',
+    before: { score: { cp: -900 }, best: 'c1b1', pv: [] }, after: { score: { cp: 0 }, pv: [] },
+  });
+  assert.match(n.bad, /^Ahogas al rey blanco: .* ibas ganando \(\+9,0\)/);
+});
+
+test('jugada que deja sin material para dar mate', () => {
+  // Bxh6 deja rey y alfil contra rey: tablas
+  const e = explainMove({
+    fenBefore: '7k/8/7p/8/8/8/8/K1B5 w - - 0 1', uci: 'c1h6', color: 'w', cls: 'blunder',
+    before: { score: { cp: 300 }, best: 'a1b2', pv: [] }, after: { score: { cp: 0 }, pv: [] },
+  });
+  assert.equal(e.bad, 'Después de esta jugada ningún bando tiene piezas para dar mate: la partida termina en tablas, y ibas ganando (+3,0).');
+  // Una jugada floja que no termina la partida no habla de tablas
+  const other = explainMove({
+    fenBefore: '7k/8/7p/8/8/8/8/K1B5 w - - 0 1', uci: 'a1b1', color: 'w', cls: 'inaccuracy',
+    before: { score: { cp: 300 }, best: 'a1b2', pv: [] }, after: { score: { cp: 150 }, pv: [] },
+  });
+  assert.ok(!/tablas|Ahogas/.test(other.bad || ''));
+});
+
 test('pieza que queda sin defensa (4...Ng5)', () => {
   assert.match(explain('p6', 7).bad, /^Dejas el caballo de g5 sin defensa/);
 });

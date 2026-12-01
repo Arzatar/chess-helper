@@ -147,6 +147,19 @@ function whyBad({ fenBefore, uci, color, cls, before, after }) {
   if (!played) return null;
   const fenAfter = chess.fen();
 
+  // Tablas inmediatas: lo típico de un final ganado que se escapa (ahogado o sin material para mate)
+  const end = new Chess(fenAfter);
+  if (end.isStalemate() || end.isInsufficientMaterial()) {
+    const cp = before.score?.cp != null ? (color === 'w' ? before.score.cp : -before.score.cp) : 0;
+    const winning = mates(before.score, color) ? `, y tenías mate en ${mateIn(before.score)}`
+      : cp >= 200 ? `, y ibas ganando (${fromSide(before.score, color)})` : '';
+    if (end.isStalemate()) {
+      return `Ahogas al rey ${opp === 'w' ? 'blanco' : 'negro'}: no está en jaque pero no tiene ninguna jugada legal, así que la partida termina en tablas${winning}. ` +
+        'Antes de mover, revisa que el rey rival siga teniendo alguna casilla libre.';
+    }
+    return `Después de esta jugada ningún bando tiene piezas para dar mate: la partida termina en tablas${winning}.`;
+  }
+
   // Mates: lo más importante va primero
   if (mates(before.score, opp) && mates(after.score, opp)) {
     return `Ya recibías mate, pero esta jugada lo acelera: mate en ${mateIn(after.score)}${mateLine(fenAfter, after.pv, mateIn(after.score))}.`;
