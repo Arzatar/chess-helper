@@ -2,7 +2,7 @@
 // (en la app instalada: %APPDATA%\Chess Helper\partidas). Guardar es "crear o reemplazar" por id,
 // así una misma partida nunca queda repetida.
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import express from 'express';
 
 // Solo letras minúsculas, números y guiones: el id se usa como nombre de archivo
@@ -106,5 +106,36 @@ export function historyRouter(history) {
     await history.remove(req.params.id);
     res.json({ ok: true });
   }));
+  return router;
+}
+
+/**
+ * Un objeto JSON guardado en un archivo (por ejemplo, el progreso de "Practicar"):
+ * GET / lo devuelve ({} si todavía no existe) y PUT / lo reemplaza entero.
+ */
+export function jsonFileRouter(file) {
+  const router = express.Router();
+  router.use(express.json({ limit: '5mb' }));
+  router.get('/', async (_req, res) => {
+    try {
+      res.json(JSON.parse(await readFile(file, 'utf8')));
+    } catch (err) {
+      if (err.code === 'ENOENT') return res.json({});
+      console.error(`[datos] no se pudo leer ${file}: ${err.message}`);
+      res.json({}); // un archivo dañado no impide usar la app
+    }
+  });
+  router.put('/', async (req, res) => {
+    try {
+      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) return res.status(400).json({ error: 'Datos inválidos' });
+      await mkdir(dirname(file), { recursive: true });
+      const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+      await writeFile(tmp, JSON.stringify(req.body));
+      await replaceFile(tmp, file);
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
   return router;
 }

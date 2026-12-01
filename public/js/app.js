@@ -10,6 +10,7 @@ import {
   defaultTitle, sideName, importKey, playedDate, botSide, HUMAN, START_FEN, gameClocks,
 } from './partida.js';
 import { splitPgn, gameFromPgn, ownerOf, colorOf } from './importar.js';
+import { exercisesFrom, dedupe, judge, KINDS, recordAttempt, countStatus, inGroup, pickNext } from './practica.js';
 import { parseTimeControl, moveTimes, clocksAt, formatClock, formatSpent, pressureLimits } from './reloj.js';
 import { possibleCastling, buildFen, positionProblems, parseFenParts, pieceBudget, MAX_EXTRA, START_BOARD } from './posicion.js';
 
@@ -48,6 +49,7 @@ const S = {
   setup: { w: 'human', b: 'bot:3', customElo: 1500, position: null }, // panel "Nueva partida" (position: el tablero armado)
   edit: null,            // tablero en edición: { board, turn, off (enroques desmarcados), brush (pieza a poner | 'eraser' | null) }
   history: { open: false, list: [], filter: '' },
+  practice: { list: null, progress: null, group: 'all', cur: null, loading: false }, // pestaña Practicar
   batch: null,           // análisis de varias partidas del historial: { ids, index, done, total, depth, stopped, cancel }
 };
 
@@ -156,6 +158,7 @@ function canUserMove(fen) {
 }
 
 function updateBoard() {
+  if (S.view === 'practice') return applyPracticeBoard();
   if (S.edit) return applyEditBoard();
   const node = current();
   const c = new Chess(node.fen);
@@ -218,7 +221,9 @@ function pickPromotion(color) {
 
 async function onBoardMove(orig, dest) {
   if (S.edit) return; // en el editor las piezas se mueven libremente
-  const fen = current().fen;
+  const practicing = S.view === 'practice';
+  const fen = practicing ? S.practice.cur?.fen : current().fen;
+  if (!fen) return;
   const piece = new Chess(fen).get(orig);
   let promotion;
   if (piece?.type === 'p' && (dest[1] === '8' || dest[1] === '1')) {
@@ -227,6 +232,7 @@ async function onBoardMove(orig, dest) {
   }
   const rec = applyMove(fen, { from: orig, to: dest, promotion });
   if (!rec) return refresh();
+  if (practicing) return practiceMove(rec);
   userMove(rec);
 }
 
@@ -309,7 +315,7 @@ function afterGameChange() {
 // ---------------------------------------------------------------- Bots
 // Un bot juega cuando le toca en la última posición de la partida (no en variantes ni en pausa).
 function maybeBotMove() {
-  if (S.edit || S.bot.thinking || S.bot.paused || S.variation || S.game.result) return;
+  if (S.view !== 'game' || S.edit || S.bot.thinking || S.bot.paused || S.variation || S.game.result) return;
   const n = S.game.moves.length;
   const fen = mainFen(n);
   const color = turnOf(fen);
@@ -1222,16 +1228,19 @@ function refresh() {
 }
 
 function switchView(view) {
-  const wasEditing = !!S.edit;
+  const wasEditing = !!S.edit, wasPracticing = S.view === 'practice';
   if (view !== 'new') leaveEditMode();
   else enterEditMode();
   S.view = view;
   document.querySelectorAll('.topbar .tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
   $('panelGame').classList.toggle('hidden', view !== 'game');
   $('panelNew').classList.toggle('hidden', view !== 'new');
+  $('panelPractice').classList.toggle('hidden', view !== 'practice');
   document.body.classList.toggle('editing', view === 'new');
+  document.body.classList.toggle('practicing', view === 'practice');
   if (view === 'new') renderNewGame();
-  if (wasEditing !== !!S.edit) refresh();
+  if (view === 'practice') enterPractice();
+  if (wasEditing !== !!S.edit || wasPracticing !== (view === 'practice')) refresh();
   if (view === 'game') maybeBotMove(); // retoma el bot si quedó esperando mientras armabas el tablero
   scheduleLive();
 }
@@ -1241,6 +1250,300 @@ const importState = { src: 'chesscom' };
 
 function storageGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function storageSet(k, v) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } }
+
+// ---------------------------------------------------------------- Practicar: ejercicios con tus errores
+// Salen de las partidas analizadas del historial (ver practica.js). Se resuelven moviendo en el
+// tablero: la jugada de Stockfish vale siempre; otra jugada la comprueba el motor, y si es igual de
+// buena también vale. En los mates el rival responde y hay que llegar hasta el mate.
+const exerciseCache = new Map(); // "id@updatedAt" → ejercicios de esa partida
+let practiceSaveTimer = null;
+
+// Bandos que llevabas tú en una partida guardada
+function myColors(game) {
+  if (game.mine) return [game.mine];
+  for (const name of [storageGet('user-chesscom'), storageGet('user-lichess')]) {
+    const c = colorOf(game, name);
+    if (c) return [c];
+  }
+  const humans = ['w', 'b'].filter(c => game.sides[c].type === 'human');
+  return game.source !== 'import' && humans.length === 1 ? humans : [];
+}
+
+async function loadExercises() {
+  const P = S.practice;
+  P.loading = true;
+  renderPractice();
+  if (!P.progress) {
+    try { P.progress = (await (await fetch('/api/practica')).json()).exercises || {}; } catch { P.progress = {}; }
+  }
+  const all = [];
+  for (const e of (await fetchHistory()).filter(x => x.accuracy)) {
+    const key = `${e.id}@${e.updatedAt}`;
+    let list = exerciseCache.get(key);
+    if (!list) {
+      list = [];
+      try {
+        const game = parseGame(await (await fetch(`/api/partidas/${e.id}`)).json());
+        const colors = myColors(game);
+        const results = analysisResults(game);
+        if (colors.length && results.every(Boolean)) {
+          const moves = replay(game);
+          const info = analyzeGame({ startFen: game.startFen, moves, ratings: ratings(game) }, results, openingBook).info;
+          const when = playedDate(game) || new Date(game.createdAt).toISOString().slice(0, 10);
+          list = exercisesFrom({ gameId: game.id, startFen: game.startFen, moves, results, info, colors })
+            .map(x => ({ ...x, opponent: sideName(game, other(x.color)), when }));
+        }
+      } catch (err) {
+        console.error(`[practicar] ${e.id}: ${err.message}`);
+      }
+      exerciseCache.set(key, list);
+    }
+    all.push(...list);
+  }
+  P.list = dedupe(all);
+  P.loading = false;
+}
+
+async function enterPractice() {
+  S.bot.token++; // un bot de la partida abierta no mueve mientras practicas
+  S.bot.thinking = false;
+  await loadExercises();
+  if (S.view !== 'practice') return;
+  const P = S.practice;
+  if (!P.cur || !P.list.some(ex => ex.id === P.cur.ex.id)) startExercise(pickNext(P.list, P.progress, { group: P.group }));
+  else renderPractice();
+}
+
+function startExercise(ex) {
+  S.practice.cur = ex && {
+    ex, fen: ex.fen, last: undefined, stepFen: ex.fen, stepLast: undefined,
+    n: ex.mateIn, pv: ex.pv, pvIdx: 0, target: ex.score, moves: [],
+    wrong: 0, hint: 0, done: false, busy: false, shapes: [], feedback: null,
+  };
+  updateBoard();
+  renderPractice();
+}
+
+const nextExercise = () => startExercise(pickNext(S.practice.list || [], S.practice.progress || {}, { group: S.practice.group, exclude: S.practice.cur?.ex.id }));
+
+function applyPracticeBoard() {
+  const cur = S.practice.cur;
+  if (!cur) {
+    cg.set({ fen: START_FEN, orientation: 'white', lastMove: undefined, check: false, movable: { color: undefined, dests: new Map() } });
+    cg.setAutoShapes([]);
+    return;
+  }
+  const c = new Chess(cur.fen);
+  const turn = colorName(c.turn());
+  const canMove = !cur.done && !cur.busy && c.turn() === cur.ex.color;
+  cg.set({
+    fen: cur.fen, orientation: colorName(cur.ex.color), turnColor: turn, lastMove: cur.last,
+    check: c.inCheck() ? turn : false,
+    movable: { free: false, color: canMove ? turn : undefined, dests: canMove ? legalDests(c) : new Map() },
+  });
+  cg.setAutoShapes(cur.shapes);
+}
+
+// ¿Puede el motor comprobar jugadas ahora? (no si está analizando partidas o la partida abierta)
+const engineFree = () => engine.ws.readyState === WebSocket.OPEN && !S.batch && !S.review?.running;
+
+function evalFen(fen, depth = 16) {
+  return new Promise(resolve => {
+    let last = null;
+    const timer = setTimeout(() => resolve(null), 20000);
+    engine.analyze(fen, { multipv: 1, depth }, info => { if (!info.multipv || info.multipv === 1) last = info; }, () => { clearTimeout(timer); resolve(last); });
+  });
+}
+
+async function practiceMove(rec) {
+  const cur = S.practice.cur;
+  if (!cur || cur.done || cur.busy) return updateBoard();
+  cur.fen = rec.fen;
+  cur.last = [rec.from, rec.to];
+  cur.shapes = [];
+  cur.moves.push(rec.san);
+  if (new Chess(rec.fen).isCheckmate()) return solvePractice();
+  const expected = cur.pv?.[cur.pvIdx];
+  if (expected === rec.uci) {
+    if (cur.ex.kind !== 'mate') return solvePractice();
+    const reply = cur.pv[cur.pvIdx + 1];
+    if (reply) {
+      cur.pvIdx += 2;
+      cur.n -= 1;
+      return opponentReply(reply);
+    }
+  }
+  // Otra jugada: la comprueba Stockfish
+  if (!engineFree()) {
+    return practiceWrong(`Esa no es la jugada que encontró Stockfish${S.batch ? ' (mientras analiza tus partidas no puede comprobar otras)' : ''}.`);
+  }
+  cur.busy = true;
+  cur.feedback = { type: 'info', html: 'Comprobando tu jugada…' };
+  updateBoard();
+  renderPractice();
+  const res = await evalFen(rec.fen);
+  if (S.practice.cur !== cur) return;
+  cur.busy = false;
+  const v = judge({ kind: cur.ex.kind, color: cur.ex.color, n: cur.n, target: cur.target, after: res?.score });
+  if (!v.ok) return practiceWrong(v.text);
+  if (cur.ex.kind !== 'mate' || !res.pv?.[0]) return solvePractice();
+  // Sigue el mate por otro camino: desde aquí manda la línea del motor
+  cur.pv = res.pv;
+  cur.pvIdx = 1;
+  cur.n = v.remaining;
+  opponentReply(res.pv[0]);
+}
+
+async function opponentReply(uci) {
+  const cur = S.practice.cur;
+  cur.busy = true;
+  cur.feedback = { type: 'ok', html: `¡Bien! Ahora responde el rival… y te queda mate en ${cur.n}.` };
+  updateBoard();
+  renderPractice();
+  await sleep(700);
+  if (S.practice.cur !== cur) return;
+  const rec = applyMove(cur.fen, uci);
+  cur.busy = false;
+  if (!rec) return solvePractice();
+  cur.fen = cur.stepFen = rec.fen;
+  cur.last = cur.stepLast = [rec.from, rec.to];
+  cur.moves.push(rec.san);
+  cur.feedback = { type: 'ok', html: `¡Bien! El rival jugó ${esc(rec.san)}. Sigue: mate en ${cur.n}.` };
+  updateBoard();
+  renderPractice();
+}
+
+function practiceWrong(text) {
+  const cur = S.practice.cur;
+  cur.wrong++;
+  cur.busy = true;
+  cur.feedback = { type: 'bad', html: `✗ ${esc(text)} Prueba otra vez.` };
+  updateBoard();
+  renderPractice();
+  setTimeout(() => {
+    if (S.practice.cur !== cur) return;
+    cur.fen = cur.stepFen;
+    cur.last = cur.stepLast;
+    cur.moves.pop();
+    cur.busy = false;
+    updateBoard();
+    renderPractice();
+  }, 1300);
+}
+
+const playedNote = ex => `<p class="played-note">En la partida se jugó <strong>${esc(moveLabel(ex.fen, ex.playedSan))}</strong>${ex.bad ? `: ${esc(ex.bad)}` : "."}</p>`;
+
+function solvePractice() {
+  const cur = S.practice.cur, ex = cur.ex;
+  cur.done = true;
+  cur.busy = false;
+  const firstTry = cur.wrong === 0 && cur.hint < 2;
+  saveAttempt(ex.id, firstTry);
+  const sameAsBest = cur.moves[0] === ex.bestSan;
+  const why = ex.better ? `${esc(ex.bestSan)} ${esc(ex.better)}.` : '';
+  cur.feedback = {
+    type: 'ok',
+    html: `<strong>✓ ¡Correcto!</strong>${firstTry ? '' : ' Como no salió a la primera, volverá a aparecer para repasarlo.'}`
+      + (why ? `<p>${sameAsBest ? why : `Encontraste otra jugada que también sirve. Stockfish prefería ${why}`}</p>` : '')
+      + playedNote(ex),
+  };
+  updateBoard();
+  renderPractice();
+}
+
+function showPracticeSolution() {
+  const cur = S.practice.cur;
+  if (!cur || cur.done || cur.busy) return;
+  const ex = cur.ex;
+  cur.done = true;
+  saveAttempt(ex.id, false);
+  cur.fen = cur.stepFen;
+  cur.last = cur.stepLast;
+  const move = cur.pv?.[cur.pvIdx] || ex.best;
+  const rec = applyMove(cur.fen, move);
+  cur.shapes = [{ orig: move.slice(0, 2), dest: move.slice(2, 4), brush: 'green' }];
+  const first = cur.fen === ex.fen;
+  cur.feedback = {
+    type: 'info',
+    html: `La solución era <strong>${esc(rec?.san || move)}</strong>${first && ex.better ? `: ${esc(ex.better)}` : ''}. Este ejercicio volverá a salir para que lo repases.` + playedNote(ex),
+  };
+  updateBoard();
+  renderPractice();
+}
+
+function practiceHint() {
+  const cur = S.practice.cur;
+  if (!cur || cur.done || cur.busy) return;
+  cur.hint++;
+  const move = cur.pv?.[cur.pvIdx];
+  if (cur.hint >= 2 && move) {
+    cur.shapes = [{ orig: move.slice(0, 2), brush: 'yellow' }];
+    cur.feedback = { type: 'info', html: `Mueve la pieza marcada en <strong>${move.slice(0, 2)}</strong>.` };
+  } else {
+    cur.feedback = { type: 'info', html: esc(KINDS[cur.ex.kind].hint(cur.n)) };
+  }
+  updateBoard();
+  renderPractice();
+}
+
+function saveAttempt(id, firstTry) {
+  const P = S.practice;
+  P.progress = recordAttempt(P.progress || {}, id, firstTry);
+  clearTimeout(practiceSaveTimer);
+  practiceSaveTimer = setTimeout(() => {
+    fetch('/api/practica', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ exercises: P.progress }) })
+      .then(r => { if (!r.ok) throw new Error(r.status); })
+      .catch(err => toast(`No se pudo guardar tu progreso: ${err.message}`));
+  }, 300);
+}
+
+async function openExerciseGame() {
+  const ex = S.practice.cur?.ex;
+  if (!ex) return;
+  await openSaved(ex.gameId);
+  if (S.game.id !== ex.gameId) return;
+  S.ply = ex.ply + 1; // la jugada que se hizo, con su comentario y la flecha de la mejor
+  S.variation = null;
+  refresh();
+}
+
+function renderPractice() {
+  if (S.view !== 'practice') return;
+  const P = S.practice, cur = P.cur;
+  document.querySelectorAll('#practiceFilter button').forEach(b => b.classList.toggle('active', b.dataset.group === P.group));
+  const show = (id, on) => $(id).classList.toggle('hidden', !on);
+  if (!P.list) {
+    $('practiceStats').textContent = 'Buscando ejercicios en tus partidas…';
+    show('practiceBox', false);
+    return;
+  }
+  const c = countStatus(P.list.filter(ex => inGroup(ex, P.group)), P.progress);
+  $('practiceStats').innerHTML = c.total
+    ? `${c.total} ejercicios · <strong>${c.solved + c.mastered}</strong> resueltos · ${c.review} por repasar · ${c.new} sin intentar`
+    : '';
+  show('practiceBox', true);
+  show('practiceButtons', !!cur);
+  show('btnPracticeOpen', !!cur);
+  if (!cur) {
+    $('practiceSource').textContent = '';
+    $('practiceTask').innerHTML = P.list.length
+      ? 'No hay ejercicios de este tipo todavía. Elige otro tipo arriba.'
+      : 'Todavía no hay ejercicios. Salen de tus partidas analizadas: en la pestaña <strong>Partida</strong>, importa tus partidas o juega contra un bot y pulsa <strong>★ Analizar</strong>.';
+    $('practiceFeedback').innerHTML = '';
+    return;
+  }
+  const ex = cur.ex;
+  const day = new Date(`${ex.when}T12:00`).toLocaleDateString('es', { dateStyle: 'medium' });
+  $('practiceSource').textContent = `De tu partida contra ${ex.opponent} · ${day} · jugada ${ex.moveNumber}`;
+  $('practiceTask').innerHTML = cur.done ? ''
+    : `Juegas con <strong>${ex.color === 'w' ? 'blancas' : 'negras'}</strong>. ${cur.fen === ex.fen ? 'Encuentra la mejor jugada.' : `Sigue hasta dar mate (mate en ${cur.n}).`}`;
+  const fb = cur.feedback;
+  $('practiceFeedback').className = `practice-feedback ${fb?.type || ''}`;
+  $('practiceFeedback').innerHTML = fb?.html || '';
+  $('btnPracticeHint').disabled = cur.done || cur.busy || cur.hint >= 2;
+  $('btnPracticeSolution').disabled = cur.done || cur.busy;
+  $('btnPracticeNext').textContent = cur.done ? 'Siguiente ▶' : 'Saltar ▶';
+}
 
 // ---------------------------------------------------------------- Importar y analizar muchas partidas
 const putGame = record => fetch(`/api/partidas/${record.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) })
@@ -1610,6 +1913,16 @@ $('pgnInput').addEventListener('input', renderPgnCount);
 $('btnPgnFile').onclick = () => $('pgnFile').click();
 $('pgnFile').onchange = e => { loadPgnFile(e.target.files[0]); e.target.value = ''; };
 $('btnBatchStop').onclick = stopBatch;
+$('btnPracticeHint').onclick = practiceHint;
+$('btnPracticeSolution').onclick = showPracticeSolution;
+$('btnPracticeNext').onclick = nextExercise;
+$('btnPracticeOpen').onclick = openExerciseGame;
+$('practiceFilter').addEventListener('click', e => {
+  const b = e.target.closest('[data-group]');
+  if (!b || b.dataset.group === S.practice.group) return;
+  S.practice.group = b.dataset.group;
+  nextExercise();
+});
 $('btnAnalyzeMissing').onclick = () => analyzeAll(S.history.list.filter(needsAnalysis).map(e => e.id));
 
 // Teclado y rueda del ratón
@@ -1617,13 +1930,13 @@ document.addEventListener('keydown', e => {
   if (e.target.matches('input, textarea, select') || $('importDialog').open) return;
   if (e.key === 'Escape' && S.edit?.brush) return setBrush(null);
   const keys = { ArrowLeft: 'prev', ArrowRight: 'next', ArrowUp: 'first', ArrowDown: 'last' };
-  if (keys[e.key] && !S.edit) { e.preventDefault(); navigate(keys[e.key]); }
+  if (keys[e.key] && S.view === 'game') { e.preventDefault(); navigate(keys[e.key]); }
   else if (e.key === 'f' || e.key === 'F') $('btnFlip').click();
   else if (e.key === 'h' || e.key === 'H') toggleHistory();
   else if (e.key === 'Escape' && S.history.open) toggleHistory(false);
 });
 document.querySelector('.board-wrap').addEventListener('wheel', e => {
-  if (S.edit) return;
+  if (S.view !== 'game') return;
   e.preventDefault();
   navigate(e.deltaY > 0 ? 'next' : 'prev');
 }, { passive: false });

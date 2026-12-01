@@ -8,7 +8,7 @@ import { exec } from 'node:child_process';
 import { Engine, PRIORITY } from './engine.js';
 import { ResourceGovernor, pickHashMB, MEM_RESERVE_MB } from './resources.js';
 import { stopPowerHelper } from './power.js';
-import { createHistory, historyRouter } from './historial.js';
+import { createHistory, historyRouter, jsonFileRouter } from './historial.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
@@ -150,6 +150,7 @@ export async function startServer({
   app.use('/vendor/chessground', express.static(join(root, 'node_modules/chessground')));
   app.use('/vendor/chess.js', express.static(join(root, 'node_modules/chess.js/dist/esm')));
   app.use('/api/partidas', historyRouter(createHistory(join(dataDir, 'partidas'))));
+  app.use('/api/practica', jsonFileRouter(join(dataDir, 'practica.json')));
 
   app.get('/api/status', (_req, res) => {
     res.json({

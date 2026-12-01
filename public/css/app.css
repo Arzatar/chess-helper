@@ -602,3 +602,26 @@ body.editing .player-tag, body.editing #btnFirst, body.editing #btnPrev, body.ed
 .batch-bar .batch-progress { grid-column: 1 / -1; height: 6px; background: var(--bg-2); border-radius: 3px; overflow: hidden; }
 .batch-bar .bar { height: 100%; width: 0; background: linear-gradient(90deg, #5d8f33, var(--accent)); transition: width .3s; }
 .batch-bar .batch-text { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Practicar ---------- */
+body.practicing .player-tag, body.practicing .board-controls, body.practicing .evalbar { visibility: hidden; }
+.practice-head h2 { margin-bottom: 4px; }
+.practice-stats { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+.practice-stats strong { color: var(--accent-2); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { border-radius: 16px; padding: 5px 12px; font-size: 13px; }
+.chips button.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.practice-box { display: flex; flex-direction: column; gap: 10px; }
+.practice-source { color: var(--muted); font-size: 12px; }
+.practice-task { font-size: 16px; }
+.practice-task:empty { display: none; }
+.practice-feedback { line-height: 1.45; border-radius: 6px; }
+.practice-feedback:empty { display: none; }
+.practice-feedback.ok, .practice-feedback.bad, .practice-feedback.info { padding: 10px 12px; }
+.practice-feedback.ok { background: #2f3a24; border-left: 4px solid var(--accent); }
+.practice-feedback.bad { background: #3d2523; border-left: 4px solid var(--danger); }
+.practice-feedback.info { background: var(--panel-2); border-left: 4px solid #e0a43a; }
+.practice-feedback p { margin: 8px 0 0; }
+.practice-feedback .played-note { color: var(--muted); font-size: 13px; }
+.link-button { background: none; border: none; padding: 0; color: var(--accent-2); text-decoration: underline; cursor: pointer; align-self: flex-start; font-size: 13px; }
+.link-button:hover { color: var(--text); background: none; }

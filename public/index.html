@@ -24,6 +24,7 @@
     <nav class="tabs">
       <button data-view="game" class="active">Partida</button>
       <button data-view="new">Nueva partida</button>
+      <button data-view="practice" title="Ejercicios con las posiciones donde te equivocaste en tus partidas">Practicar</button>
     </nav>
     <div class="engine-status" id="engineStatus" title="Stockfish usa solo lo que tu PC tiene libre, con prioridad baja"><span class="dot"></span><span>Conectando…</span></div>
     <select id="maxCpu" class="cpu-limit" title="Máximo de CPU que puede usar Stockfish, aunque el PC esté libre">
@@ -67,6 +68,32 @@
         <button id="btnFlip" title="Girar tablero (F)">⇅</button>
       </div>
     </section>
+
+    <!-- ===== Practicar: ejercicios con tus errores ===== -->
+    <aside class="panel hidden" id="panelPractice">
+      <div class="card practice-head">
+        <h2>Practica tus errores</h2>
+        <p class="practice-stats" id="practiceStats"></p>
+        <div class="chips" id="practiceFilter" title="Qué tipo de ejercicios quieres">
+          <button data-group="all" class="active">Todos</button>
+          <button data-group="mate">Dar mate</button>
+          <button data-group="material">Ganar material</button>
+          <button data-group="defend">Defenderse</button>
+        </div>
+      </div>
+      <div class="card practice-box" id="practiceBox">
+        <div class="practice-source" id="practiceSource"></div>
+        <div class="practice-task" id="practiceTask"></div>
+        <div class="practice-feedback" id="practiceFeedback"></div>
+        <div class="btn-row" id="practiceButtons">
+          <button id="btnPracticeHint" title="Primero te dice qué buscar; la segunda vez, qué pieza mover">💡 Pista</button>
+          <button id="btnPracticeSolution" title="Muestra la jugada correcta (el ejercicio vuelve a salir más adelante)">Ver solución</button>
+          <button id="btnPracticeNext" class="primary">Siguiente ▶</button>
+        </div>
+        <button class="link-button" id="btnPracticeOpen">Abrir la partida en esta jugada</button>
+      </div>
+      <p class="hint">Los ejercicios salen de tus partidas analizadas: posiciones donde había algo concreto (un mate, una pieza para ganar, una amenaza que frenar) y se jugó otra cosa. Mueve en el tablero; si encuentras otra jugada igual de buena, también vale. Los que falles vuelven a salir primero.</p>
+    </aside>
 
     <!-- ===== Partida: jugar y analizar ===== -->
     <aside class="panel" id="panelGame">
