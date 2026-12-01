@@ -576,3 +576,29 @@ body.editing .player-tag, body.editing #btnFirst, body.editing #btnPrev, body.ed
 .summary-table .time-row td { color: #cfcac3; }
 .summary-table .time-row.first td { border-top: 1px solid var(--line); padding-top: 8px; }
 .summary-table .time-row .bad { color: #ff8a7a; font-weight: 700; }
+
+/* ---------- Varias partidas: archivo PGN y análisis de todas ---------- */
+.file-row { display: flex; align-items: center; gap: 10px; }
+.file-row .file-name { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pgn-count { margin: 0; color: var(--accent-2); font-size: 13px; }
+.pgn-count:empty { display: none; }
+.history-item .h-pending { color: #e0a43a; }
+#btnAnalyzeMissing { width: 100%; }
+.batch-bar {
+  position: fixed;
+  right: 16px; bottom: 16px;
+  width: min(440px, calc(100vw - 32px));
+  z-index: 60;
+  background: #2b2925;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .45);
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 10px;
+  align-items: center;
+}
+.batch-bar .batch-progress { grid-column: 1 / -1; height: 6px; background: var(--bg-2); border-radius: 3px; overflow: hidden; }
+.batch-bar .bar { height: 100%; width: 0; background: linear-gradient(90deg, #5d8f33, var(--accent)); transition: width .3s; }
+.batch-bar .batch-text { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

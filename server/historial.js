@@ -8,6 +8,23 @@ import express from 'express';
 // Solo letras minúsculas, números y guiones: el id se usa como nombre de archivo
 const ID = /^[a-z0-9][a-z0-9-]{5,63}$/;
 
+// En Windows, reemplazar un archivo que otro proceso (o la lista del historial) está leyendo en
+// ese instante falla con EPERM/EBUSY/EACCES; se reintenta unas veces antes de darse por vencido.
+async function replaceFile(from, to, { tries = 10, rename: doRename = rename } = {}) {
+  for (let i = 1; ; i++) {
+    try {
+      return await doRename(from, to);
+    } catch (err) {
+      if (i >= tries || !['EPERM', 'EBUSY', 'EACCES'].includes(err.code)) {
+        await rm(from, { force: true });
+        throw err;
+      }
+      await new Promise(r => setTimeout(r, 20 * i));
+    }
+  }
+}
+export { replaceFile };
+
 export function createHistory(dir) {
   const fileFor = id => {
     if (typeof id !== 'string' || !ID.test(id)) throw Object.assign(new Error('Identificador de partida inválido'), { status: 400 });
@@ -53,7 +70,7 @@ export function createHistory(dir) {
       const file = fileFor(game.id);
       const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
       await writeFile(tmp, JSON.stringify(game));
-      await rename(tmp, file);
+      await replaceFile(tmp, file);
     },
 
     async remove(id) {

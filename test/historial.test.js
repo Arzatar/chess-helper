@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
-import { createHistory, historyRouter } from '../server/historial.js';
+import { createHistory, historyRouter, replaceFile } from '../server/historial.js';
 import {
   createGame, addMove, setSide, recordAnalysis, pendingAnalysis, withSummary, parseGame, botSide, HUMAN,
 } from '../public/js/partida.js';
@@ -119,4 +119,20 @@ test('API REST: listar, leer, guardar y borrar', async () => {
     server.close();
     await cleanup();
   }
+});
+
+test('si Windows bloquea el archivo un momento al guardar, se reintenta', async () => {
+  const { dir, cleanup } = await tempHistory();
+  try {
+    const from = join(dir, 'a.tmp'), to = join(dir, 'a.json');
+    await writeFile(from, '{}');
+    let calls = 0;
+    const flaky = async () => { if (++calls < 3) throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); };
+    await replaceFile(from, to, { rename: flaky });
+    assert.equal(calls, 3);
+    // Si sigue bloqueado, falla sin dejar el temporal suelto
+    const stuck = async () => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); };
+    await assert.rejects(replaceFile(from, to, { rename: stuck, tries: 2 }), /EPERM/);
+    assert.deepEqual(await readdir(dir), []);
+  } finally { await cleanup(); }
 });

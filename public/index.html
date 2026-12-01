@@ -39,6 +39,7 @@
       <strong>Historial</strong>
       <button class="ghost small" id="historyClose" title="Cerrar">✕</button>
     </div>
+    <button class="primary hidden" id="btnAnalyzeMissing" title="Analiza con Stockfish, una tras otra, las partidas importadas o terminadas que todavía no tienen revisión">★ Analizar las que faltan</button>
     <input type="search" id="historySearch" placeholder="Buscar por jugador, apertura…" autocomplete="off">
     <div id="historyList" class="history-list"></div>
   </aside>
@@ -220,14 +221,26 @@
       <div id="gameList" class="game-list"></div>
     </div>
     <div id="importPgn" class="hidden">
-      <textarea id="pgnInput" placeholder="Pega aquí el PGN de una partida o una posición FEN…"></textarea>
+      <div class="file-row">
+        <button id="btnPgnFile">📂 Abrir archivo .pgn…</button>
+        <input type="file" id="pgnFile" accept=".pgn,.txt" hidden>
+        <span id="pgnFileName" class="file-name">o pega el texto abajo</span>
+      </div>
+      <textarea id="pgnInput" placeholder="Pega aquí el PGN de una o varias partidas, o una posición FEN…"></textarea>
+      <p id="pgnCount" class="pgn-count"></p>
       <div class="btn-row">
         <button class="primary" id="btnLoadPgn">Cargar y revisar</button>
         <button id="btnLoadPgnOnly">Solo cargar</button>
       </div>
-      <p class="hint">En chess.com: abre la partida → Compartir → PGN → Copiar.</p>
+      <p class="hint">Una partida de chess.com: ábrela → Compartir → PGN → Copiar. Si descargaste muchas partidas en un archivo .pgn, ábrelo con el botón de arriba: se guardan todas en tu historial.</p>
     </div>
   </dialog>
+
+  <div class="batch-bar hidden" id="batchBar">
+    <div class="batch-progress"><div class="bar"></div></div>
+    <span class="batch-text"></span>
+    <button class="ghost small" id="btnBatchStop" title="Detiene el análisis; lo ya analizado queda guardado">Detener</button>
+  </div>
 
   <div class="toast hidden" id="toast"></div>
 </body>

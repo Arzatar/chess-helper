@@ -7,9 +7,10 @@ import { explainMove } from './explain.js';
 import {
   createGame, addMove, undoMoves, setSide, setResult, setTitle, replay, fenAt, canOverwrite,
   recordAnalysis, pendingAnalysis, analysisResults, isFullyAnalyzed, withSummary, parseGame,
-  defaultTitle, sideName, sourceLink, botSide, HUMAN, START_FEN, gameClocks,
+  defaultTitle, sideName, importKey, playedDate, botSide, HUMAN, START_FEN, gameClocks,
 } from './partida.js';
-import { parseTimeControl, readClocks, moveTimes, clocksAt, formatClock, formatSpent, pressureLimits } from './reloj.js';
+import { splitPgn, gameFromPgn, ownerOf, colorOf } from './importar.js';
+import { parseTimeControl, moveTimes, clocksAt, formatClock, formatSpent, pressureLimits } from './reloj.js';
 import { possibleCastling, buildFen, positionProblems, parseFenParts, pieceBudget, MAX_EXTRA, START_BOARD } from './posicion.js';
 
 const $ = id => document.getElementById(id);
@@ -47,6 +48,7 @@ const S = {
   setup: { w: 'human', b: 'bot:3', customElo: 1500, position: null }, // panel "Nueva partida" (position: el tablero armado)
   edit: null,            // tablero en edición: { board, turn, off (enroques desmarcados), brush (pieza a poner | 'eraser' | null) }
   history: { open: false, list: [], filter: '' },
+  batch: null,           // análisis de varias partidas del historial: { ids, index, done, total, depth, stopped, cancel }
 };
 
 // ---------------------------------------------------------------- Utilidades de ajedrez
@@ -432,7 +434,12 @@ function renderPlayers() {
 let liveTimer, renderQueued = false;
 
 function wantLive() {
-  return (S.engineOn || S.bot.hint) && !S.review?.running && S.view === 'game';
+  return (S.engineOn || S.bot.hint) && !S.review?.running && !S.batch && S.view === 'game';
+}
+
+// Detener el motor, salvo que esté analizando partidas del historial (eso se detiene aparte)
+function stopEngine() {
+  if (!S.batch) engine.stop();
 }
 
 function scheduleLive() {
@@ -443,7 +450,7 @@ function scheduleLive() {
 function startLive() {
   if (!wantLive()) {
     if (S.live.fen) {
-      if (!S.review?.running) engine.stop();
+      if (!S.review?.running) stopEngine();
       S.live = {};
       renderLiveSoon();
     }
@@ -456,7 +463,7 @@ function startLive() {
   const live = { fen, multipv, depth, lines: [], done: false };
   S.live = live;
   if (new Chess(fen).isGameOver()) {
-    engine.stop();
+    stopEngine();
     live.done = true;
     return renderLiveSoon();
   }
@@ -489,6 +496,7 @@ function renderLive() {
     return;
   }
   if (S.review?.running) { box.innerHTML = '<div class="pv-empty">Analizando la partida…</div>'; meta.textContent = 'análisis en curso'; return; }
+  if (S.batch) { box.innerHTML = '<div class="pv-empty">El motor está analizando tus partidas del historial. Para usarlo aquí, espera a que termine o pulsa "Detener" abajo.</div>'; meta.textContent = 'en pausa'; return; }
   if (c.isGameOver()) { box.innerHTML = `<div class="pv-empty">${gameOverText(c)}</div>`; meta.textContent = 'fin de la partida'; return; }
   const L = S.live;
   const lines = L.fen === fen ? L.lines.filter(Boolean) : [];
@@ -536,6 +544,7 @@ function renderEvalBar() {
 function startReview() {
   const depth = +$('reviewDepth').value;
   if (!S.game.moves.length) return toast('No hay jugadas para analizar');
+  if (S.batch) return toast('El motor está analizando tus partidas del historial. Espera a que termine o pulsa "Detener" abajo.', 5000);
   const pending = pendingAnalysis(S.game, depth);
   if (!pending.length) return toast('Ya está todo analizado');
   stopReview();
@@ -567,18 +576,18 @@ function stopReview() {
   if (S.review?.running) {
     S.review.running = false;
     S.review = null;
-    engine.stop();
+    stopEngine();
     scheduleSave(); // lo analizado hasta aquí queda guardado
   }
 }
 
 // Elo de cada lado para ajustar la precisión: el de la partida importada o el del bot
-function ratings() {
-  const h = S.game.headers;
+function ratings(game = S.game) {
+  const h = game.headers;
   const eloOf = (color, header) => {
     const fromHeader = parseInt(h[header], 10);
     if (fromHeader > 0) return fromHeader;
-    const side = sideOf(color);
+    const side = game.sides[color];
     return side.type === 'bot' ? (side.bot.elo === 'max' ? 3200 : side.bot.elo) : NaN;
   };
   return { w: eloOf('w', 'WhiteElo'), b: eloOf('b', 'BlackElo') };
@@ -605,7 +614,7 @@ function renderReviewButton() {
   const depth = +$('reviewDepth').value;
   const pending = S.game.moves.length ? pendingAnalysis(S.game, depth).length : 0;
   const analyzedSome = S.results?.some(Boolean);
-  btn.disabled = !S.game.moves.length || !!S.review?.running;
+  btn.disabled = !S.game.moves.length || !!S.review?.running || !!S.batch;
   btn.textContent = !pending && S.game.moves.length ? '✓ Analizada'
     : analyzedSome ? `★ Analizar lo nuevo (${pending})`
     : '★ Analizar';
@@ -858,7 +867,7 @@ function setGame(game, { ply = game.moves.length, orientation = null } = {}) {
   S.variation = null;
   S.live = {};
   const humans = ['w', 'b'].filter(c => !isBot(c));
-  S.orientation = orientation || (humans.length === 1 ? colorName(humans[0]) : S.orientation);
+  S.orientation = orientation || (game.mine ? colorName(game.mine) : humans.length === 1 ? colorName(humans[0]) : S.orientation);
   // Jugando contra un bot, el motor arranca apagado para no ver la solución
   S.engineOn = $('engineToggle').checked = !(hasBot() && hasHuman());
   // Si ya se analizó, el selector toma esa profundidad (si no, "analizar lo nuevo" pediría todo otra vez)
@@ -886,24 +895,15 @@ function startNewGame() {
 
 // PGN o FEN → Partida importada. Si ya estaba en el historial (mismo enlace), abre esa.
 async function importPgn(pgn, { orientation = null } = {}) {
-  const c = new Chess();
-  c.loadPgn(pgn.trim());
-  const hist = c.history({ verbose: true });
-  const game = createGame({
-    source: 'import',
-    headers: c.getHeaders(),
-    startFen: hist.length ? hist[0].before : c.fen(),
-    moves: hist.map(m => m.from + m.to + (m.promotion || '')),
-    clocks: readClocks(c),
-  });
-  const link = sourceLink(game);
-  if (link) {
-    const existing = (await fetchHistory()).find(e => e.link === link);
-    if (existing) {
-      await openSaved(existing.id, { orientation });
-      toast('Esa partida ya estaba en tu historial');
-      return false;
-    }
+  let game = gameFromPgn(pgn);
+  if (orientation) game = { ...game, mine: orientation === 'black' ? 'b' : 'w' };
+  const key = importKey(game);
+  // (las guardadas antes de la clave solo tienen el enlace, que es la clave cuando lo hay)
+  const existing = (await fetchHistory()).find(e => e.key === key || (e.link && e.link === key));
+  if (existing) {
+    await openSaved(existing.id, { orientation });
+    toast('Esa partida ya estaba en tu historial');
+    return false;
   }
   setGame(game, { ply: 0, orientation: orientation || 'white' });
   scheduleSave();
@@ -1042,6 +1042,10 @@ function renderHistory() {
   const q = S.history.filter.trim().toLowerCase();
   const items = S.history.list.filter(e => !q || [e.title, e.white, e.black, e.opening].some(t => t?.toLowerCase().includes(q)));
   const date = t => new Date(t).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' });
+  const day = d => new Date(`${d}T12:00`).toLocaleDateString('es', { dateStyle: 'medium' });
+  const missing = S.history.list.filter(needsAnalysis).length;
+  $('btnAnalyzeMissing').classList.toggle('hidden', !missing || !!S.batch);
+  $('btnAnalyzeMissing').textContent = `★ Analizar las que faltan (${missing})`;
   $('historyList').innerHTML = items.length ? items.map(e => `
     <div class="history-item ${e.id === S.game.id ? 'current' : ''}" data-id="${esc(e.id)}">
       <div class="h-title" title="${esc(e.title)}">${esc(e.title)}</div>
@@ -1053,8 +1057,8 @@ function renderHistory() {
         <span>${SOURCE_LABEL[e.source] || ''}</span>
         <span>${e.moves ?? 0} ${e.moves === 1 ? 'jugada' : 'jugadas'}</span>
         ${e.result ? `<span>${esc(e.result)}</span>` : ''}
-        ${e.accuracy ? `<span class="h-acc">Precisión ${e.accuracy.w} / ${e.accuracy.b}</span>` : ''}
-        <span>${date(e.updatedAt)}</span>
+        ${e.accuracy ? `<span class="h-acc">Precisión ${e.accuracy.w} / ${e.accuracy.b}</span>` : needsAnalysis(e) ? '<span class="h-pending">Sin analizar</span>' : ''}
+        <span>${e.played ? `Jugada el ${day(e.played)}` : date(e.updatedAt)}</span>
       </div>
     </div>`).join('')
     : `<div class="history-empty">${q ? 'Ninguna partida coincide.' : 'Todavía no hay partidas guardadas. Se guardan solas al jugar, importar o analizar.'}</div>`;
@@ -1110,7 +1114,7 @@ function enterEditMode() {
   S.edit = saved ? { ...saved, off: new Set(saved.off), brush: null } : { board: parts.board, turn: parts.turn, off: new Set(), brush: null };
   S.bot.token++; // un bot de la partida abierta no mueve mientras armas el tablero
   S.bot.thinking = false;
-  engine.stop();
+  stopEngine();
   for (const [id, color] of [['paletteW', 'white'], ['paletteB', 'black']]) {
     $(id).innerHTML = ROLES.map(role => `<piece class="${role} ${color}" data-role="${role}" data-color="${color}" title="${pieceName(role, color)}: clic para elegir, o arrastra al tablero"></piece>`).join('');
   }
@@ -1238,6 +1242,138 @@ const importState = { src: 'chesscom' };
 function storageGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function storageSet(k, v) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } }
 
+// ---------------------------------------------------------------- Importar y analizar muchas partidas
+const putGame = record => fetch(`/api/partidas/${record.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) })
+  .then(async r => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); });
+
+// Partidas del historial que conviene analizar: importadas o terminadas, sin análisis completo
+const needsAnalysis = e => !e.accuracy && e.moves > 0 && (e.source === 'import' || !!e.result);
+
+// Guarda en el historial todas las partidas de un texto PGN (sin repetir las que ya estaban)
+async function importMany(text, { analyze }) {
+  const pgns = splitPgn(text);
+  const games = [];
+  let bad = 0;
+  for (const pgn of pgns) {
+    try { games.push(gameFromPgn(pgn)); } catch { bad++; }
+  }
+  // Del dueño del archivo (el que juega en todas) se guarda su color, para verlas desde su lado
+  const owner = ownerOf(games);
+  // En el historial quedan ordenadas por la fecha en que se jugaron (la más reciente arriba)
+  const when = g => `${playedDate(g) || ''} ${g.headers.EndTime || g.headers.UTCTime || ''}`;
+  const ordered = games.map((g, i) => ({ g, i })).sort((a, b) => when(a.g).localeCompare(when(b.g)) || a.i - b.i);
+  const known = new Set((await fetchHistory()).flatMap(e => [e.key, e.link]).filter(Boolean));
+  const base = Date.now() - ordered.length;
+  const added = [];
+  let repeated = 0;
+  toast(`Importando ${games.length} partidas…`, 60000);
+  try {
+    for (const [rank, { g }] of ordered.entries()) {
+      const key = importKey(g);
+      if (known.has(key)) { repeated++; continue; }
+      known.add(key);
+      const mine = colorOf(g, owner);
+      const game = { ...g, createdAt: base + rank, updatedAt: base + rank, ...(mine ? { mine } : {}) };
+      await putGame(withSummary(game));
+      added.push(game.id);
+    }
+  } catch (err) {
+    toast(`No se pudieron guardar todas las partidas: ${err.message}`, 6000);
+  }
+  const parts = [`Se importaron ${added.length} ${added.length === 1 ? 'partida' : 'partidas'}`];
+  if (repeated) parts.push(`${repeated} ya ${repeated === 1 ? 'estaba' : 'estaban'} en tu historial`);
+  if (bad) parts.push(`${bad} no se ${bad === 1 ? 'pudo' : 'pudieron'} leer`);
+  toast(parts.join(' · '), 6000);
+  toggleHistory(true);
+  if (analyze && added.length) analyzeAll(added);
+}
+
+// Analiza varias partidas del historial, una tras otra, sin tener que abrirlas
+async function analyzeAll(ids) {
+  if (S.batch || !ids.length) return;
+  stopReview();
+  engine.stop(); // libera el motor del análisis en vivo
+  const batch = { ids, index: 0, finished: 0, total: ids.length, depth: +$('reviewDepth').value, stopped: false, cancel: null, current: null };
+  S.batch = batch;
+  S.live = {};
+  refresh();
+  renderBatch();
+  renderHistory();
+  for (; batch.index < ids.length && !batch.stopped; batch.index++) {
+    try {
+      await analyzeSaved(ids[batch.index], batch);
+    } catch (err) {
+      console.error(`[analizar todas] ${ids[batch.index]}: ${err.message}`);
+    }
+    if (S.history.open) refreshHistory();
+  }
+  S.batch = null;
+  renderBatch();
+  toast(batch.stopped
+    ? `Análisis detenido: ${batch.finished} de ${batch.total} partidas listas. Para seguir, pulsa "Analizar las que faltan" en el historial.`
+    : `Listo: ${batch.finished} ${batch.finished === 1 ? 'partida analizada' : 'partidas analizadas'}.`, 7000);
+  if (S.history.open) refreshHistory();
+  S.live = {};
+  refresh();
+}
+
+async function analyzeSaved(id, batch) {
+  const r = await fetch(`/api/partidas/${id}`);
+  if (!r.ok) return; // la borraron mientras tanto
+  let game = parseGame(await r.json());
+  const pending = pendingAnalysis(game, batch.depth);
+  batch.current = { title: game.title || defaultTitle(game), done: 0, total: pending.length };
+  renderBatch();
+  if (pending.length) {
+    const entries = await new Promise(resolve => {
+      const out = [];
+      batch.cancel = () => resolve(out);
+      engine.review(pending.map(p => p.fen), batch.depth, res => {
+        out.push({ fen: pending[res.index].fen, result: res });
+        batch.current.done++;
+        renderBatch();
+      }, () => resolve(out));
+    });
+    batch.cancel = null;
+    if (!entries.length) return;
+    if (S.game.id === id) {
+      // Está abierta: el análisis se suma a la que se ve y se guarda desde ahí
+      S.game = recordAnalysis(S.game, entries, batch.depth);
+      recomputeAnalysis();
+      refresh();
+      await saveNow();
+      if (isFullyAnalyzed(S.game)) batch.finished++;
+      return;
+    }
+    // Sin cambiar la fecha: el historial no se reordena por analizar
+    game = recordAnalysis(game, entries, batch.depth, game.updatedAt);
+  }
+  const results = analysisResults(game);
+  const full = results.every(Boolean);
+  const a = results.some(Boolean) ? analyzeGame({ startFen: game.startFen, moves: replay(game), ratings: ratings(game) }, results, openingBook) : null;
+  await putGame(withSummary(game, { accuracy: full ? a.accuracy : null, opening: a?.opening ?? null }));
+  if (full) batch.finished++;
+}
+
+function stopBatch() {
+  const b = S.batch;
+  if (!b) return;
+  b.stopped = true;
+  engine.stop();
+  b.cancel?.();
+}
+
+function renderBatch() {
+  const el = $('batchBar'), b = S.batch;
+  el.classList.toggle('hidden', !b);
+  if (!b) return;
+  const c = b.current;
+  const part = c?.total ? c.done / c.total : 0;
+  el.querySelector('.bar').style.width = `${((b.index + part) / b.total) * 100}%`;
+  el.querySelector('.batch-text').textContent = `Analizando tus partidas: ${Math.min(b.index + 1, b.total)} de ${b.total}`
+    + (c ? ` · ${c.title}${c.total ? ` (${c.done}/${c.total})` : ''}` : '');
+}
+
 function openImport() {
   const d = $('importDialog');
   selectImportTab(importState.src);
@@ -1254,6 +1390,7 @@ function selectImportTab(src) {
     $('gameList').innerHTML = '';
     $('userInput').focus();
   } else {
+    renderPgnCount();
     $('pgnInput').focus();
   }
 }
@@ -1300,9 +1437,33 @@ async function loadImported(i) {
   }
 }
 
+// Cuántas partidas tiene lo pegado: con varias, los botones dicen que se importan todas
+function renderPgnCount() {
+  const text = $('pgnInput').value.trim();
+  const n = text && !validateFen(text).ok ? splitPgn(text).length : 0;
+  $('pgnCount').textContent = n > 1 ? `Hay ${n} partidas: se guardan todas en tu historial. Analizarlas todas tarda (más o menos un minuto por partida); mientras tanto puedes seguir usando la app y detenerlo cuando quieras.` : '';
+  $('btnLoadPgn').textContent = n > 1 ? `Importar las ${n} y analizarlas` : 'Cargar y revisar';
+  $('btnLoadPgnOnly').textContent = n > 1 ? 'Solo importarlas' : 'Solo cargar';
+}
+
+async function loadPgnFile(file) {
+  if (!file) return;
+  try {
+    $('pgnInput').value = await file.text();
+    renderPgnCount();
+    $('pgnFileName').textContent = file.name;
+  } catch (err) {
+    toast(`No se pudo leer el archivo: ${err.message}`);
+  }
+}
+
 async function loadPgnFromDialog(review) {
   const text = $('pgnInput').value.trim();
   if (!text) return;
+  if (!validateFen(text).ok && splitPgn(text).length > 1) {
+    $('importDialog').close();
+    return importMany(text, { analyze: review });
+  }
   try {
     if (validateFen(text).ok) {
       $('importDialog').close();
@@ -1324,7 +1485,7 @@ $('btnNext').onclick = () => navigate('next');
 $('btnLast').onclick = () => navigate('last');
 $('btnFlip').onclick = () => { S.orientation = S.orientation === 'white' ? 'black' : 'white'; refresh(); };
 
-$('engineToggle').onchange = e => { S.engineOn = e.target.checked; S.live = {}; if (!S.engineOn) engine.stop(); refresh(); };
+$('engineToggle').onchange = e => { S.engineOn = e.target.checked; S.live = {}; if (!S.engineOn) stopEngine(); refresh(); };
 $('multipv').onchange = e => { S.multipv = +e.target.value; scheduleLive(); };
 $('liveDepth').onchange = e => { S.liveDepth = e.target.value ? +e.target.value : null; scheduleLive(); };
 
@@ -1365,7 +1526,10 @@ $('graph').addEventListener('click', e => {
 // Partida: lados y botones de juego
 $('sideW').onchange = e => changeSide('w', e.target.value);
 $('sideB').onchange = e => changeSide('b', e.target.value);
-$('btnHint').onclick = () => { S.bot.hint = true; S.live = {}; refresh(); };
+$('btnHint').onclick = () => {
+  if (S.batch) return toast('El motor está analizando tus partidas del historial. Espera a que termine o pulsa "Detener" abajo.', 5000);
+  S.bot.hint = true; S.live = {}; refresh();
+};
 $('btnUndo').onclick = undoMove;
 $('btnResign').onclick = () => { if (confirm('¿Seguro que quieres rendirte?')) resign(); };
 $('btnPause').onclick = () => { S.bot.paused = !S.bot.paused; if (S.bot.paused) { S.bot.token++; S.bot.thinking = false; } refresh(); maybeBotMove(); };
@@ -1442,6 +1606,11 @@ $('userForm').onsubmit = e => { e.preventDefault(); const u = $('userInput').val
 $('gameList').addEventListener('click', e => { const g = e.target.closest('[data-game]'); if (g) loadImported(+g.dataset.game); });
 $('btnLoadPgn').onclick = () => loadPgnFromDialog(true);
 $('btnLoadPgnOnly').onclick = () => loadPgnFromDialog(false);
+$('pgnInput').addEventListener('input', renderPgnCount);
+$('btnPgnFile').onclick = () => $('pgnFile').click();
+$('pgnFile').onchange = e => { loadPgnFile(e.target.files[0]); e.target.value = ''; };
+$('btnBatchStop').onclick = stopBatch;
+$('btnAnalyzeMissing').onclick = () => analyzeAll(S.history.list.filter(needsAnalysis).map(e => e.id));
 
 // Teclado y rueda del ratón
 document.addEventListener('keydown', e => {
@@ -1481,6 +1650,7 @@ function renderStatus() {
 }
 
 engine.onStatus = ok => {
+  if (!ok) stopBatch();
   if (ok) {
     const saved = storageGet('maxCpu');
     if (saved) { $('maxCpu').value = saved; engine.setMaxCpu(+saved); }

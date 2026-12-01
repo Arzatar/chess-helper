@@ -119,7 +119,7 @@ test('resumen para el historial', () => {
   g = withSummary(setResult(g, '0-1', 'Te rendiste'), { accuracy: { w: 71.234, b: 80 } });
   assert.deepEqual(g.summary, {
     title: 'Tú vs Bruno (1000)', white: 'Tú', black: 'Bruno (1000)', source: 'bot', moves: 1,
-    result: '0-1', accuracy: { w: 71.2, b: 80 }, opening: null, custom: false, link: null,
+    result: '0-1', accuracy: { w: 71.2, b: 80 }, opening: null, custom: false, link: null, key: null, played: null, mine: null,
   });
   assert.equal(withSummary(setTitle(g, '  Mi partida ')).summary.title, 'Mi partida');
   const imported = createGame({ source: 'import', headers: { White: 'Hikaru', Black: 'Magnus' } });

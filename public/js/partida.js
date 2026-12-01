@@ -174,6 +174,36 @@ export function sourceLink(game) {
   return typeof link === 'string' && /^https?:\/\//.test(link) ? link.replace(/[?#].*$/, '') : null;
 }
 
+// Hash corto de un texto (para reconocer una partida importada que no trae enlace)
+function hash(str) {
+  let a = 0x811c9dc5, b = 0x9747b28c;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    a = Math.imul(a ^ c, 16777619);
+    b = Math.imul(b ^ c, 2246822507);
+  }
+  return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+}
+
+/**
+ * Clave que identifica una partida importada, para no guardarla dos veces: su enlace o, si no
+ * tiene (archivos descargados de chess.com), jugadores, fecha y jugadas. null si no es importada.
+ */
+export function importKey(game) {
+  if (game.source !== 'import') return null;
+  const link = sourceLink(game);
+  if (link) return link;
+  const h = game.headers;
+  return `pgn:${hash([h.White, h.Black, h.Date || h.UTCDate, h.EndDate, h.EndTime || h.UTCTime, h.Result, game.startFen, game.moves.map(m => m.uci).join(' ')].join('|'))}`;
+}
+
+/** Fecha en que se jugó una partida importada ("2024-03-08"), si el PGN la trae. */
+export function playedDate(game) {
+  const d = game.headers.Date || game.headers.UTCDate;
+  const m = typeof d === 'string' && d.match(/^(\d{4})\.(\d{2})\.(\d{2})$/);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+}
+
 export function defaultTitle(game) {
   if (game.source === 'custom' && !game.moves.length) return 'Posición personalizada';
   return `${sideName(game, 'w')} vs ${sideName(game, 'b')}`;
@@ -197,6 +227,9 @@ export function withSummary(game, { accuracy = null, opening = null } = {}) {
       opening,
       custom: game.startFen !== START_FEN,
       link: sourceLink(game),
+      key: importKey(game),
+      played: playedDate(game),
+      mine: game.mine ?? null,
     },
   };
 }
