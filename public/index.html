@@ -32,6 +32,20 @@
       <option value="0.75" selected>Máx. 75% CPU</option>
       <option value="0.9">Máx. 90% CPU</option>
     </select>
+    <!-- Solo en la app de escritorio: ayuda y botón de actualización junto a los botones de la ventana -->
+    <div class="title-actions">
+      <div class="help-menu">
+        <button class="ghost icon-btn" id="btnHelp" title="Ayuda" aria-haspopup="menu" aria-expanded="false">?</button>
+        <div class="menu hidden" id="helpMenu" role="menu">
+          <button data-act="check" role="menuitem">Buscar actualizaciones</button>
+          <button data-act="logs" role="menuitem">Abrir carpeta de registros</button>
+          <button data-act="project" role="menuitem">Página del proyecto</button>
+        </div>
+      </div>
+      <button class="update-btn hidden" id="btnUpdate" aria-label="Instalar actualización">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v9.59l3.3-3.3a1 1 0 1 1 1.4 1.42l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.42l3.3 3.3V4a1 1 0 0 1 1-1zM5 19a1 1 0 0 1 1-1h12a1 1 0 1 1 0 2H6a1 1 0 0 1-1-1z"/></svg>
+      </button>
+    </div>
   </header>
 
   <!-- ===== Historial (panel desplegable a la izquierda) ===== -->

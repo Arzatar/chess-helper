@@ -12,7 +12,7 @@ No hace falta instalar nada más: Stockfish viene incluido.
 
 ### Actualizaciones
 
-La app **se actualiza sola**. Al abrirla (y cada 4 horas si queda abierta) busca una versión nueva, la descarga en segundo plano y te ofrece reiniciar para instalarla. Si eliges "Más tarde", se instala sola la próxima vez que la cierres. También puedes buscar a mano en **Ayuda → Buscar actualizaciones**.
+La app **se actualiza sola**, como Discord. Al abrirla (y cada hora si queda abierta) busca una versión nueva y la descarga en segundo plano: suele ser poco, porque solo baja lo que cambió. Cuando está lista aparece un **botón verde con una flecha** arriba a la derecha, junto a los botones de minimizar y cerrar. Al pulsarlo, la app se cierra, se actualiza y se vuelve a abrir sola. Nunca se instala nada sin que pulses ese botón. También puedes buscar a mano en **? → Buscar actualizaciones**.
 
 ## Qué hace
 
@@ -47,7 +47,7 @@ La app no usa una cantidad fija de CPU: se adapta a lo que tu PC tenga libre.
 
 ## Si algo falla
 
-En **Ayuda → Abrir carpeta de registros** está el archivo `chess-helper.log` con todo lo que pasó en la última sesión (y `chess-helper.old.log` con la anterior). Si la app no abre, el registro está en `%APPDATA%\Chess Helper\logs`.
+En **? → Abrir carpeta de registros** (arriba a la derecha) está el archivo `chess-helper.log` con todo lo que pasó en la última sesión (y `chess-helper.old.log` con la anterior). Si la app no abre, el registro está en `%APPDATA%\Chess Helper\logs`.
 
 ## Desarrollo
 

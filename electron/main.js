@@ -1,10 +1,10 @@
 // App de escritorio: arranca el servidor local (motores + interfaz) dentro de la app y lo muestra
 // en una ventana propia. Se actualiza sola desde GitHub Releases.
-import { app, BrowserWindow, Menu, dialog, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, shell } from 'electron';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { initLog, log } from './logger.js';
-import { initUpdater, checkForUpdates } from './updater.js';
+import { initUpdater } from './updater.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const REPO_URL = 'https://github.com/Arzatar/chess-helper';
@@ -14,6 +14,10 @@ const SMOKE = process.env.CHESS_HELPER_SMOKE;
 let win = null;
 let srv = null;
 let logDir = null;
+
+// Pruebas: CHESS_HELPER_USER_DATA=<carpeta> usa otra carpeta de datos (y otra instancia), así se
+// puede probar sin tocar el historial ni cerrar la app instalada que esté abierta
+if (process.env.CHESS_HELPER_USER_DATA) app.setPath('userData', process.env.CHESS_HELPER_USER_DATA);
 
 // Una sola instancia: abrirla de nuevo solo trae al frente la que ya está abierta
 if (!app.requestSingleInstanceLock()) {
@@ -51,7 +55,10 @@ async function start() {
     return fatal(`No se pudo iniciar el motor de análisis: ${err.message}`);
   }
 
-  buildMenu();
+  // Sin el menú clásico de Windows: la barra de la app hace de barra de título (ver createWindow)
+  Menu.setApplicationMenu(null);
+  ipcMain.handle('app:open-logs', () => shell.openPath(logDir));
+  ipcMain.handle('app:open-project', () => shell.openExternal(REPO_URL));
   createWindow();
   initUpdater(() => win);
 }
@@ -66,7 +73,28 @@ function createWindow() {
     backgroundColor: '#161512',
     title: 'Chess Helper',
     icon: join(here, '..', 'assets', 'icon.png'),
-    webPreferences: { contextIsolation: true, sandbox: true },
+    // Barra de título propia (como Discord): la barra de la app ocupa todo el ancho y Windows solo
+    // dibuja sus botones de minimizar, maximizar y cerrar (con los diseños de Ajustar de Windows 11)
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#1f1d1a', symbolColor: '#e6e3df', height: 52 },
+    webPreferences: { contextIsolation: true, sandbox: true, preload: join(here, 'preload.cjs') },
+  });
+  // Los atajos que antes daba el menú
+  win.webContents.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown') return;
+    const ctrl = input.control || input.meta;
+    const key = input.key.toLowerCase();
+    const wc = win.webContents;
+    let handled = true;
+    if (ctrl && key === 'r') wc.reload();
+    else if (ctrl && input.shift && key === 'i') wc.toggleDevTools();
+    else if (input.key === 'F12') wc.toggleDevTools();
+    else if (input.key === 'F11') win.setFullScreen(!win.isFullScreen());
+    else if (ctrl && (key === '=' || key === '+')) wc.setZoomLevel(wc.getZoomLevel() + 0.5);
+    else if (ctrl && key === '-') wc.setZoomLevel(wc.getZoomLevel() - 0.5);
+    else if (ctrl && key === '0') wc.setZoomLevel(0);
+    else handled = false;
+    if (handled) e.preventDefault();
   });
   if (SMOKE) {
     win.webContents.once('did-finish-load', async () => {
@@ -96,47 +124,6 @@ function createWindow() {
   win.webContents.on('render-process-gone', (_e, details) => log('[error] la ventana se cerró:', JSON.stringify(details)));
   win.on('closed', () => { win = null; });
   win.loadURL(srv.url);
-}
-
-function buildMenu() {
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
-    {
-      label: 'Archivo',
-      submenu: [
-        { label: 'Recargar', accelerator: 'CmdOrCtrl+R', click: () => win?.reload() },
-        { type: 'separator' },
-        { label: 'Salir', role: 'quit' },
-      ],
-    },
-    {
-      label: 'Ver',
-      submenu: [
-        { label: 'Pantalla completa', role: 'togglefullscreen' },
-        { label: 'Acercar', role: 'zoomIn', accelerator: 'CmdOrCtrl+=' },
-        { label: 'Alejar', role: 'zoomOut' },
-        { label: 'Tamaño normal', role: 'resetZoom' },
-        { type: 'separator' },
-        { label: 'Herramientas de desarrollo', role: 'toggleDevTools' },
-      ],
-    },
-    {
-      label: 'Ayuda',
-      submenu: [
-        { label: 'Buscar actualizaciones', click: () => checkForUpdates(true) },
-        { label: 'Abrir carpeta de registros', click: () => shell.openPath(logDir) },
-        { label: 'Página del proyecto', click: () => shell.openExternal(REPO_URL) },
-        { type: 'separator' },
-        {
-          label: 'Acerca de Chess Helper',
-          click: () => dialog.showMessageBox(win, {
-            title: 'Chess Helper',
-            message: `Chess Helper ${app.getVersion()}`,
-            detail: `Analizador de partidas y bots de ajedrez con Stockfish.\n${REPO_URL}`,
-          }),
-        },
-      ],
-    },
-  ]));
 }
 
 app.on('window-all-closed', () => app.quit());

@@ -1976,6 +1976,74 @@ engine.onStatus = ok => {
 engine.onResources = r => { resources = r; renderStatus(); };
 $('maxCpu').onchange = e => { storageSet('maxCpu', e.target.value); engine.setMaxCpu(+e.target.value); };
 
+// ---------------------------------------------------------------- App de escritorio: actualización y ayuda
+// La actualización se descarga sola en segundo plano; cuando está lista aparece un botón verde
+// junto a los botones de la ventana, y solo al pulsarlo se instala y la app se vuelve a abrir.
+const desktop = window.desktop; // lo expone electron/preload.cjs; no existe en el navegador
+
+// Ancho de los botones de Windows (minimizar, maximizar, cerrar), para no tapar nada con ellos
+function fitTitlebar() {
+  const wco = navigator.windowControlsOverlay;
+  const r = wco?.visible ? wco.getTitlebarAreaRect() : null;
+  if (r?.width) document.documentElement.style.setProperty('--controls-w', `${Math.max(0, window.innerWidth - r.x - r.width)}px`);
+}
+
+function renderUpdate(u) {
+  const btn = $('btnUpdate');
+  const ready = u?.state === 'ready';
+  btn.classList.toggle('hidden', !ready);
+  if (ready) btn.title = `Hay una versión nueva (${u.version}) lista para instalar. Haz clic para actualizar: la app se cierra y se vuelve a abrir sola.`;
+}
+
+async function installUpdate() {
+  const btn = $('btnUpdate');
+  btn.disabled = true;
+  toast('Instalando la actualización… La app se cerrará y se volverá a abrir sola.', 15000);
+  await saveNow(); // que no se pierda la partida abierta
+  if (!(await desktop.installUpdate())) {
+    btn.disabled = false;
+    toast('No se pudo instalar la actualización. Inténtalo de nuevo más tarde.', 5000);
+  }
+}
+
+async function checkUpdatesNow() {
+  toast('Buscando actualizaciones…', 15000);
+  const u = await desktop.checkUpdates();
+  const msg = {
+    ready: `La versión ${u.version} ya está descargada: pulsa el botón verde de arriba a la derecha para instalarla.`,
+    downloading: `Hay una versión nueva (${u.version}). Se está descargando; cuando esté lista aparecerá un botón verde arriba a la derecha.`,
+    none: `Tienes la última versión${status?.version ? ` (${status.version})` : ''}.`,
+    error: 'No se pudo buscar actualizaciones. Revisa tu conexión a internet e inténtalo más tarde.',
+  }[u.state] || 'Las actualizaciones solo funcionan en la app instalada.';
+  toast(msg, 6000);
+}
+
+function toggleHelp(open = $('helpMenu').classList.contains('hidden')) {
+  $('helpMenu').classList.toggle('hidden', !open);
+  $('btnHelp').setAttribute('aria-expanded', String(open));
+}
+
+if (desktop) {
+  document.body.classList.add('desktop');
+  fitTitlebar();
+  navigator.windowControlsOverlay?.addEventListener('geometrychange', fitTitlebar);
+  window.addEventListener('resize', fitTitlebar);
+  desktop.updateState().then(renderUpdate).catch(() => {});
+  desktop.onUpdate(renderUpdate);
+  $('btnUpdate').onclick = installUpdate;
+  $('btnHelp').onclick = e => { e.stopPropagation(); toggleHelp(); };
+  $('helpMenu').onclick = e => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (!act) return;
+    toggleHelp(false);
+    if (act === 'check') checkUpdatesNow();
+    if (act === 'logs') desktop.openLogs();
+    if (act === 'project') desktop.openProject();
+  };
+  document.addEventListener('click', e => { if (!e.target.closest('.help-menu')) toggleHelp(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleHelp(false); });
+}
+
 fetch('/data/openings.json').then(r => r.json()).then(b => {
   openingBook = b;
   recomputeAnalysis();

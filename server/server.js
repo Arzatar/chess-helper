@@ -220,6 +220,9 @@ export async function startServer({
 
   const server = createServer(app);
   const wss = new WebSocketServer({ server, path: '/ws' });
+  // ws reenvía aquí los errores del servidor HTTP (por ejemplo, puerto ocupado). Sin este manejador
+  // el reenvío lanza una excepción que impide probar otro puerto y la app queda colgada sin ventana.
+  wss.on('error', err => console.error(`[ws] ${err.message}`));
 
   let reviewToken = 0;
   let live = null; // análisis en vivo en curso: { msg, send }

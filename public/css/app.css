@@ -626,3 +626,36 @@ body.practicing .player-tag, body.practicing .board-controls, body.practicing .e
 .practice-feedback .played-note { color: var(--muted); font-size: 13px; }
 .link-button { background: none; border: none; padding: 0; color: var(--accent-2); text-decoration: underline; cursor: pointer; align-self: flex-start; font-size: 13px; }
 .link-button:hover { color: var(--text); background: none; }
+
+/* ---------- App de escritorio: la barra de la app hace de barra de título ---------- */
+.title-actions { display: none; align-items: center; gap: 6px; }
+body.desktop .title-actions { display: flex; }
+body.desktop .topbar {
+  -webkit-app-region: drag;   /* arrastrar la ventana desde la barra (doble clic: maximizar) */
+  user-select: none;
+  padding-right: calc(var(--controls-w, 138px) + 8px); /* espacio para minimizar, maximizar y cerrar */
+}
+body.desktop .topbar button, body.desktop .topbar select, body.desktop .topbar input,
+body.desktop .topbar .engine-status, body.desktop .topbar .menu { -webkit-app-region: no-drag; }
+.icon-btn { width: 32px; height: 32px; padding: 0; border-radius: 50%; font-weight: 700; font-size: 15px; color: var(--muted); }
+.icon-btn:hover { color: var(--text); }
+.help-menu { position: relative; }
+.help-menu .menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 120;
+  min-width: 230px; padding: 6px;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .5);
+  display: flex; flex-direction: column;
+}
+.help-menu .menu.hidden { display: none; }
+.help-menu .menu button { background: none; border: none; text-align: left; padding: 8px 10px; border-radius: 6px; }
+.help-menu .menu button:hover { background: #3a3632; }
+.update-btn {
+  width: 34px; height: 34px; padding: 0; border-radius: 8px;
+  display: grid; place-items: center;
+  color: #3ba55d; background: rgba(59, 165, 93, .14); border: 1px solid rgba(59, 165, 93, .45);
+  animation: update-in .5s ease-out;
+}
+.update-btn:hover:not(:disabled) { color: #fff; background: #3ba55d; border-color: #3ba55d; }
+.update-btn:disabled { opacity: .6; cursor: progress; }
+@keyframes update-in { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
