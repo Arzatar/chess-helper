@@ -21,6 +21,15 @@
   <header class="topbar">
     <button class="ghost history-toggle" id="btnHistory" title="Historial de partidas (H)">☰ Historial</button>
     <div class="brand"><span class="brand-icon">♞</span> Chess Helper <small class="app-version" id="appVersion"></small></div>
+    <!-- Solo en la app de escritorio -->
+    <div class="help-menu">
+      <button class="ghost icon-btn" id="btnHelp" title="Ayuda" aria-haspopup="menu" aria-expanded="false">?</button>
+      <div class="menu hidden" id="helpMenu" role="menu">
+        <button data-act="check" role="menuitem">Buscar actualizaciones</button>
+        <button data-act="logs" role="menuitem">Abrir carpeta de registros</button>
+        <button data-act="project" role="menuitem">Página del proyecto</button>
+      </div>
+    </div>
     <nav class="tabs">
       <button data-view="game" class="active">Partida</button>
       <button data-view="new">Nueva partida</button>
@@ -32,18 +41,10 @@
       <option value="0.75" selected>Máx. 75% CPU</option>
       <option value="0.9">Máx. 90% CPU</option>
     </select>
-    <!-- Solo en la app de escritorio: ayuda y botón de actualización junto a los botones de la ventana -->
+    <!-- Solo en la app de escritorio: botón de actualización junto a los botones de la ventana (solo cuando hay una lista) -->
     <div class="title-actions">
-      <div class="help-menu">
-        <button class="ghost icon-btn" id="btnHelp" title="Ayuda" aria-haspopup="menu" aria-expanded="false">?</button>
-        <div class="menu hidden" id="helpMenu" role="menu">
-          <button data-act="check" role="menuitem">Buscar actualizaciones</button>
-          <button data-act="logs" role="menuitem">Abrir carpeta de registros</button>
-          <button data-act="project" role="menuitem">Página del proyecto</button>
-        </div>
-      </div>
       <button class="update-btn hidden" id="btnUpdate" aria-label="Instalar actualización">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v9.59l3.3-3.3a1 1 0 1 1 1.4 1.42l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.42l3.3 3.3V4a1 1 0 0 1 1-1zM5 19a1 1 0 0 1 1-1h12a1 1 0 1 1 0 2H6a1 1 0 0 1-1-1z"/></svg>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M9.6 2.5h4.8v8.2h4.4L12 18.3 5.2 10.7h4.4z"/><rect fill="currentColor" x="3" y="19.6" width="18" height="2.6" rx="1.3"/></svg>
       </button>
     </div>
   </header>
