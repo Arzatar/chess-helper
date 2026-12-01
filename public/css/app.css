@@ -128,18 +128,19 @@ select {
 .evalbar.invisible { visibility: hidden; }
 
 /* ---------- Tablero (coordenadas dentro de las casillas) ---------- */
-.cg-wrap coords { font-size: 11px; font-weight: 700; opacity: 1; }
+.cg-wrap coords { font-size: 12px; font-weight: 700; opacity: 1; }
 .cg-wrap coords.ranks { left: 2px; top: 2px; width: 12px; height: 100%; }
 .cg-wrap coords.ranks coord { transform: none; }
 .cg-wrap coords.files { left: 0; bottom: 1px; top: auto; height: 14px; width: 100%; text-align: right; }
 .cg-wrap coords.files coord { padding-right: 3px; }
-.cg-wrap coords coord { color: #f0d9b5; }
-.cg-wrap coords.ranks coord:nth-child(odd),
-.cg-wrap coords.files coord:nth-child(even) { color: #946f51; }
-.cg-wrap coords.ranks.black coord:nth-child(odd) { color: #f0d9b5; }
-.cg-wrap coords.ranks.black coord:nth-child(even) { color: #946f51; }
-.cg-wrap coords.files.black coord:nth-child(even) { color: #f0d9b5; }
-.cg-wrap coords.files.black coord:nth-child(odd) { color: #946f51; }
+/* Blancas con contorno negro: se leen igual sobre casillas claras y oscuras */
+.cg-wrap coords coord,
+.cg-wrap coords.ranks coord:nth-child(n),
+.cg-wrap coords.files coord:nth-child(n) {
+  color: #fff;
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000,
+    0 -1px 0 #000, 0 1px 0 #000, -1px 0 0 #000, 1px 0 0 #000;
+}
 cg-board square.move-dest { background: radial-gradient(rgba(20, 85, 30, .45) 19%, rgba(0, 0, 0, 0) 20%); }
 cg-board square.oc.move-dest { background: radial-gradient(transparent 0%, transparent 79%, rgba(20, 85, 0, .35) 80%); }
 cg-board square.last-move { background-color: rgba(155, 199, 0, .41); }
