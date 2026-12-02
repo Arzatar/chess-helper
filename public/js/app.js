@@ -335,7 +335,7 @@ async function onBoardMove(orig, dest) {
 // A move made on the board. In the game: if it is the one that came next, go forward; if not, in
 // your own games it replaces the continuation and in imported ones it opens a variation (they are never changed).
 function userMove(rec) {
-  if (S.variation) return exploreMove(rec);
+  if (S.variation) { exploreMove(rec); return refresh(); } // redraw and analyze the new position
   const next = S.game.moves[S.ply];
   if (next?.uci === rec.uci) { S.ply++; return refresh(); }
   if (!canOverwrite(S.game)) { S.variation = { basePly: S.ply, moves: [rec], ply: 1 }; return refresh(); }
