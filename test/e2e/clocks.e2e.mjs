@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { Chess } from 'chess.js';
 
-export default async ({ app, page, ok, sleep, text, lang, tr, pattern, decimalSep }) => {
+export default async ({ app, page, ok, sleep, text, visible, lang, tr, pattern, decimalSep }) => {
   // Reference game p0 with made-up 3+2 clocks; White runs out of time at the end
   const src = new Chess();
   src.loadPgn(await readFile(new URL('../fixtures/p0.pgn', import.meta.url), 'utf8'));
@@ -36,7 +36,8 @@ export default async ({ app, page, ok, sleep, text, lang, tr, pattern, decimalSe
 
   await page.waitForFunction(() => document.querySelector('#btnReview').dataset.state === 'done', { timeout: 400000 });
   await sleep(500);
-  ok(await text('#btnReview') === tr('app.review.analyzed'), 'the analyze button says the game is analyzed');
+  ok(await visible('#analyzedState') && await text('#analyzedState') === tr('app.review.analyzed') && !(await page.$eval('#btnReview', b => b.offsetParent !== null)),
+    'the analyze button gives way to the "Game analyzed" state');
   ok((await page.$$eval('#moveList .t.w.low, #moveList .t.w.critical', els => els.length)) > 0, 'low-time moves are marked');
   await page.keyboard.press('ArrowDown');
   await sleep(400);

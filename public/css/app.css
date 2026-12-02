@@ -51,7 +51,7 @@
   --graph-black: #3a3733;
   --switch-knob: #ffffff;
   --scrim: rgba(0, 0, 0, .6);
-  --scrim-soft: rgba(0, 0, 0, .35);
+  --scrim-soft: rgba(0, 0, 0, .5);   /* behind the history panel */
   --shadow-flyout: 0 8px 24px rgba(0, 0, 0, .45);
   --shadow-panel: 8px 0 24px rgba(0, 0, 0, .45);
 
@@ -72,11 +72,24 @@
   --cls-shine: rgba(255, 255, 255, .28);
   --cls-ring: transparent;             /* light theme only */
 
+  /* Board colors, docs/design.md §4.1: the same in both themes. Blue is the default; the board in
+     use is chosen with data-board on the root (Settings › Board) */
+  --board-blue-light: #dee3e6;
+  --board-blue-dark: #8ca2ad;
+  --board-brown-light: #f0d9b5;
+  --board-brown-dark: #b58863;
+  --board-green-light: #eeeed2;
+  --board-green-dark: #769656;
+  --piece-black: #000000;       /* cburnett: black pieces, and the outline of the white ones */
+  --board-light: var(--board-blue-light);
+  --board-dark: var(--board-blue-dark);
+
   /* Board (chessground's own values, docs/design.md §4) */
   --coord-text: #ffffff;
   --coord-outline: #000000;
   --board-dest: rgba(20, 85, 30, .45);
   --board-dest-capture: rgba(20, 85, 0, .35);
+  --board-dest-hover: rgba(20, 85, 30, .3);
   --board-last-move: rgba(155, 199, 0, .41);
   --board-selected: rgba(20, 85, 30, .5);
   --board-check: radial-gradient(ellipse at center, rgba(255, 0, 0, 1) 0%, rgba(231, 0, 0, 1) 25%, rgba(169, 0, 0, 0) 89%, rgba(158, 0, 0, 0) 100%);
@@ -92,7 +105,14 @@
   --control-h: 36px;
   --evalbar-w: 24px;
   --font-mono: Consolas, "Cascadia Mono", monospace;
-  --board: min(calc(100vh - 184px), calc(100vw - 560px));
+  /* Window widths, docs/design.md §5.1: from 1280 px a 380–420 px panel; the board takes the rest
+     (the 88 px around it: the window padding, the gap, and the evaluation bar with its gap) */
+  --panel-min: 380px;
+  --panel-max: 420px;
+  --layout-gap: var(--space-6);
+  --layout-pad: var(--space-4);
+  --board-room: 96px;
+  --board: min(calc(100vh - 184px), calc(100vw - var(--panel-max) - var(--board-room)));
   color-scheme: dark;
 }
 
@@ -142,7 +162,7 @@
   --graph-black: #cfcac3;
   --switch-knob: #ffffff;
   --scrim: rgba(0, 0, 0, .4);
-  --scrim-soft: rgba(0, 0, 0, .2);
+  --scrim-soft: rgba(0, 0, 0, .32);
   --shadow-flyout: 0 8px 24px rgba(0, 0, 0, .14);
   --shadow-panel: 8px 0 24px rgba(0, 0, 0, .14);
   --cls-ring: #5f5a54;
@@ -251,18 +271,20 @@ select {
 .tabs button { background: transparent; border: none; color: var(--muted); padding: var(--space-2) var(--space-4); font-weight: 600; }
 .tabs button.active { color: var(--text); background: var(--panel-2); }
 .tabs.small button { padding: var(--space-1) var(--space-3); }
-.engine-status { margin-left: auto; color: var(--muted); font: var(--text-caption) var(--font-ui); display: flex; align-items: center; gap: var(--space-2); }
-.cpu-limit { font: var(--text-caption) var(--font-ui); min-height: 28px; padding: 0 var(--space-1); }
-.engine-status .dot { width: 8px; height: 8px; border-radius: var(--radius-round); background: var(--danger); }
-.engine-status.ok .dot { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+/* Engine status in one word; the details are in its tooltip and in Settings › Performance */
+.engine-status { margin-left: auto; color: var(--text-2); font: var(--text-caption) var(--font-ui); display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; cursor: default; }
+.engine-status .dot { width: 8px; height: 8px; border-radius: var(--radius-round); background: var(--danger); flex: none; }
+.engine-status[data-state="ready"] .dot, .engine-status[data-state="analyzing"] .dot { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+.engine-status[data-state="paused"] .dot { background: var(--control-border); }
+.engine-status[data-state="connecting"] .dot { background: var(--warning); }
 
 /* ---------- Layout ---------- */
 .layout {
   height: calc(100vh - var(--titlebar-h));
   display: grid;
-  grid-template-columns: auto minmax(380px, 460px);
-  gap: var(--space-6);
-  padding: var(--space-3) var(--space-4);
+  grid-template-columns: auto minmax(var(--panel-min), var(--panel-max));
+  gap: var(--layout-gap);
+  padding: var(--space-3) var(--layout-pad);
   justify-content: center;
 }
 .board-area { display: flex; flex-direction: column; gap: var(--space-1); }
@@ -328,7 +350,18 @@ select {
     0 -1px 0 var(--coord-outline), 0 1px 0 var(--coord-outline), -1px 0 0 var(--coord-outline), 1px 0 0 var(--coord-outline);
 }
 .cg-wrap coords.files, .cg-wrap coords.squares { text-transform: lowercase; }
+.cg-wrap coords.squares coord { padding: 0 0 2px 3px; }
+/* The squares: a 2×2 tile drawn with the board's two colors (a8 light, as on every board) */
+cg-board, .board-preview {
+  background-color: var(--board-light);
+  background-image: conic-gradient(var(--board-dark) 0 25%, var(--board-light) 0 50%, var(--board-dark) 0 75%, var(--board-light) 0);
+  background-size: 25% 25%;
+}
+:root[data-board="brown"], .board-preview[data-board="brown"] { --board-light: var(--board-brown-light); --board-dark: var(--board-brown-dark); }
+:root[data-board="green"], .board-preview[data-board="green"] { --board-light: var(--board-green-light); --board-dark: var(--board-green-dark); }
+.board-preview[data-board="blue"] { --board-light: var(--board-blue-light); --board-dark: var(--board-blue-dark); }
 cg-board square.move-dest { background: radial-gradient(var(--board-dest) 19%, transparent 20%); }
+cg-board square.move-dest:hover { background: var(--board-dest-hover); }
 cg-board square.oc.move-dest { background: radial-gradient(transparent 0%, transparent 79%, var(--board-dest-capture) 80%); }
 cg-board square.last-move { background-color: var(--board-last-move); }
 cg-board square.selected { background-color: var(--board-selected); }
@@ -372,10 +405,13 @@ cg-board square.check { background: var(--board-check); }
 /* Engine */
 .engine-card { padding: 0; }
 .card-head { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); }
-.engine-title { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
-.engine-title small { color: var(--muted); font: var(--text-caption) var(--font-ui); white-space: nowrap; }
-.engine-opts { margin-left: auto; display: flex; gap: var(--space-2); }
-.engine-opts select { min-height: 28px; padding: 0 var(--space-1); font: var(--text-caption) var(--font-ui); }
+.engine-title { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; flex: 1; }
+.engine-title small { color: var(--muted); font: var(--text-caption) var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* "Engine arrows" next to the engine's name */
+.inline-switch { margin-left: auto; flex: none; display: flex; align-items: center; gap: var(--space-2); min-height: 24px; color: var(--text-2); font: var(--text-caption) var(--font-ui); cursor: pointer; white-space: nowrap; }
+/* While you play a bot the card is a single line with the way to turn it on */
+.engine-collapsed { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); color: var(--text-2); }
+.engine-card.collapsed .card-head, .engine-card.collapsed .pv-lines { display: none; }
 /* The label is the 24 px target; the visible switch is 20 px tall */
 .switch { position: relative; width: 36px; height: 24px; flex-shrink: 0; }
 .switch input { opacity: 0; width: 0; height: 0; }
@@ -413,7 +449,16 @@ cg-board square.check { background: var(--board-check); }
 .pv-moves .num { color: var(--muted); margin-left: var(--space-1); }
 .pv-empty { padding: var(--space-2) var(--space-3); color: var(--muted); }
 
-/* Analysis progress */
+/* Analysis: the state when it is all analyzed, and the progress with how long is left and Cancel */
+.analyzed-state { min-height: var(--control-h); padding: 0 var(--space-2); color: var(--text-2); font-weight: 600; }
+.analyzed-state::before { background-color: var(--accent-text); }
+.analysis-card .btn-row select { margin-left: auto; }
+/* During a game against a bot only Import stays: analyzing comes after the game (design.md §5.4) */
+.analysis-card.playing #btnReview, .analysis-card.playing #reviewDepth, .analysis-card.playing #analyzedState, .analysis-card.playing .review-progress { display: none; }
+.review-progress { margin-top: var(--space-2); display: flex; align-items: center; gap: var(--space-2); }
+.review-progress .progress { flex: 1; margin-top: 0; }
+.mode-notice { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-shrink: 0; }
+.mode-notice button { flex: none; }
 .progress { margin-top: var(--space-2); position: relative; height: 24px; background: var(--bg-2); border-radius: var(--radius-pill); overflow: hidden; }
 .progress .bar { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, var(--accent-deep), var(--accent)); transition: width var(--dur-med) var(--ease-standard); }
 .progress span { position: relative; display: block; text-align: center; font: var(--text-caption) var(--font-ui); line-height: 24px; font-weight: 600; }
@@ -471,6 +516,7 @@ cg-board square.check { background: var(--board-check); }
 .move-list .move { padding: var(--space-1) var(--space-2); cursor: pointer; display: flex; align-items: center; gap: var(--space-2); border-bottom: 1px solid var(--line-soft); }
 .move-list .move:hover { background: var(--surface-hover); }
 .move-list .move.active { background: var(--surface-selected); }
+.move-list .move:focus-visible { outline-offset: -2px; }
 .move-list .move .badge { margin-left: auto; }
 .move-list .empty { grid-column: 1 / -1; padding: var(--space-3); color: var(--muted); }
 .move-list .result-row { grid-column: 1 / -1; text-align: center; padding: var(--space-2); color: var(--muted); font-weight: 600; }
@@ -541,6 +587,7 @@ button.game-item { width: 100%; text-align: left; border: none; border-left: 4px
 
 /* ---------- Toast ---------- */
 .toast {
+  display: flex; align-items: center; gap: var(--space-3);
   position: fixed;
   right: var(--space-4); top: calc(var(--titlebar-h) + var(--space-3)); /* top right: never over the board controls */
   max-width: min(440px, calc(100vw - 32px));
@@ -552,14 +599,29 @@ button.game-item { width: 100%; text-align: left; border: none; border-left: 4px
   box-shadow: var(--shadow-flyout);
 }
 
-/* ---------- Narrow windows ---------- */
-@media (max-width: 1000px) {
+/* ---------- Narrow windows (docs/design.md §5.1) ---------- */
+/* 900–1279 px, half a 1920 px screen included: still two columns, a 300–340 px panel, the board shrinks */
+@media (max-width: 1279px) {
+  /* At 960 px: a 320 px panel and a 560 px board; the panel never goes under 320 so the editor's
+     palette (six 44 px pieces) still fits */
+  :root { --panel-min: 320px; --panel-max: clamp(320px, calc(100vw - 640px), 340px); --layout-gap: var(--space-4); --layout-pad: var(--space-3); --board-room: 80px; }
+  .topbar { gap: var(--space-3); padding: 0 var(--space-3); }
+  .tabs button { padding: var(--space-2) var(--space-3); }
+}
+@media (max-width: 1099px) {
+  .app-version { display: none; }
+}
+@media (max-width: 999px) {
+  .brand-name { display: none; }
+}
+/* Below 900 px (only in the browser: the window's minimum is 900): one column, the panel under the board */
+@media (max-width: 899px) {
   :root { --board: min(calc(100vw - 72px), 640px); }
   body { overflow: auto; }
   .layout { grid-template-columns: 1fr; height: auto; }
   .panel { overflow: visible; }
   .topbar { gap: var(--space-2); padding: 0 var(--space-2); }
-  .engine-status span:last-child { display: none; }
+  .engine-status #engineStatusText { display: none; }
 }
 
 /* ---------- History (panel that slides in from the left) ---------- */
@@ -610,6 +672,10 @@ button.history-toggle { font-weight: 600; color: var(--text); }
 .history-item .h-meta { grid-column: 1 / -1; color: var(--muted); font: var(--text-caption) var(--font-ui); display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .history-item .h-acc { color: var(--text); }
 .history-item .h-pending { color: var(--warning); }
+.history-item .h-result { color: var(--text); font-weight: 600; --icon-size: var(--icon-sm); gap: var(--space-1); }
+.history-item .h-result.win::before { background-color: var(--accent-text); }
+.history-item .h-result.loss::before { background-color: var(--error-text); }
+.history-item .h-result.draw::before { background-color: var(--muted); }
 .history-item .h-actions { display: flex; gap: 2px; }
 .history-item .h-actions button { width: 28px; height: 28px; min-height: 28px; padding: 0; color: var(--text-2); }
 .history-item .h-actions button:hover { color: var(--text); background: var(--surface-hover); }
@@ -630,9 +696,9 @@ button.history-toggle { font-weight: 600; color: var(--text); }
 
 /* ---------- Play: who plays each side ---------- */
 .setup-sides { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin-top: var(--space-3); }
-.setup-side { display: flex; flex-direction: column; gap: var(--space-2); font-weight: 600; }
+.setup-side { display: flex; flex-direction: column; gap: var(--space-2); font-weight: 600; min-width: 0; }
 .setup-side > span { display: flex; align-items: center; gap: var(--space-2); }
-.setup-side select { font-weight: 400; }
+.setup-side select { font-weight: 400; width: 100%; min-width: 0; }
 .setup-tools { margin-top: var(--space-3); }
 .bot-info { margin-top: var(--space-3); color: var(--muted); line-height: 1.5; min-height: 20px; }
 .bot-info b { color: var(--text); }
@@ -646,27 +712,24 @@ button.history-toggle { font-weight: 600; color: var(--text); }
   background: var(--accent); color: var(--on-accent); font: var(--text-caption) var(--font-ui); font-weight: 600;
 }
 .setup-step .btn-row { margin: var(--space-2) 0; }
-.palette-row { display: grid; grid-template-columns: auto auto auto; grid-template-rows: auto auto; gap: var(--space-1); justify-content: start; }
-.palette-row #paletteW { grid-area: 1 / 1; }
-.palette-row #paletteB { grid-area: 2 / 1; }
-.palette-row #btnEraser { grid-area: 1 / 2 / 3 / 3; }
-.palette-row #btnHand { grid-area: 1 / 3 / 3 / 4; }
-.palette { display: flex; gap: var(--space-1); background: var(--bg-2); border-radius: var(--radius-overlay); padding: var(--space-1); }
-.palette piece {
-  position: static;
-  display: block;
-  width: 44px;
-  height: 44px;
-  cursor: pointer;
-  border-radius: var(--radius-control);
-  pointer-events: auto;
-  border: 2px solid transparent;
+/* The two palettes, and the Eraser and Move tools in a row under them (it fits a 320 px panel) */
+.palette-row { display: grid; grid-template-columns: auto auto; gap: var(--space-1); justify-content: start; }
+.palette-row #paletteW { grid-area: 1 / 1 / 2 / 3; }
+.palette-row #paletteB { grid-area: 2 / 1 / 3 / 3; }
+.palette-row #btnEraser { grid-area: 3 / 1; }
+.palette-row #btnHand { grid-area: 3 / 2; }
+.palette { display: flex; gap: 2px; background: var(--bg-2); border-radius: var(--radius-overlay); padding: 2px; }
+/* Each piece is a button ("Place white queen"): Enter or a click chooses it, dragging places it */
+.palette-btn {
+  width: 44px; height: 44px; min-height: 44px; padding: 0;
+  background: transparent; border: 2px solid transparent; border-radius: var(--radius-control);
 }
-.palette piece:hover { background-color: var(--surface-hover); }
-.palette piece.selected { background-color: var(--surface-selected); border-color: var(--accent-hover); }
-.tool { --icon-size: var(--icon-md); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); padding: var(--space-1) var(--space-3); min-width: 64px; }
-.tool span { font: var(--text-caption) var(--font-ui); }
-.tool.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.palette-btn:hover:not(:disabled) { background: var(--surface-hover); border-color: transparent; }
+.palette-btn[aria-pressed="true"], .palette-btn[aria-pressed="true"]:hover:not(:disabled) { border-color: var(--accent-text); background: var(--surface-current); }
+.palette-btn piece { position: static; display: block; width: 100%; height: 100%; pointer-events: none; }
+.tool { --icon-size: var(--icon-md); display: flex; align-items: center; justify-content: center; gap: var(--space-2); padding: var(--space-1) var(--space-3); }
+/* Active tool: an accent border, so it does not compete with the green "Start game" */
+.tool.active, .tool.active:hover:not(:disabled) { border-color: var(--accent-text); background: var(--surface-current); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent-text); }
 .brush-hint { margin-top: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--bg-2); color: var(--text-2); line-height: 1.4; }
 .brush-hint b { color: var(--accent-text); }
 .budget { display: flex; gap: var(--space-4); flex-wrap: wrap; color: var(--muted); font: var(--text-caption) var(--font-ui); }
@@ -692,9 +755,16 @@ details.more summary:hover { color: var(--text); }
   padding: var(--space-1) var(--space-2);
 }
 .problems { min-height: 20px; }
+.problems-why { margin-top: var(--space-2); color: var(--text-2); }
+.problems-why summary { cursor: pointer; min-height: 24px; color: var(--accent-text); }
+.problems-why p { margin: var(--space-2) 0 0; line-height: 1.45; }
 
-/* While the board is being set up there are no players and no game navigation */
-body.editing .player-tag, body.editing #btnFirst, body.editing #btnPrev, body.editing #btnNext, body.editing #btnLast { visibility: hidden; }
+/* While the board is being set up there are no players and no game navigation: the editor's
+   actions take the place of the navigation buttons, next to Flip */
+body.editing .player-tag { visibility: hidden; }
+body.editing #btnFirst, body.editing #btnPrev, body.editing #btnNext, body.editing #btnLast { display: none; }
+.editor-only { display: none; }
+body.editing .board-controls .editor-only { display: inline-flex; flex: 2; }
 
 /* Game name, editable in place */
 .title-edit { display: flex; align-items: center; gap: var(--space-2); flex: 1; min-width: 0; cursor: text; }
@@ -788,8 +858,8 @@ body.practicing .player-tag, body.practicing .board-controls, body.practicing .e
 /* ---------- Desktop app: the app's top bar is the title bar ---------- */
 .title-actions { display: none; align-items: center; }
 body.desktop .title-actions { display: flex; }
-.help-menu { display: none; }
-body.desktop .help-menu { display: block; margin-left: calc(-1 * var(--space-4)); }
+body:not(.desktop) .desktop-only { display: none; }
+.help-menu { margin-left: calc(-1 * var(--space-3)); }
 body.desktop .topbar {
   -webkit-app-region: drag;   /* drag the window from the bar (double click: maximize) */
   user-select: none;
@@ -807,7 +877,9 @@ body.desktop .topbar .engine-status, body.desktop .topbar .menu { -webkit-app-re
 }
 .help-menu .menu.hidden { display: none; }
 .help-menu .menu button { background: none; border: none; text-align: left; padding: var(--space-2) var(--space-3); justify-content: flex-start; }
-.help-menu .menu button:hover { background: var(--surface-hover); }
+.help-menu .menu button:hover, .help-menu .menu button:focus-visible { background: var(--surface-hover); }
+.help-menu .menu button span { flex: 1; }
+.help-menu .menu button kbd { margin-left: var(--space-4); }
 /* As in Discord: only the green arrow, no box; it appears only when a version is ready */
 .update-btn {
   width: 36px; height: 36px; padding: 0;
@@ -826,6 +898,9 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
 }
+:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {
+  animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important;
+}
 
 /* ---------- Errors: banner that stays until closed ---------- */
 .banner {
@@ -841,16 +916,63 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 .field-error { margin: 0; }
 
 /* ---------- Settings ---------- */
-body:not(.desktop) .settings-btn { margin-left: calc(-1 * var(--space-4)); }
-@media (max-width: 1000px) {
-  body:not(.desktop) .settings-btn, body.desktop .help-menu { margin-left: 0; }  /* the bar's gap is small there */
+.settings-btn { margin-left: calc(-1 * var(--space-2)); }
+/* A page with categories on the left, a search box on top and instant changes (design.md §5.9) */
+#settingsDialog { width: min(880px, calc(100vw - 32px)); height: min(720px, calc(100vh - 60px)); padding: 0; gap: 0; }
+#settingsDialog h2, #shortcutsDialog h2 { margin: 0; font: var(--text-body-lg) var(--font-ui); font-weight: 600; }
+.settings-head { gap: var(--space-4); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
+.settings-search { flex: 1; max-width: 360px; position: relative; color: var(--muted); }
+.settings-search::before { position: absolute; left: var(--space-3); top: 50%; transform: translateY(-50%); }
+.settings-search input {
+  width: 100%; min-height: var(--control-h);
+  background: var(--bg-2); border: 1px solid var(--control-border); border-radius: var(--radius-control);
+  padding: var(--space-1) var(--space-3) var(--space-1) calc(var(--space-3) + var(--icon-sm) + var(--space-2));
 }
-#settingsDialog { width: min(520px, calc(100vw - 32px)); }
-#settingsDialog h2 { margin: 0; font: var(--text-body-lg) var(--font-ui); font-weight: 600; }
-.settings-group h3 { margin: var(--space-1) 0 var(--space-2); font: var(--text-body) var(--font-ui); font-weight: 600; color: var(--text-2); }
-.settings-row { border: 1px solid var(--line); border-radius: var(--radius-overlay); padding: var(--space-2) var(--space-3); display: flex; gap: var(--space-4); align-items: center; margin: 0; }
-.settings-row legend { padding: 0 var(--space-2); color: var(--muted); font: var(--text-caption) var(--font-ui); }
-.settings-row label { display: flex; align-items: center; gap: var(--space-2); min-height: 24px; cursor: pointer; }
+.settings-head .close { margin-left: auto; }
+.settings-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 200px 1fr; }
+.settings-nav { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); border-right: 1px solid var(--line); background: var(--bg-2); overflow-y: auto; }
+.settings-nav button { background: transparent; border-color: transparent; text-align: left; justify-content: flex-start; color: var(--text-2); }
+.settings-nav button[aria-current="true"] { background: var(--surface-selected); color: var(--text); font-weight: 600; }
+.settings-nav.searching button[aria-current="true"] { background: transparent; font-weight: 400; color: var(--text-2); }
+.settings-content { overflow-y: auto; padding: var(--space-4) var(--space-6) var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); }
+.settings-group { display: flex; flex-direction: column; gap: var(--space-3); }
+.settings-group h3 { margin: 0; font: var(--text-subtitle) var(--font-ui); font-weight: 600; }
+.setting {
+  position: relative; margin: 0; min-width: 0;
+  border: 1px solid var(--line); border-radius: var(--radius-overlay);
+  padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2);
+}
+.setting legend, .setting .setting-label { padding: 0; font-weight: 600; color: var(--text); }
+.setting legend { float: left; width: calc(100% - 96px); }
+.setting legend + * { clear: both; }
+.setting .hint { margin: 0; }
+.setting-options { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); }
+.setting-options.stacked { flex-direction: column; }
+.setting-options label, .switch-row { display: flex; align-items: center; gap: var(--space-2); min-height: 24px; cursor: pointer; }
+.setting-options input[type="radio"] { accent-color: var(--accent); margin: 0; width: 16px; height: 16px; }
+.switch-row { width: calc(100% - 96px); }
+.setting-reset { position: absolute; right: var(--space-2); top: var(--space-2); }
+.setting-reset.at-default { visibility: hidden; }
+.board-choices { gap: var(--space-4); }
+.board-choice { flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-2); border: 2px solid transparent; border-radius: var(--radius-overlay); }
+.board-choice:has(input:checked) { border-color: var(--accent-text); background: var(--surface-current); }
+.board-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.board-choice:has(input:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.board-preview { display: block; width: 64px; height: 64px; border-radius: var(--radius-control); background-size: 50% 50%; }
+.engine-details { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--bg-2); color: var(--text-2); font: var(--text-caption) var(--font-ui); }
+.engine-details:empty { display: none; }
+.about-version { margin: 0; font-weight: 600; }
+.setting.hidden-by-search, .settings-group.hidden-by-search { display: none; }
+.settings-empty { margin: 0; color: var(--muted); }
+#shortcutsDialog { width: min(560px, calc(100vw - 32px)); }
+.shortcuts { width: 100%; border-collapse: collapse; }
+.shortcuts td { padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+.shortcuts td:first-child { white-space: nowrap; width: 1%; }
+kbd {
+  display: inline-block; min-width: 24px; padding: 0 var(--space-1); margin: 0 2px;
+  border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--panel-2);
+  font: var(--text-caption) var(--font-ui); font-weight: 600; text-align: center; line-height: 20px;
+}
 
 /* ---------- Practice: start over, whole solution ---------- */
 .practice-reset { margin-top: var(--space-3); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }

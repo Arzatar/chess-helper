@@ -1,6 +1,8 @@
 // Game history: one JSON file per game in the app's data folder
 // (in the installed app: %APPDATA%\Chess Helper\games). Saving is "create or replace" by id,
-// so the same game is never stored twice.
+// so the same game is never stored twice. Deleting moves the file to a trash folder (`trash`, next
+// to `games`) for 30 days, so "Undo" can bring it back (design guide, rule 5); older ones are
+// removed for good.
 //
 // Errors sent to the page are { error: '<code>', detail?: '<English detail>' }: the code is stable
 // and the page shows its text from the catalogs (public/locales/<lang>/server.json).
@@ -40,19 +42,33 @@ export function sendError(res, err) {
   res.status(err.status || 500).json(detail ? { error: code, detail } : { error: code });
 }
 
-export function createHistory(dir) {
-  const fileFor = id => {
+export const TRASH_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * opts: { trashDir (default: `trash` next to dir), now (clock, for the tests) }.
+ */
+export function createHistory(dir, { trashDir = join(dirname(dir), 'trash'), now = Date.now } = {}) {
+  const fileFor = (id, folder = dir) => {
     if (typeof id !== 'string' || !ID.test(id)) throw httpError(400, 'invalid-id', `invalid game id: ${String(id).slice(0, 80)}`);
-    return join(dir, `${id}.json`);
+    return join(folder, `${id}.json`);
   };
+  const writeAtomic = async (file, data) => {
+    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+    await writeFile(tmp, JSON.stringify(data));
+    await replaceFile(tmp, file);
+  };
+  let lastPurge = -Infinity;
   const ready = mkdir(dir, { recursive: true });
 
-  return {
+  const history = {
     dir,
+    trashDir,
 
     /** Summaries of every game, newest first. */
     async list() {
       await ready;
+      if (now() - lastPurge > 60 * 60 * 1000) await history.purgeTrash().catch(err => console.error(`[history] trash: ${err.message}`));
       const files = (await readdir(dir)).filter(f => f.endsWith('.json'));
       const entries = await Promise.all(files.map(async f => {
         try {
@@ -82,20 +98,70 @@ export function createHistory(dir) {
       if (!game || !Array.isArray(game.moves) || typeof game.startFen !== 'string') {
         throw httpError(400, 'incomplete-game', 'the game has no moves array or start position');
       }
-      const file = fileFor(game.id);
-      const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-      await writeFile(tmp, JSON.stringify(game));
-      await replaceFile(tmp, file);
+      await writeAtomic(fileFor(game.id), game);
     },
 
+    /** Moves the game to the trash (with the moment it was deleted). A missing game is not an error. */
     async remove(id) {
       await ready;
-      await rm(fileFor(id), { force: true });
+      const file = fileFor(id);
+      let game;
+      try {
+        game = JSON.parse(await readFile(file, 'utf8'));
+      } catch (err) {
+        if (err.code === 'ENOENT') return;
+        await rm(file, { force: true }); // a damaged file cannot be restored anyway
+        return;
+      }
+      await mkdir(trashDir, { recursive: true });
+      await writeAtomic(fileFor(id, trashDir), { ...game, deletedAt: now() });
+      await rm(file, { force: true });
+    },
+
+    /** Brings a deleted game back from the trash. Returns false if it is not there (any more). */
+    async restore(id) {
+      await ready;
+      const trashed = fileFor(id, trashDir);
+      let data;
+      try {
+        data = JSON.parse(await readFile(trashed, 'utf8'));
+      } catch (err) {
+        if (err.code === 'ENOENT') return false;
+        throw err;
+      }
+      const { deletedAt: _deletedAt, ...game } = data;
+      await history.save(game);
+      await rm(trashed, { force: true });
+      return true;
+    },
+
+    /** Ids in the trash, with when they were deleted. */
+    async trash() {
+      const files = (await readdir(trashDir).catch(() => [])).filter(f => f.endsWith('.json'));
+      const out = [];
+      for (const f of files) {
+        try {
+          const g = JSON.parse(await readFile(join(trashDir, f), 'utf8'));
+          out.push({ id: f.slice(0, -5), deletedAt: g.deletedAt ?? 0 });
+        } catch {
+          out.push({ id: f.slice(0, -5), deletedAt: 0 }); // unreadable: it goes in the next purge
+        }
+      }
+      return out;
+    },
+
+    /** Removes for good what has been in the trash for more than 30 days. Returns the ids removed. */
+    async purgeTrash() {
+      lastPurge = now();
+      const old = (await history.trash()).filter(e => now() - e.deletedAt > TRASH_DAYS * DAY_MS);
+      for (const e of old) await rm(join(trashDir, `${e.id}.json`), { force: true });
+      return old.map(e => e.id);
     },
   };
+  return history;
 }
 
-/** REST routes: GET /, GET /:id, PUT /:id, DELETE /:id. */
+/** REST routes: GET /, GET /:id, PUT /:id, DELETE /:id (to the trash), POST /:id/restore. */
 export function historyRouter(history) {
   const router = express.Router();
   router.use(express.json({ limit: '10mb' }));
@@ -119,6 +185,10 @@ export function historyRouter(history) {
   }));
   router.delete('/:id', handle(async (req, res) => {
     await history.remove(req.params.id);
+    res.json({ ok: true });
+  }));
+  router.post('/:id/restore', handle(async (req, res) => {
+    if (!(await history.restore(req.params.id))) throw httpError(404, 'not-found', `no deleted game with id ${req.params.id}`);
     res.json({ ok: true });
   }));
   return router;

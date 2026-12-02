@@ -17,16 +17,45 @@ import { splitPgn, gameFromPgn, ownerOf, colorOf } from './import.js';
 import { exercisesFrom, dedupe, judge, KINDS, recordAttempt, countStatus, inGroup, pickNext, statusOf } from './practice.js';
 import { parseTimeControl, moveTimes, clocksAt, formatClock, formatSpent, pressureLimits, pressureText } from './clock.js';
 import { possibleCastling, buildFen, positionProblems, parseFenParts, pieceBudget, MAX_EXTRA, START_BOARD } from './position.js';
+import * as Settings from './settings.js';
 
 const $ = id => document.getElementById(id);
 installIcons(); // interface icons (data-icon attributes, king icons)
 
 // ---------------------------------------------------------------- Language and settings
 // Settings live on the server (settings.json in the data folder), so they survive updates and the
-// desktop shell can read them too. Loaded before anything is drawn.
-let settings = { language: 'en' };
-try { settings = { ...settings, ...(await (await fetch('/api/settings')).json()) }; } catch { /* defaults */ }
+// desktop shell can read them too (public/js/settings.js has the options). Loaded before anything
+// is drawn. `stored` is what the file holds (only what the user chose); `settings` is what is in
+// use, with the defaults filled in.
+function storageGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
+function storageSet(k, v) { try { localStorage.setItem(k, v); } catch { /* no storage */ } }
+let storageArea = null;
+try { storageArea = localStorage; } catch { /* no storage */ }
+
+let stored = {};
+try { stored = Settings.sanitize(await (await fetch('/api/settings')).json()); } catch { /* defaults */ }
+const carried = Settings.carryOver(stored, storageArea); // the processor limit of versions before 1.11
+stored = carried.stored;
+let settings = Settings.resolve(stored);
 setLanguage(settings.language);
+
+// Theme, board color and motion. "Follow Windows" listens to the system and recolors at once,
+// including the desktop window's title bar buttons.
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+const motionReducedNow = () => Settings.motionReduced(settings.reduceMotion, motionQuery.matches);
+function applyAppearance() {
+  const root = document.documentElement;
+  const theme = Settings.themeFor(settings.theme, darkQuery.matches);
+  if (theme === 'light') root.dataset.theme = 'light'; else delete root.dataset.theme;
+  root.dataset.board = settings.board;
+  if (settings.reduceMotion === 'on') root.dataset.motion = 'reduce'; else delete root.dataset.motion;
+  storageSet('ui-cache', JSON.stringify({ theme, board: settings.board })); // read by index.html before the first paint
+  const css = getComputedStyle(root);
+  const role = name => css.getPropertyValue(name).trim();
+  window.desktop?.setTitleBarColors?.({ color: role('--bg-2'), symbolColor: role('--text'), background: role('--bg') });
+}
+applyAppearance();
 
 /** Fills the fixed texts of index.html: data-i18n (text) and data-i18n-<attribute> (title, aria-label, placeholder). */
 function applyStaticTexts(root = document) {
@@ -39,29 +68,28 @@ function applyStaticTexts(root = document) {
   renderOptionTexts();
 }
 
-// Numbers inside the texts of a few fixed options ("3 lines", "Depth 30", "Max 75% CPU")
+// Numbers inside the texts of a few fixed options ("75%")
 const percent = x => new Intl.NumberFormat(intlLocale(language()), { style: 'percent', maximumFractionDigits: 0 }).format(x);
 function renderOptionTexts() {
-  for (const o of $('multipv').options) o.textContent = t('app.engine.lines', { count: +o.value });
-  for (const o of $('liveDepth').options) o.textContent = o.value ? t('app.engine.depthOption', { depth: o.value }) : t('app.engine.infinite');
-  for (const o of $('maxCpu').options) o.textContent = t('app.top.cpuOption', { pct: percent(+o.value) });
+  document.querySelectorAll('[data-pct]').forEach(el => { el.textContent = percent(+el.dataset.pct); });
 }
 applyStaticTexts();
 
-async function saveSettings(changes) {
-  settings = { ...settings, ...changes };
-  try {
-    const r = await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(settings) });
-    if (!r.ok) throw await responseError(r);
-  } catch (err) {
-    showError(t('app.settings.saveError', { error: err.message }));
-  }
+// Saving: one request at a time, always the latest state
+let settingsSaving = Promise.resolve();
+function persistSettings() {
+  const body = JSON.stringify(stored);
+  settingsSaving = settingsSaving.then(async () => {
+    try {
+      const r = await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body });
+      if (!r.ok) throw await responseError(r);
+    } catch (err) {
+      showError(t('app.settings.saveError', { error: err.message }));
+    }
+  });
+  return settingsSaving;
 }
-
-function openSettings() {
-  document.querySelectorAll('#settingsDialog input[name="language"]').forEach(r => { r.checked = r.value === language(); });
-  $('settingsDialog').showModal();
-}
+if (carried.changed) persistSettings();
 
 // Server errors come as { error: '<code>', detail? }; each code has a text in the server catalog
 function serverText(body, status) {
@@ -99,6 +127,10 @@ const BOTS = [
   { id: 'stockfish', name: 'Stockfish', elo: 'max', avatar: 'bot' },
 ];
 const customBot = elo => ({ name: 'Bot', elo, avatar: 'sliders-horizontal' });
+// A bot's level in words (docs/design.md §5.4): Beginner up to 850, Intermediate up to 1500,
+// Advanced up to 2100, Master above (and full strength)
+const levelOf = elo => (elo === 'max' || elo > 2100 ? 'master' : elo > 1500 ? 'advanced' : elo > 850 ? 'intermediate' : 'beginner');
+const levelText = elo => t(`app.level.${levelOf(elo)}`);
 // Icon of a bot, by name: games saved by older versions keep an emoji in `avatar`
 const avatarIcon = bot => icon(BOTS.find(b => b.name === bot.name)?.avatar || 'sliders-horizontal', { className: 'avatar' });
 const botDesc = bot => (bot.id ? t(`app.bots.${bot.id}`) : t('app.bots.custom', { elo: bot.elo }));
@@ -114,8 +146,8 @@ const S = {
   analysis: null,        // analyzeGame result over what is analyzed: { info, accuracy, opening }
   live: {},              // live analysis: { fen, multipv, depth, lines, done }
   engineOn: true,
-  multipv: 3,
-  liveDepth: 30,
+  multipv: settings.multipv,
+  liveDepth: settings.liveDepth || null, // null: no limit
   bot: { thinking: false, token: 0, hint: false, paused: false },
   setup: { w: 'human', b: 'bot:3', customElo: 1500, position: null }, // "Play" panel (position: the board set up)
   edit: null,            // board being edited: { board, turn, off (castling rights unticked), brush (piece to place | 'eraser' | null) }
@@ -185,20 +217,50 @@ const resultText = result => t(result === '1/2-1/2' ? 'app.result.draw' : result
 const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 const badge = cls => `<span class="badge" title="${esc(CLASSES[cls].label)}">${classIcon(cls)}</span>`;
 const eloLabel = elo => (elo === 'max' ? t('chess.bot.max') : elo);
+/** "Clara (1350 · Intermediate)" */
+const botLabel = bot => t('app.bots.label', { name: bot.name, elo: eloLabel(bot.elo), level: levelText(bot.elo) });
 const dateText = (d, withTime = false) => new Intl.DateTimeFormat(intlLocale(language()), withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }).format(d);
 const dayText = day => dateText(new Date(`${day}T12:00`));
 
-// Short confirmations ("PGN copied"). Errors never go here: they use showError (stays until closed).
-function toast(text, ms = 2600) {
+// Short confirmations ("PGN copied"), optionally with one action: "Game deleted · Undo". Errors
+// never go here: they use showError (stays until closed). While an Undo is shown, Ctrl+Z does it.
+// action: { label, run, undo (true: Ctrl+Z runs it) }
+function toast(text, ms = 2600, action = null) {
   const el = $('toast');
-  el.textContent = text;
+  $('toastText').textContent = text;
+  toast.action = action;
+  $('toastAction').classList.toggle('hidden', !action);
+  if (action) {
+    $('toastAction').textContent = action.label;
+    $('toastAction').title = action.undo ? t('app.undoTip') : '';
+  }
   el.classList.remove('hidden');
   toast.ms = ms;
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => el.classList.add('hidden'), ms);
+  toast.timer = setTimeout(hideToast, ms);
+}
+function hideToast() {
+  clearTimeout(toast.timer);
+  toast.action = null;
+  $('toast').classList.add('hidden');
 }
 $('toast').addEventListener('mouseenter', () => clearTimeout(toast.timer));
-$('toast').addEventListener('mouseleave', () => { toast.timer = setTimeout(() => $('toast').classList.add('hidden'), 1500); });
+$('toast').addEventListener('mouseleave', () => { if (!$('toast').contains(document.activeElement)) toast.timer = setTimeout(hideToast, 1500); });
+$('toast').addEventListener('focusin', () => clearTimeout(toast.timer));
+$('toast').addEventListener('focusout', () => { toast.timer = setTimeout(hideToast, 1500); });
+$('toastAction').onclick = () => {
+  const action = toast.action;
+  hideToast();
+  action?.run();
+};
+/** Runs the Undo of the notice on screen (Ctrl+Z); false if there is none. */
+function undoFromToast() {
+  const action = toast.action;
+  if (!action?.undo || $('toast').classList.contains('hidden')) return false;
+  hideToast();
+  action.run();
+  return true;
+}
 
 // Errors and messages that need the user: a banner that stays until it is closed.
 function showError(text) {
@@ -228,9 +290,10 @@ function current() {
 // ---------------------------------------------------------------- Board
 const cg = Chessground($('board'), {
   coordinates: true,
-  // The guide's --dur-med (200 ms); no animation with "reduce motion"
+  coordinatesOnSquares: settings.squareCoords,
+  // The guide's --dur-med (200 ms); none with "reduce motion" or with "Piece animation" off
   animation: {
-    enabled: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+    enabled: settings.animation && !motionReducedNow(),
     duration: parseInt(getComputedStyle(document.documentElement).getPropertyValue('--dur-med'), 10) || 200,
   },
   highlight: { lastMove: true, check: true },
@@ -240,6 +303,15 @@ const cg = Chessground($('board'), {
   drawable: { enabled: true, visible: true },
   events: { change: onEditChange, select: onSquareSelect },
 });
+
+/** Board options from Settings › Board (coordinates on every square need the board drawn again). */
+function applyBoardOptions() {
+  cg.set({ animation: { enabled: settings.animation && !motionReducedNow() } });
+  if (cg.state.coordinatesOnSquares !== settings.squareCoords) {
+    cg.set({ coordinatesOnSquares: settings.squareCoords });
+    cg.redrawAll();
+  }
+}
 
 // Can the user move in the position being viewed? In a variation, always (it is exploration);
 // in the game, only if you play that side and no bot is thinking.
@@ -279,7 +351,7 @@ function updateShapes() {
   const shapes = [];
   const fen = current().fen;
   const liveHere = S.live.fen === fen;
-  if (S.engineOn && liveHere) {
+  if (S.engineOn && settings.engineArrows && liveHere) {
     S.live.lines.slice(0, 3).forEach((l, i) => {
       if (l?.pv?.[0]) shapes.push({ orig: l.pv[0].slice(0, 2), dest: l.pv[0].slice(2, 4), brush: i === 0 ? 'paleBlue' : 'paleGrey', modifiers: { lineWidth: i === 0 ? 12 : 7 } });
     });
@@ -479,6 +551,7 @@ function undoMove() {
   afterGameChange();
 }
 
+// Resigning acts at once and can be undone right after (design guide, rule 5)
 function resign() {
   const human = ['w', 'b'].find(c => !isBot(c));
   if (!human || !hasBot() || S.game.result) return;
@@ -486,6 +559,17 @@ function resign() {
   S.bot.thinking = false;
   S.game = setResult(S.game, human === 'w' ? '0-1' : '1-0', 'resigned');
   afterGameChange();
+  const id = S.game.id;
+  toast(t('app.players.resigned'), 8000, { label: t('common.undo'), undo: true, run: () => undoResign(id) });
+}
+
+function undoResign(id) {
+  if (S.game.id !== id || S.game.result?.reason !== 'resigned') return;
+  S.game = setResult(S.game, null);
+  S.ply = S.game.moves.length;
+  S.variation = null;
+  afterGameChange();
+  toast(t('app.players.resignUndone'));
 }
 
 // Changes who plays a side (also in the middle of a game); it is recorded in the same game.
@@ -500,7 +584,7 @@ function changeSide(color, value) {
 
 // ---------------------------------------------------------------- Side selectors
 function sideOptions(selected, extra = null) {
-  const opts = [['human', t('common.you')], ...BOTS.map((b, i) => [`bot:${i}`, `${b.name} (${eloLabel(b.elo)})`])];
+  const opts = [['human', t('common.you')], ...BOTS.map((b, i) => [`bot:${i}`, botLabel(b)])];
   if (extra) opts.push(extra);
   return opts.map(([v, label]) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${esc(label)}</option>`).join('');
 }
@@ -518,7 +602,7 @@ function sideValue(side) {
   const i = BOTS.findIndex(b => b.name === side.bot.name && b.elo === side.bot.elo);
   if (i >= 0) return { value: `bot:${i}` };
   const value = `elo:${side.bot.elo}`;
-  return { value, extra: [value, `${side.bot.name} (${eloLabel(side.bot.elo)})`] };
+  return { value, extra: [value, botLabel(side.bot)] };
 }
 
 const SITE_NAME = site => (/chess\.com/i.test(site || '') ? 'chess.com' : /lichess/i.test(site || '') ? 'Lichess' : null);
@@ -569,7 +653,15 @@ function renderPlayers() {
   $('btnPause').hidden = !(isBot('w') && isBot('b'));
   $('btnPause').textContent = t(S.bot.paused ? 'app.players.resume' : 'app.players.pause');
   $('btnPause').dataset.icon = S.bot.paused ? 'play' : 'pause';
+  // During a game against a bot the engine and the analysis step aside (design.md §5.4)
+  const collapse = playingBot() && !S.engineOn;
+  $('engineCard').classList.toggle('collapsed', collapse);
+  $('engineCollapsed').classList.toggle('hidden', !collapse);
+  $('analysisCard').classList.toggle('playing', playingBot());
 }
+
+/** A game against a bot that is still going on. */
+const playingBot = () => hasBot() && hasHuman() && !S.game.result;
 
 // ---------------------------------------------------------------- Live analysis
 let liveTimer, renderQueued = false;
@@ -622,6 +714,7 @@ function renderLiveSoon() {
     renderLive();
     updateShapes();
     renderEvalBar();
+    renderStatus();
   });
 }
 
@@ -693,7 +786,7 @@ function startReview() {
   const pending = pendingAnalysis(S.game, depth);
   if (!pending.length) return toast(t('app.review.allDone'));
   stopReview();
-  const review = { depth, total: pending.length, done: 0, running: true };
+  const review = { depth, total: pending.length, done: 0, running: true, started: performance.now() };
   S.review = review;
   S.live = {};
   clearTimeout(liveTimer);
@@ -746,25 +839,36 @@ function recomputeAnalysis() {
     : null;
 }
 
+// "About 40 s left" / "About 3 min left", once there is enough to estimate
+function timeLeftText(R) {
+  const elapsed = (performance.now() - R.started) / 1000;
+  if (R.done < 3 || elapsed < 2) return '';
+  const left = (elapsed / R.done) * (R.total - R.done);
+  return left < 60 ? t('app.review.leftSeconds', { n: Math.max(5, Math.round(left / 5) * 5) }) : t('app.review.leftMinutes', { count: Math.round(left / 60) });
+}
+
 function renderProgress() {
   const el = $('reviewProgress'), R = S.review;
   if (!R?.running) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   el.querySelector('.bar').style.width = `${(R.done / R.total) * 100}%`;
-  el.querySelector('span').textContent = t('app.review.progress', { done: R.done, total: R.total, depth: R.depth });
+  const left = timeLeftText(R);
+  el.querySelector('.progress span').textContent = t('app.review.progress', { done: R.done, total: R.total }) + (left ? ` · ${left}` : '');
 }
 
+// "Analyze", "Analyze 3 new moves" only when there is something new, and "Game analyzed" as a
+// state (not a disabled button) when everything is analyzed
 function renderReviewButton() {
   const btn = $('btnReview');
   const depth = +$('reviewDepth').value;
   const pending = S.game.moves.length ? pendingAnalysis(S.game, depth).length : 0;
   const analyzedSome = S.results?.some(Boolean);
+  const done = !pending && S.game.moves.length > 0;
+  btn.hidden = done;
+  $('analyzedState').classList.toggle('hidden', !done);
   btn.disabled = !S.game.moves.length || !!S.review?.running || !!S.batch;
-  btn.dataset.state = !pending && S.game.moves.length ? 'done' : analyzedSome ? 'partial' : 'none';
-  btn.dataset.icon = btn.dataset.state === 'done' ? 'check' : 'star';
-  btn.textContent = !pending && S.game.moves.length ? t('app.review.analyzed')
-    : analyzedSome ? t('app.review.analyzeNew', { count: pending })
-    : t('app.review.analyze');
+  btn.dataset.state = done ? 'done' : analyzedSome ? 'partial' : 'none';
+  btn.textContent = analyzedSome && pending ? t('app.review.analyzeNew', { count: pending }) : t('app.review.analyze');
 }
 
 function computeStats() {
@@ -929,7 +1033,7 @@ function moveRows(moves, startFen, activeIdx, cellAttrs, timing = null) {
     else if (i === 0) { html += `<div class="num">${num}.</div><div class="move">…</div>`; rowStart = -1; }
     const inf = S.analysis?.info[i];
     const showBadge = inf && ['brilliant', 'great', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'].includes(inf.cls);
-    html += `<div class="move ${i === activeIdx ? 'active' : ''}" data-san="${esc(m.san)}" ${cellAttrs(i)}><span>${esc(displaySan(m.san))}</span>${showBadge ? badge(inf.cls) : ''}</div>`;
+    html += `<div class="move ${i === activeIdx ? 'active' : ''}" data-san="${esc(m.san)}" ${cellAttrs(i)}${i === activeIdx ? ' aria-current="true"' : ''}><span>${esc(displaySan(m.san))}</span>${showBadge ? badge(inf.cls) : ''}</div>`;
     const rowEnds = m.color === 'b' || i === moves.length - 1;
     if (timing && rowEnds) {
       if (m.color === 'w') html += '<div class="move filler"></div>';
@@ -957,9 +1061,13 @@ function renderMoveList() {
     return;
   }
   const active = S.variation ? -1 : S.ply - 1;
-  el.innerHTML = moveRows(mainMoves(), g.startFen, active, i => `data-ply="${i + 1}"`, timing) +
+  const hadFocus = el.contains(document.activeElement);
+  // One tab stop: the move on the board (or the first one); the arrow keys walk the list
+  const stop = Math.max(0, active);
+  el.innerHTML = moveRows(mainMoves(), g.startFen, active, i => `data-ply="${i + 1}" role="button" tabindex="${i === stop ? 0 : -1}"`, timing) +
     (g.result ? `<div class="result-row">${g.result.result}</div>` : '');
   scrollActive(el);
+  if (hadFocus) el.querySelector('[tabindex="0"]')?.focus({ preventScroll: true });
 }
 
 function renderVariation() {
@@ -972,6 +1080,35 @@ function renderVariation() {
     if (m.color === 'b') num++;
     return `<span class="num">${prefix}</span><span class="mv ${i === v.ply - 1 ? 'active' : ''}" data-vply="${i + 1}">${esc(displaySan(m.san))}</span>`;
   }).join(' ') + `<button class="tertiary small" id="btnExitVar" data-icon="x">${esc(t('app.moves.backToGame'))}</button>`;
+}
+
+// Mode notice with its way out (design.md §5.2): exploring a variation, or looking at an earlier
+// position of a game that goes on (a move there would replace the rest)
+function renderModeNotice() {
+  const el = $('modeNotice');
+  let mode = null;
+  if (S.variation) mode = 'variation';
+  else if (!atEnd() && canOverwrite(S.game) && !S.game.result && S.game.moves.length) mode = 'earlier';
+  el.classList.toggle('hidden', !mode);
+  el.dataset.mode = mode || '';
+  if (!mode) return;
+  if (mode === 'variation') {
+    $('modeNoticeText').textContent = t('app.mode.variation');
+    $('btnModeNotice').textContent = t('app.moves.backToGame');
+  } else {
+    const ply = S.ply;
+    $('modeNoticeText').textContent = ply ? t('app.mode.earlier', { move: moveLabel(mainFen(ply - 1), mainMoves()[ply - 1].san) }) : t('app.mode.start');
+    $('btnModeNotice').textContent = t('app.mode.goToEnd');
+  }
+}
+
+function leaveVariation() {
+  if (!S.variation) return;
+  const base = S.variation.basePly;
+  S.variation = null;
+  S.ply = base;
+  refresh();
+  maybeBotMove();
 }
 
 function renderTags() {
@@ -991,7 +1128,7 @@ function renderTags() {
   const tag = color => {
     const side = sideOf(color);
     const name = side.type === 'bot' ? side.bot.name : sideName(S.game, color);
-    const rating = Number.isFinite(r[color]) ? (side.type === 'bot' && side.bot.elo === 'max' ? t('chess.bot.max') : r[color]) : null;
+    const rating = side.type === 'bot' ? `${eloLabel(side.bot.elo)} · ${levelText(side.bot.elo)}` : Number.isFinite(r[color]) ? r[color] : null;
     const acc = st?.[color].accuracy;
     return `${kingIcon(colorName(color))}${side.type === 'bot' ? avatarIcon(side.bot) : ''}${esc(name)}${rating ? ` <span class="rating">(${esc(rating)})</span>` : ''}<span class="tag-right">${acc != null ? `<span class="acc">${esc(t('app.moves.accuracy', { value: formatNumber(acc) }))}</span>` : ''}${clock(color)}</span>`;
   };
@@ -1019,7 +1156,7 @@ function setGame(game, { ply = game.moves.length, orientation = null } = {}) {
   // If it was already analyzed, the selector takes that depth (otherwise "analyze new moves" would ask for everything again)
   const depths = Object.values(game.analysis.positions).map(p => p.depth);
   const select = $('reviewDepth');
-  if (depths.length && [...select.options].some(o => +o.value === Math.max(...depths))) select.value = String(Math.max(...depths));
+  select.value = depths.length && [...select.options].some(o => +o.value === Math.max(...depths)) ? String(Math.max(...depths)) : String(settings.analysisDepth);
   recomputeAnalysis();
   switchView('game');
   refresh();
@@ -1144,12 +1281,54 @@ function historyTitle(e) {
   return t('chess.game.versus', { white: historyPlayer(e.white), black: historyPlayer(e.black) });
 }
 
+// Deleting acts at once: the game goes to the trash for 30 days and the notice offers Undo
 async function deleteSaved(id) {
   const entry = S.history.list.find(e => e.id === id);
-  if (!confirm(t('app.history.confirmDelete', { title: entry ? historyTitle(entry) : t('app.history.thisGame') }))) return;
-  await fetch(`/api/games/${id}`, { method: 'DELETE' });
-  if (id === S.game.id) S.game = { ...S.game, id: createGame().id }; // the open one stays as a new game
+  const title = entry ? historyTitle(entry) : '';
+  // Where the keyboard focus goes after the row disappears: the next game, or the search box
+  const rows = [...$('historyList').querySelectorAll('.history-item')];
+  const at = rows.findIndex(r => r.dataset.id === id);
+  const nextId = (rows[at + 1] || rows[at - 1])?.dataset.id;
+  try {
+    const r = await fetch(`/api/games/${id}`, { method: 'DELETE' });
+    if (!r.ok) throw await responseError(r);
+  } catch (err) {
+    showError(t('app.errors.deleteGame', { error: err.message }));
+    return;
+  }
+  let replacement = null;
+  if (id === S.game.id) { // the open one stays on screen as a new game
+    clearTimeout(saveTimer);
+    S.game = { ...S.game, id: createGame().id };
+    replacement = S.game.id;
+  }
+  S.history.list = S.history.list.filter(e => e.id !== id);
+  renderHistory();
+  const next = nextId && [...$('historyList').querySelectorAll('.history-item')].find(r => r.dataset.id === nextId);
+  if (S.history.open) (next?.querySelector('.h-open') || $('historySearch')).focus();
+  toast(t('app.history.deleted', { title }), 8000, { label: t('common.undo'), undo: true, run: () => restoreSaved(id, replacement) });
   refreshHistory();
+}
+
+// Undo of a deletion: the game comes back from the trash (and, if it was open, it is that game again)
+async function restoreSaved(id, replacement) {
+  try {
+    const r = await fetch(`/api/games/${id}/restore`, { method: 'POST' });
+    if (!r.ok) throw await responseError(r);
+  } catch (err) {
+    showError(t('app.errors.restoreGame', { error: err.message }));
+    return;
+  }
+  if (replacement && S.game.id === replacement) {
+    const savedMeanwhile = S.history.list.some(e => e.id === replacement);
+    S.game = { ...S.game, id };
+    if (savedMeanwhile) {
+      await fetch(`/api/games/${replacement}`, { method: 'DELETE' }); // it was the same game under a new name
+      saveNow();
+    }
+  }
+  toast(t('app.history.restored'));
+  await refreshHistory();
 }
 
 // Renames the open game (empty = automatic name)
@@ -1206,6 +1385,29 @@ function startHistoryRename(item) {
   input.onclick = e => e.stopPropagation();
 }
 
+// The side the user played in a history entry: the one marked as theirs, the side that is "you"
+// (null name) in their own games, or the one with their chess.com / Lichess name
+function historySide(e) {
+  if (e.mine) return e.mine;
+  if (e.white == null && e.black != null) return 'w';
+  if (e.black == null && e.white != null) return 'b';
+  for (const name of [storageGet('user-chesscom'), storageGet('user-lichess')].filter(Boolean).map(n => n.toLowerCase())) {
+    if (e.white?.toLowerCase() === name) return 'w';
+    if (e.black?.toLowerCase() === name) return 'b';
+  }
+  return null;
+}
+
+/** "Win" / "Loss" / "Draw" from the user's side, with an icon; "White wins" if the side is unknown. */
+function historyResult(e) {
+  if (!e.result) return '';
+  const side = historySide(e);
+  if (!side) return `<span class="h-result">${esc(resultText(e.result))}</span>`;
+  const outcome = e.result === '1/2-1/2' ? 'draw' : (e.result === '1-0') === (side === 'w') ? 'win' : 'loss';
+  const ICON = { win: 'circle-check', loss: 'circle-x', draw: 'circle-minus' };
+  return `<span class="h-result ${outcome}" data-icon="${ICON[outcome]}" data-outcome="${outcome}">${esc(t(`app.import.result.${outcome}`))}</span>`;
+}
+
 function renderHistory() {
   if (!S.history.open) return;
   const q = S.history.filter.trim().toLowerCase();
@@ -1226,7 +1428,7 @@ function renderHistory() {
       <div class="h-meta">
         <span>${has(`app.history.source.${e.source}`) ? esc(t(`app.history.source.${e.source}`)) : ''}</span>
         <span>${esc(t('app.history.moves', { count: e.moves ?? 0 }))}</span>
-        ${e.result ? `<span>${esc(e.result)}</span>` : ''}
+        ${historyResult(e)}
         ${e.accuracy ? `<span class="h-acc">${esc(t('app.history.accuracy', { w: formatNumber(e.accuracy.w), b: formatNumber(e.accuracy.b) }))}</span>` : needsAnalysis(e) ? `<span class="h-pending">${esc(t('app.history.notAnalyzed'))}</span>` : ''}
         <span>${esc(e.played ? t('app.history.playedOn', { date: dayText(e.played) }) : dateText(new Date(e.updatedAt), true))}</span>
       </div>
@@ -1234,6 +1436,13 @@ function renderHistory() {
     </div>`;
   }).join('')
     : `<div class="history-empty">${esc(t(!S.history.loaded ? 'app.history.loading' : q ? 'app.history.noMatch' : 'app.history.empty'))}</div>`;
+}
+
+/** Ctrl+F: opens the history (if needed) with the search box ready to type. */
+function searchHistory() {
+  if (!S.history.open) toggleHistory(true);
+  $('historySearch').focus();
+  $('historySearch').select();
 }
 
 function toggleHistory(open = !S.history.open) {
@@ -1263,7 +1472,7 @@ function renderNewGame() {
     const side = esc(t(color === 'w' ? 'common.white' : 'common.black'));
     if (value === 'human') return t('app.newGame.describeYou', { side });
     const bot = value === 'custom' ? customBot(custom) : BOTS[+value.split(':')[1]];
-    return t('app.newGame.describeBot', { side, avatar: avatarIcon(bot), name: esc(bot.name), elo: esc(eloLabel(bot.elo)), desc: esc(botDesc(bot)) });
+    return t('app.newGame.describeBot', { side, avatar: avatarIcon(bot), name: esc(bot.name), elo: esc(eloLabel(bot.elo)), level: esc(levelText(bot.elo)), desc: esc(botDesc(bot)) });
   };
   $('newBotInfo').innerHTML = `${describe(S.setup.w, 'w')}<br>${describe(S.setup.b, 'b')}`;
   renderEditor();
@@ -1295,7 +1504,7 @@ function enterEditMode() {
   S.bot.thinking = false;
   stopEngine();
   for (const [id, color] of [['paletteW', 'white'], ['paletteB', 'black']]) {
-    $(id).innerHTML = ROLES.map(role => `<piece class="${role} ${color}" data-role="${role}" data-color="${color}"></piece>`).join('');
+    $(id).innerHTML = ROLES.map(role => `<button type="button" class="palette-btn" data-role="${role}" data-color="${color}" aria-pressed="false"><piece class="${role} ${color}"></piece></button>`).join('');
   }
 }
 
@@ -1353,12 +1562,16 @@ function setBrush(brush) {
 function renderEditor() {
   if (!S.edit) return;
   const { brush } = S.edit;
-  document.querySelectorAll('.palette piece').forEach(p => {
-    p.classList.toggle('selected', !!brush?.role && p.dataset.role === brush.role && p.dataset.color === brush.color);
+  document.querySelectorAll('.palette-btn').forEach(p => {
+    const on = !!brush?.role && p.dataset.role === brush.role && p.dataset.color === brush.color;
+    p.setAttribute('aria-pressed', String(on));
     p.title = t('app.editor.paletteTip', { piece: pieceName(p.dataset.role, p.dataset.color) });
+    p.setAttribute('aria-label', t('app.editor.place', { piece: pieceName(p.dataset.role, p.dataset.color) }));
   });
   $('btnEraser').classList.toggle('active', brush === 'eraser');
+  $('btnEraser').setAttribute('aria-pressed', String(brush === 'eraser'));
   $('btnHand').classList.toggle('active', brush == null);
+  $('btnHand').setAttribute('aria-pressed', String(brush == null));
   $('brushHint').innerHTML = brush === 'eraser' ? esc(t('app.editor.brushEraser'))
     : brush ? t('app.editor.brushPiece', { piece: esc(pieceName(brush.role, brush.color)) })
       : esc(t('app.editor.brushMove'));
@@ -1386,9 +1599,25 @@ function renderEditor() {
   const fen = editFen();
   if (document.activeElement !== $('editFen')) $('editFen').value = fen;
   const problems = positionProblems(fen);
+  const short = problemSummary(budget, problems);
   $('editProblems').className = `problems notice ${problems.length ? 'error' : 'success ok'}`;
-  $('editProblems').innerHTML = problems.length ? problems.map(esc).join('<br>') : esc(t('app.editor.playable'));
+  $('editProblems').textContent = problems.length ? short : t('app.editor.playable');
+  // The detail (Stockfish's piece limit, every problem) is behind "Why?"
+  const detail = problems.filter(p => p !== short);
+  $('editProblemsWhy').classList.toggle('hidden', !detail.length);
+  $('editProblemsDetail').innerHTML = detail.map(p => `<p>${esc(p)}</p>`).join('');
   $('btnStart').disabled = problems.length > 0;
+}
+
+// The editor's problem in one sentence with its fix: "Remove 7 white pieces to be able to play"
+// when a side has more pieces than Stockfish accepts, otherwise the first problem
+function problemSummary(budget, problems) {
+  if (!problems.length) return '';
+  const over = ['w', 'b'].filter(c => budget[c].used > MAX_EXTRA && budget[c].pawns <= MAX_EXTRA);
+  if (over.length && problems.length === over.length) {
+    return over.map(c => t(`app.editor.removePieces.${c}`, { count: budget[c].used - MAX_EXTRA })).join(' ');
+  }
+  return problems[0];
 }
 
 // ---------------------------------------------------------------- General render
@@ -1403,13 +1632,16 @@ function refresh() {
   renderSummary();
   renderProgress();
   renderReviewButton();
+  renderModeNotice();
   scheduleLive();
   renderLive();
   renderEvalBar();
+  renderStatus();
 }
 
 function switchView(view) {
   const wasEditing = !!S.edit, wasPracticing = S.view === 'practice';
+  if (settings.lastView !== view) setSetting('lastView', view);
   if (view !== 'new') leaveEditMode();
   else enterEditMode();
   S.view = view;
@@ -1428,9 +1660,6 @@ function switchView(view) {
 
 // ---------------------------------------------------------------- Import dialog
 const importState = { src: 'chesscom' };
-
-function storageGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
-function storageSet(k, v) { try { localStorage.setItem(k, v); } catch { /* no storage */ } }
 
 // ---------------------------------------------------------------- Practice: exercises from your mistakes
 // They come from the analyzed games in the history (see practice.js). They are solved by moving on
@@ -2131,6 +2360,9 @@ async function loadPgnFromDialog(review) {
 }
 
 // ---------------------------------------------------------------- Events
+const desktop = window.desktop; // exposed by electron/preload.cjs; it does not exist in the browser
+const PROJECT_URL = 'https://github.com/Arzatar/chess-helper';
+
 document.querySelectorAll('.topbar .tabs button').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
 $('btnFirst').onclick = () => navigate('first');
 $('btnPrev').onclick = () => navigate('prev');
@@ -2138,9 +2370,15 @@ $('btnNext').onclick = () => navigate('next');
 $('btnLast').onclick = () => navigate('last');
 $('btnFlip').onclick = () => { S.orientation = S.orientation === 'white' ? 'black' : 'white'; refresh(); };
 
-$('engineToggle').onchange = e => { S.engineOn = e.target.checked; S.live = {}; if (!S.engineOn) stopEngine(); refresh(); };
-$('multipv').onchange = e => { S.multipv = +e.target.value; scheduleLive(); };
-$('liveDepth').onchange = e => { S.liveDepth = e.target.value ? +e.target.value : null; scheduleLive(); };
+function setEngine(on) {
+  S.engineOn = $('engineToggle').checked = on;
+  S.live = {};
+  if (!on) stopEngine();
+  refresh();
+}
+$('engineToggle').onchange = e => setEngine(e.target.checked);
+$('btnEngineOn').onclick = () => { setEngine(true); $('engineToggle').focus(); };
+$('arrowsToggle').onchange = e => setSetting('engineArrows', e.target.checked);
 
 $('pvLines').addEventListener('click', e => {
   const mv = e.target.closest('.mv');
@@ -2150,7 +2388,15 @@ $('pvLines').addEventListener('click', e => {
 });
 
 $('btnReview').onclick = startReview;
-$('reviewDepth').onchange = renderReviewButton;
+$('btnReviewCancel').onclick = () => {
+  if (!S.review?.running) return;
+  stopReview(); // what was analyzed so far is kept
+  recomputeAnalysis();
+  refresh();
+  toast(t('app.review.cancelled'));
+  $('btnReview').focus();
+};
+$('reviewDepth').onchange = e => { setSetting('analysisDepth', +e.target.value); renderReviewButton(); };
 $('btnImport').onclick = openImport;
 $('gameTitle').onchange = e => renameCurrent(e.target.value);
 $('gameTitle').onkeydown = e => {
@@ -2166,11 +2412,20 @@ $('moveList').addEventListener('click', e => {
   const m = e.target.closest('[data-ply]');
   if (m) gotoPly(+m.dataset.ply);
 });
+// The move list is one tab stop: the arrow keys walk it (the global handler), Enter opens a move
+$('moveList').addEventListener('keydown', e => {
+  const m = e.target.closest('[data-ply]');
+  if (m && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); gotoPly(+m.dataset.ply); }
+});
 $('variation').addEventListener('click', e => {
-  if (e.target.id === 'btnExitVar') { const base = S.variation.basePly; S.variation = null; S.ply = base; refresh(); return maybeBotMove(); }
+  if (e.target.id === 'btnExitVar') return leaveVariation();
   const m = e.target.closest('[data-vply]');
   if (m) { S.variation.ply = +m.dataset.vply; refresh(); }
 });
+$('btnModeNotice').onclick = () => {
+  if ($('modeNotice').dataset.mode === 'variation') leaveVariation();
+  else navigate('last');
+};
 $('graph').addEventListener('click', e => {
   const n = S.game.moves.length;
   if (n) gotoPly(Math.round((e.offsetX / e.currentTarget.clientWidth) * n));
@@ -2184,7 +2439,7 @@ $('btnHint').onclick = () => {
   S.bot.hint = true; S.live = {}; refresh();
 };
 $('btnUndo').onclick = undoMove;
-$('btnResign').onclick = () => { if (confirm(t('app.players.confirmResign'))) resign(); };
+$('btnResign').onclick = resign;
 $('btnPause').onclick = () => { S.bot.paused = !S.bot.paused; if (S.bot.paused) { S.bot.token++; S.bot.thinking = false; } refresh(); maybeBotMove(); };
 
 // Play: who plays each side
@@ -2195,10 +2450,11 @@ $('btnRandomSides').onclick = () => { if (Math.random() < 0.5) [S.setup.w, S.set
 $('eloSlider').oninput = e => { S.setup.customElo = +e.target.value; $('eloValue').textContent = S.setup.customElo; renderNewGame(); };
 $('btnStart').onclick = startNewGame;
 
-// Setting up the board: a click on the palette chooses the piece (brush); dragging puts it where you drop it
+// Setting up the board: a piece button chooses the piece (brush; also with the keyboard); dragging
+// it puts it where you drop it
 for (const id of ['paletteW', 'paletteB']) {
   const start = e => {
-    const p = e.target.closest('piece');
+    const p = e.target.closest('.palette-btn');
     if (!p || !S.edit) return;
     if (e.cancelable) e.preventDefault();
     cg.dragNewPiece({ role: p.dataset.role, color: p.dataset.color }, e, true);
@@ -2206,7 +2462,7 @@ for (const id of ['paletteW', 'paletteB']) {
   $(id).addEventListener('mousedown', start);
   $(id).addEventListener('touchstart', start, { passive: false });
   $(id).addEventListener('click', e => {
-    const p = e.target.closest('piece');
+    const p = e.target.closest('.palette-btn');
     if (!p || !S.edit) return;
     const b = S.edit.brush;
     const same = b?.role === p.dataset.role && b?.color === p.dataset.color;
@@ -2265,18 +2521,266 @@ $('btnPgnFile').onclick = () => $('pgnFile').click();
 $('pgnFile').onchange = e => { loadPgnFile(e.target.files[0]); e.target.value = ''; };
 $('btnBatchStop').onclick = stopBatch;
 
-// Settings
-$('btnSettings').onclick = openSettings;
+/** Ctrl+O: the Import dialog on its PGN tab, with the file picker open. */
+function openPgnFile() {
+  if (!$('importDialog').open) openImport();
+  selectImportTab('pgn');
+  $('pgnFile').click();
+}
+
+// ---------------------------------------------------------------- Settings page
+// Every option applies at once and is saved; "Reset" puts it back to its default (design.md §5.9).
+let settingsCat = 'general';
+
+function setSetting(key, value) {
+  const before = settings;
+  stored = Settings.change(stored, key, value);
+  settings = Settings.resolve(stored);
+  applySettings(before);
+  return persistSettings();
+}
+
+function resetSetting(key) {
+  const before = settings;
+  stored = Settings.reset(stored, key);
+  settings = Settings.resolve(stored);
+  applySettings(before);
+  return persistSettings();
+}
+
+// "Reset all", with Undo right after
+function resetAllSettings() {
+  const before = settings, previous = stored;
+  stored = Settings.resetAll(stored);
+  settings = Settings.resolve(stored);
+  applySettings(before);
+  persistSettings();
+  toast(t('app.settings.resetAllDone'), 8000, {
+    label: t('common.undo'), undo: true,
+    run: () => {
+      const now = settings;
+      stored = previous;
+      settings = Settings.resolve(stored);
+      applySettings(now);
+      persistSettings();
+    },
+  });
+}
+
+/** Puts in use what changed between `before` and the current settings. */
+function applySettings(before) {
+  const changed = key => before[key] !== settings[key];
+  if (changed('theme') || changed('board') || changed('reduceMotion')) applyAppearance();
+  if (changed('squareCoords') || changed('animation') || changed('reduceMotion')) applyBoardOptions();
+  if (changed('multipv') || changed('liveDepth')) {
+    S.multipv = settings.multipv;
+    S.liveDepth = settings.liveDepth || null;
+    scheduleLive();
+  }
+  if (changed('engineArrows')) { $('arrowsToggle').checked = settings.engineArrows; updateShapes(); }
+  if (changed('analysisDepth') && !S.review?.running) { $('reviewDepth').value = String(settings.analysisDepth); renderReviewButton(); }
+  if (changed('maxCpu')) engine.setMaxCpu(settings.maxCpu);
+  if (changed('singleKeys')) renderShortcuts();
+  if (changed('language')) setLanguage(settings.language); // redraws every text (onLanguageChange)
+  renderSettings();
+}
+
+function openSettings(cat = null) {
+  if (cat) settingsCat = cat;
+  toggleHelp(false);
+  $('settingsSearch').value = '';
+  renderSettings();
+  if (!$('settingsDialog').open) $('settingsDialog').showModal();
+  if (cat) document.querySelector(`#settingsNav [data-cat="${cat}"]`).focus();
+  else $('settingsSearch').focus();
+}
+
+/** The controls show the settings in use; Reset only where an option is not at its default. */
+function renderSettings() {
+  for (const el of $('settingsDialog').querySelectorAll('[data-setting]')) {
+    const key = el.dataset.setting;
+    const value = settings[key];
+    el.querySelectorAll(`input[name="${key}"]`).forEach(input => {
+      input.checked = input.type === 'checkbox' ? !!value : input.value === String(value);
+    });
+    const reset = el.querySelector('.setting-reset');
+    if (!reset) continue;
+    const atDefault = Settings.isDefault(stored, key);
+    reset.classList.toggle('at-default', atDefault);
+    reset.disabled = atDefault;
+    const name = el.querySelector('legend, .setting-label')?.textContent.trim() || key;
+    reset.setAttribute('aria-label', t('app.settings.resetLabel', { option: name }));
+    reset.title = t('app.settings.resetTip');
+  }
+  $('aboutVersion').textContent = status?.version ? t('app.settings.version', { version: status.version }) : 'Chess Helper';
+  $('aboutEngine').textContent = status ? t('app.settings.engineInfo', { engine: status.engine }) : '';
+  renderSettingsView();
+}
+
+// Without a search: the chosen category. With one: every option that matches, in any category,
+// comparing without accents or capitals ("animacion" finds "Animación").
+const fold = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function renderSettingsView() {
+  const query = fold($('settingsSearch').value.trim());
+  $('settingsNav').classList.toggle('searching', !!query);
+  document.querySelectorAll('#settingsNav [data-cat]').forEach(b => b.setAttribute('aria-current', String(!query && b.dataset.cat === settingsCat)));
+  let found = 0;
+  for (const group of document.querySelectorAll('#settingsContent .settings-group')) {
+    const heading = group.querySelector('h3').textContent;
+    let shown = 0;
+    for (const setting of group.querySelectorAll('.setting')) {
+      const match = !query || fold(`${heading} ${setting.textContent}`).includes(query);
+      setting.classList.toggle('hidden-by-search', !match);
+      if (match) shown++;
+    }
+    const visible = query ? shown > 0 : group.dataset.cat === settingsCat;
+    group.classList.toggle('hidden-by-search', !visible);
+    if (visible) found += shown;
+  }
+  $('settingsEmpty').classList.toggle('hidden', !query || found > 0);
+  $('settingsEmpty').textContent = query && !found ? t('app.settings.noMatch', { query: $('settingsSearch').value.trim() }) : '';
+}
+
+$('btnSettings').onclick = () => openSettings();
 $('settingsClose').onclick = () => $('settingsDialog').close();
+$('settingsSearch').oninput = renderSettingsView;
 $('settingsDialog').addEventListener('change', e => {
-  if (e.target.name === 'language') {
-    setLanguage(e.target.value);
-    saveSettings({ language: e.target.value });
+  const input = e.target;
+  const key = input.name;
+  if (!key || !(key in Settings.OPTIONS) || !input.closest('[data-setting]')) return;
+  setSetting(key, Settings.parseValue(key, input.type === 'checkbox' ? input.checked : input.value));
+});
+$('settingsDialog').addEventListener('click', e => {
+  const reset = e.target.closest('[data-reset]');
+  if (reset) { resetSetting(reset.dataset.reset); return; }
+  const cat = e.target.closest('#settingsNav [data-cat]');
+  if (cat) {
+    settingsCat = cat.dataset.cat;
+    $('settingsSearch').value = '';
+    renderSettingsView();
+    $('settingsContent').scrollTop = 0;
   }
 });
-document.addEventListener('keydown', e => {
-  if (e.ctrlKey && e.key === ',') { e.preventDefault(); openSettings(); }
+// Arrow keys move between the categories
+$('settingsNav').addEventListener('keydown', e => {
+  const buttons = [...$('settingsNav').querySelectorAll('[data-cat]')];
+  const i = buttons.indexOf(document.activeElement);
+  if (i < 0 || !['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+  e.preventDefault();
+  const next = buttons[(i + (e.key === 'ArrowDown' ? 1 : buttons.length - 1)) % buttons.length];
+  next.focus();
+  next.click();
 });
+$('btnResetAll').onclick = resetAllSettings;
+$('btnAboutCheck').onclick = () => checkUpdatesNow();
+$('btnAboutLogs').onclick = () => desktop?.openLogs();
+$('btnAboutProject').onclick = () => openProject();
+$('btnAboutCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(diagnostics()); toast(t('app.settings.diagnosticsCopied')); } catch { showError(t('app.settings.diagnosticsError')); }
+};
+
+// Diagnostic information for a bug report (in English, like the logs): versions, processor, memory
+// and the settings; no games and no names.
+function diagnostics() {
+  const r = resources || {};
+  const v = desktop?.versions;
+  return [
+    `Chess Helper ${status?.version ?? '?'}${desktop ? ' (desktop app)' : ' (browser)'}`,
+    `Engine: ${status?.engine ?? '?'} · hash ${status?.hash ?? '?'} MB · connected: ${engine.ws.readyState === WebSocket.OPEN}`,
+    `Processor: ${r.ncpu ?? '?'} threads · limit ${Math.round((r.maxShare ?? settings.maxCpu) * 100)}% (cap ${r.cap ?? '?'}) · free now ${r.threads ?? '?'} · other programs ${r.otherPct ?? '?'}%`,
+    `Memory free: ${r.freeMB ?? '?'} MB`,
+    `Settings: ${JSON.stringify(stored)}`,
+    `Theme in use: ${Settings.themeFor(settings.theme, darkQuery.matches)} · Windows dark: ${darkQuery.matches} · reduce motion: ${motionQuery.matches}`,
+    `Window: ${innerWidth}×${innerHeight} · zoom ${devicePixelRatio}`,
+    v ? `Electron ${v.electron} · Chrome ${v.chrome} · Node ${v.node}` : `Browser: ${navigator.userAgent}`,
+    `Platform: ${navigator.userAgentData?.platform || navigator.platform}`,
+  ].join('\n');
+}
+
+// ---------------------------------------------------------------- Keyboard shortcuts sheet (? or Ctrl+/)
+// Keys are the same in both languages; only the names of a few keys and the actions are translated.
+const SHORTCUTS = [
+  { keys: [['←'], ['→']], what: 'prevNext' },
+  { keys: [['↑'], ['↓'], ['home'], ['end']], what: 'startEnd' },
+  { keys: [['wheel']], what: 'wheel' },
+  { keys: [['F']], what: 'flip', single: true },
+  { keys: [['H']], what: 'history', single: true },
+  { keys: [['L']], what: 'engine', single: true },
+  { keys: [['ctrl', 'F']], what: 'search' },
+  { keys: [['ctrl', 'Z']], what: 'undo' },
+  { keys: [['ctrl', 'O']], what: 'openFile' },
+  { keys: [['ctrl', ',']], what: 'settings' },
+  { keys: [['?'], ['ctrl', '/']], what: 'sheet' },
+  { keys: [['esc']], what: 'escape' },
+  { keys: [['ctrl', '+'], ['ctrl', '−'], ['ctrl', '0']], what: 'zoom' },
+];
+const NAMED_KEYS = ['home', 'end', 'esc', 'ctrl', 'wheel'];
+
+function renderShortcuts() {
+  const keyText = k => esc(NAMED_KEYS.includes(k) ? t(`app.shortcuts.key.${k}`) : k);
+  $('shortcutsTable').innerHTML = SHORTCUTS.map(s => `<tr${s.single && !settings.singleKeys ? ' class="off"' : ''}>
+    <td>${s.keys.map(combo => combo.map(k => `<kbd>${keyText(k)}</kbd>`).join('+')).join(' ')}</td>
+    <td>${esc(t(`app.shortcuts.rows.${s.what}`))}${s.single && !settings.singleKeys ? ` <span class="hint">${esc(t('app.shortcuts.offNow'))}</span>` : ''}</td></tr>`).join('');
+  $('shortcutsNote').textContent = t(settings.singleKeys ? 'app.shortcuts.note' : 'app.shortcuts.noteOff');
+}
+
+function openShortcuts() {
+  toggleHelp(false);
+  renderShortcuts();
+  if (!$('shortcutsDialog').open) $('shortcutsDialog').showModal();
+}
+$('shortcutsClose').onclick = () => $('shortcutsDialog').close();
+
+// ---------------------------------------------------------------- Help menu
+// A labeled menu next to the app's name: arrow keys move, Esc closes and returns to the button.
+const helpItems = () => [...$('helpMenu').querySelectorAll('[role="menuitem"]')].filter(b => getComputedStyle(b).display !== 'none');
+
+function toggleHelp(open = $('helpMenu').classList.contains('hidden'), focusItem = 0) {
+  const wasOpen = !$('helpMenu').classList.contains('hidden');
+  $('helpMenu').classList.toggle('hidden', !open);
+  $('btnHelp').setAttribute('aria-expanded', String(open));
+  if (open) helpItems().at(focusItem)?.focus();
+  else if (wasOpen && $('helpMenu').contains(document.activeElement)) $('btnHelp').focus();
+}
+
+const openProject = () => (desktop ? desktop.openProject() : window.open(PROJECT_URL, '_blank', 'noopener'));
+
+function helpAction(act) {
+  toggleHelp(false);
+  if (act === 'shortcuts') openShortcuts();
+  if (act === 'about') openSettings('about');
+  if (act === 'check') checkUpdatesNow();
+  if (act === 'logs') desktop?.openLogs();
+  if (act === 'project') openProject();
+}
+
+$('btnHelp').onclick = e => { e.stopPropagation(); toggleHelp(); };
+$('btnHelp').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    e.stopPropagation();
+    toggleHelp(true, e.key === 'ArrowDown' ? 0 : -1);
+  }
+});
+$('helpMenu').onclick = e => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act) helpAction(act);
+};
+$('helpMenu').addEventListener('keydown', e => {
+  const items = helpItems();
+  const i = items.indexOf(document.activeElement);
+  const go = n => { e.preventDefault(); items[(n + items.length) % items.length].focus(); };
+  if (e.key === 'ArrowDown') go(i + 1);
+  else if (e.key === 'ArrowUp') go(i - 1);
+  else if (e.key === 'Home') go(0);
+  else if (e.key === 'End') go(items.length - 1);
+  else if (e.key === 'Escape') { e.preventDefault(); toggleHelp(false); }
+  else if (e.key === 'Tab') toggleHelp(false);
+  else return;
+  e.stopPropagation(); // the game's arrow keys do not move while the menu is open
+});
+document.addEventListener('click', e => { if (!e.target.closest('.help-menu')) toggleHelp(false); });
+
 // A language change redraws everything that has text, without reloading
 onLanguageChange(() => {
   applyStaticTexts();
@@ -2291,6 +2795,8 @@ onLanguageChange(() => {
   if (pgnErrorKey) pgnError(pgnErrorKey);
   renderStatus();
   renderUpdate(lastUpdate);
+  renderSettings();
+  renderShortcuts();
 });
 $('btnPracticeHint').onclick = practiceHint;
 $('btnPracticeSolution').onclick = showPracticeSolution;
@@ -2307,15 +2813,41 @@ $('practiceFilter').addEventListener('click', e => {
 });
 $('btnAnalyzeMissing').onclick = () => analyzeAll(S.history.list.filter(needsAnalysis).map(e => e.id));
 
-// Keyboard and mouse wheel
+// ---------------------------------------------------------------- Keyboard and mouse wheel (design.md §8)
+// Ctrl+Z: the Undo of the notice on screen, else the last move of your own game
+function ctrlZ() {
+  if (undoFromToast()) return;
+  if (S.view === 'game' && !S.edit && canOverwrite(S.game) && S.game.moves.length && !S.bot.thinking) undoMove();
+}
+
+const anyDialogOpen = () => [...document.querySelectorAll('dialog')].some(d => d.open);
+const isTyping = el => el.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select, [contenteditable="true"]');
+
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && S.history.open && !$('importDialog').open && !e.target.matches('.h-rename')) { e.preventDefault(); return toggleHistory(false); }
-  if (e.target.matches('input, textarea, select') || $('importDialog').open || $('settingsDialog').open) return;
-  if (e.key === 'Escape' && S.edit?.brush) return setBrush(null);
-  const keys = { ArrowLeft: 'prev', ArrowRight: 'next', ArrowUp: 'first', ArrowDown: 'last' };
-  if (keys[e.key] && S.view === 'game') { e.preventDefault(); navigate(keys[e.key]); }
-  else if (e.key === 'f' || e.key === 'F') $('btnFlip').click();
-  else if (e.key === 'h' || e.key === 'H') { e.preventDefault(); toggleHistory(); }
+  const typing = isTyping(e.target);
+  if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+    const key = e.key.toLowerCase();
+    if (key === ',') { e.preventDefault(); openSettings(); return; }
+    if (anyDialogOpen()) return;
+    if (key === 'f') { e.preventDefault(); searchHistory(); } else if (key === 'o') { e.preventDefault(); openPgnFile(); } else if (key === '/') { e.preventDefault(); openShortcuts(); } else if (key === 'z' && !typing && !e.shiftKey) { e.preventDefault(); ctrlZ(); }
+    return;
+  }
+  if (e.key === 'Escape' && S.history.open && !anyDialogOpen() && !e.target.matches('.h-rename')) { e.preventDefault(); return toggleHistory(false); }
+  if (typing || anyDialogOpen() || e.altKey) return;
+  if (e.key === 'Escape') {
+    toggleHelp(false);
+    if (S.edit?.brush) return setBrush(null);
+    if (S.variation && S.view === 'game') return leaveVariation();
+    return;
+  }
+  const keys = { ArrowLeft: 'prev', ArrowRight: 'next', ArrowUp: 'first', ArrowDown: 'last', Home: 'first', End: 'last' };
+  if (keys[e.key] && S.view === 'game') { e.preventDefault(); navigate(keys[e.key]); return; }
+  // Single-key shortcuts (they can be turned off in Settings › Accessibility); "?" is read from the
+  // typed character, so it works with any keyboard layout
+  if (!settings.singleKeys || e.target.closest('.history-item .h-rename')) return;
+  const key = e.key.toLowerCase();
+  if (e.key === '?') { e.preventDefault(); openShortcuts(); } else if (key === 'f') $('btnFlip').click();
+  else if (key === 'h') { e.preventDefault(); toggleHistory(); } else if (key === 'l' && S.view === 'game' && !S.edit) setEngine(!S.engineOn);
 });
 document.querySelector('.board-wrap').addEventListener('wheel', e => {
   if (S.view !== 'game') return;
@@ -2329,30 +2861,46 @@ window.addEventListener('beforeunload', () => {
   const record = withSummary(S.game, { accuracy: isFullyAnalyzed(S.game) && S.analysis ? S.analysis.accuracy : null, opening: S.analysis?.opening ?? null });
   fetch(`/api/games/${S.game.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record), keepalive: true });
 });
+// "Follow Windows": the theme and the motion change when Windows changes them
+darkQuery.addEventListener('change', () => { if (settings.theme === 'system') applyAppearance(); });
+motionQuery.addEventListener('change', () => { applyAppearance(); applyBoardOptions(); });
 
-// Engine and PC resources status
+// ---------------------------------------------------------------- Engine status in words
+// One word in the title bar (design.md §5.1): Connecting, Ready, Analyzing, Paused or Offline;
+// the details (threads, what other programs use) in its tooltip and in Settings › Performance.
 let resources = null;
+let everConnected = false;
+
+function engineState() {
+  if (engine.ws.readyState !== WebSocket.OPEN) return everConnected ? 'offline' : 'connecting';
+  if (S.review?.running || S.batch || S.bot.thinking || (S.live.fen && !S.live.done)) return 'analyzing';
+  if (!S.engineOn) return 'paused';
+  return 'ready';
+}
 
 function renderStatus() {
   const el = $('engineStatus');
-  const ok = engine.ws.readyState === WebSocket.OPEN;
-  el.classList.toggle('ok', ok);
-  if (!ok) { el.lastElementChild.textContent = t('app.status.noConnection'); return; }
+  const state = engineState();
+  el.dataset.state = state;
+  $('engineStatusText').textContent = t(`app.status.${state}`);
   const r = resources;
-  el.lastElementChild.textContent = r
+  const details = r && state !== 'offline' && state !== 'connecting'
     ? t('app.status.resources', {
       engine: status?.engine ?? 'Stockfish',
       use: r.own ? t('app.status.using', { n: formatNumber(r.own, Number.isInteger(r.own) ? 0 : 1) }) : t('app.status.idle'),
       threads: r.threads, ncpu: r.ncpu, pct: percent(r.otherPct / 100),
     })
-    : t('app.status.connected');
+    : '';
+  el.title = [t(`app.status.tip.${state}`), details].filter(Boolean).join('\n');
+  $('engineDetails').textContent = details;
 }
 
 engine.onStatus = ok => {
   if (!ok) stopBatch();
   if (ok) {
-    const saved = storageGet('maxCpu');
-    if (saved) { $('maxCpu').value = saved; engine.setMaxCpu(+saved); }
+    everConnected = true;
+    // The processor limit chosen in Settings (left as it is when never chosen: the server's own)
+    if ('maxCpu' in stored) engine.setMaxCpu(settings.maxCpu);
     S.live = {};
     scheduleLive();
     maybeBotMove();
@@ -2360,12 +2908,10 @@ engine.onStatus = ok => {
   renderStatus();
 };
 engine.onResources = r => { resources = r; renderStatus(); };
-$('maxCpu').onchange = e => { storageSet('maxCpu', e.target.value); engine.setMaxCpu(+e.target.value); };
 
-// ---------------------------------------------------------------- Desktop app: updates and help
+// ---------------------------------------------------------------- Desktop app: updates
 // The update downloads by itself in the background; when it is ready a green button appears next
 // to the window buttons, and only when it is pressed is it installed and the app reopens.
-const desktop = window.desktop; // exposed by electron/preload.cjs; it does not exist in the browser
 let lastUpdate = null;
 
 // Width of the Windows buttons (minimize, maximize, close), so nothing is covered by them
@@ -2395,15 +2941,11 @@ async function installUpdate() {
 }
 
 async function checkUpdatesNow() {
+  if (!desktop) return toast(t('app.update.unavailable'), 6000);
   toast(t('app.update.checking'), 15000);
   const u = await desktop.checkUpdates();
   const key = u.state === 'none' && !status?.version ? 'none' : u.state === 'none' ? 'noneVersion' : u.state;
   toast(has(`app.update.state.${key}`) ? t(`app.update.state.${key}`, { version: u.version ?? status?.version }) : t('app.update.unavailable'), 6000);
-}
-
-function toggleHelp(open = $('helpMenu').classList.contains('hidden')) {
-  $('helpMenu').classList.toggle('hidden', !open);
-  $('btnHelp').setAttribute('aria-expanded', String(open));
 }
 
 if (desktop) {
@@ -2414,19 +2956,9 @@ if (desktop) {
   desktop.updateState().then(renderUpdate).catch(() => {});
   desktop.onUpdate(renderUpdate);
   $('btnUpdate').onclick = installUpdate;
-  $('btnHelp').onclick = e => { e.stopPropagation(); toggleHelp(); };
-  $('helpMenu').onclick = e => {
-    const act = e.target.closest('[data-act]')?.dataset.act;
-    if (!act) return;
-    toggleHelp(false);
-    if (act === 'check') checkUpdatesNow();
-    if (act === 'logs') desktop.openLogs();
-    if (act === 'project') desktop.openProject();
-  };
-  document.addEventListener('click', e => { if (!e.target.closest('.help-menu')) toggleHelp(false); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleHelp(false); });
 }
 
+// ---------------------------------------------------------------- Start
 fetch('/data/openings.json').then(r => r.json()).then(b => {
   openingBook = b;
   recomputeAnalysis();
@@ -2440,7 +2972,21 @@ fetch('/api/status').then(r => r.json()).then(s => {
   if (s.version) $('appVersion').textContent = `v${s.version}`;
   $('eloSlider').max = s.eloMax;
   renderStatus();
+  renderSettings();
 }).catch(() => {});
 
+$('arrowsToggle').checked = settings.engineArrows;
+$('reviewDepth').value = String(settings.analysisDepth);
 recomputeAnalysis();
 refresh();
+renderSettings();
+renderShortcuts();
+if (settings.lastView !== 'game') switchView(settings.lastView); // the view of the last session
+
+// One-time tip for people who knew the brown board: the board is blue now, and how to go back
+if (!stored.boardTipSeen) {
+  if (!('board' in stored)) {
+    toast(t('app.tips.blueBoard'), 15000, { label: t('app.tips.boardSettings'), run: () => openSettings('board') });
+  }
+  setSetting('boardTipSeen', true);
+}

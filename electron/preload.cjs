@@ -1,5 +1,5 @@
 // Bridge between the desktop window and the interface: the only things the page can ask the app
-// for (updates and help). In the browser (npm run web) it does not exist and those buttons are hidden.
+// for (updates, help and the title bar colors). In the browser (npm run web) it does not exist and those buttons are hidden.
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('desktop', {
@@ -13,4 +13,8 @@ contextBridge.exposeInMainWorld('desktop', {
   installUpdate: () => ipcRenderer.invoke('update:install'),
   openLogs: () => ipcRenderer.invoke('app:open-logs'),
   openProject: () => ipcRenderer.invoke('app:open-project'),
+  /** Recolors the window buttons (minimize, maximize, close) with the theme: { color, symbolColor, background }. */
+  setTitleBarColors: colors => ipcRenderer.invoke('app:titlebar-colors', colors),
+  /** Versions for the diagnostic information in Settings › About. */
+  versions: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node },
 });

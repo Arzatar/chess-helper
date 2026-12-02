@@ -18,11 +18,12 @@ export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /**
  * Starts the app server on a free port with an empty temporary data folder. With `language`, the
- * settings file is written before the page loads, so the app starts in that language.
+ * settings file is written before the page loads, so the app starts in that language (as a 1.11
+ * install that already showed its one-time tips).
  */
 export async function startApp({ language = null } = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), 'chess-helper-e2e-'));
-  if (language) await writeFile(join(dataDir, 'settings.json'), JSON.stringify({ language }));
+  if (language) await writeFile(join(dataDir, 'settings.json'), JSON.stringify({ language, boardTipSeen: true }));
   const srv = await startServer({ port: 0, dataDir, hash: 64, maxCpu: 0.25 });
   return {
     base: srv.url,
@@ -107,10 +108,17 @@ export function textPattern(lang, key, values = {}, { anchored = false } = {}) {
 /** Decimal separator of a language ("." / ","). */
 export const decimalSep = lang => new Intl.NumberFormat(intlLocale(lang)).format(1.5).replace(/\d/g, '');
 
-/** Changes the language from the Settings dialog (Ctrl+,), as a person would, and closes it. */
-export async function switchLanguage(page, lang) {
+/** Opens Settings with Ctrl+, (as a person would) on one of its categories. */
+export async function openSettings(page, cat = 'general') {
   await page.keyboard.down('Control'); await page.keyboard.press(','); await page.keyboard.up('Control');
   await sleep(300);
+  await page.click(`#settingsNav [data-cat="${cat}"]`);
+  await sleep(100);
+}
+
+/** Changes the language from Settings › General, as a person would, and closes it. */
+export async function switchLanguage(page, lang) {
+  await openSettings(page, 'general');
   await page.click(`#settingsDialog input[value="${lang}"]`);
   await sleep(500);
   await page.keyboard.press('Escape');

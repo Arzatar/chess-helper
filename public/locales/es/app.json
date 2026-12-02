@@ -8,11 +8,69 @@
   "settings": {
     "open": "Ajustes (Ctrl+,)",
     "title": "Ajustes",
-    "general": "General",
     "language": "Idioma",
     "languageHint": "Cambia el idioma de la interfaz. Las partidas guardadas y los archivos PGN no cambian.",
-    "saved": "Guardado",
-    "saveError": "No se pudieron guardar los ajustes ({error})."
+    "saveError": "No se pudieron guardar los ajustes ({error}).",
+    "search": "Buscar en los ajustes",
+    "categories": "Categorías",
+    "cat": {
+      "general": "General",
+      "board": "Tablero",
+      "analysis": "Análisis",
+      "performance": "Rendimiento",
+      "accessibility": "Accesibilidad",
+      "about": "Acerca de"
+    },
+    "reset": "Restablecer",
+    "resetLabel": "Restablecer {option}",
+    "resetTip": "Volver a como venía",
+    "noMatch": "Ningún ajuste coincide con \"{query}\".",
+    "theme": "Tema",
+    "themeDark": "Oscuro",
+    "themeLight": "Claro",
+    "themeSystem": "Como Windows",
+    "themeHint": "Los colores de toda la app. \"Como Windows\" los cambia cuando Windows pasa de claro a oscuro.",
+    "board": "Color del tablero",
+    "boardBlue": "Azul",
+    "boardBrown": "Marrón",
+    "boardGreen": "Verde",
+    "squareCoords": "Coordenadas en cada casilla",
+    "squareCoordsHint": "Escribe el nombre de cada casilla sobre ella (e4, f3…), para aprenderlos.",
+    "animation": "Animación de las piezas",
+    "animationHint": "Las piezas se deslizan hasta su casilla. Siempre apagada si \"Reducir movimiento\" está activado.",
+    "analysisDepth": "Calidad del análisis",
+    "qualityFast": "Rápida: medio minuto por partida, más o menos",
+    "qualityNormal": "Normal: un minuto por partida, más o menos",
+    "qualityDeep": "Profunda: unos minutos por partida",
+    "analysisDepthHint": "La usan \"Analizar\" y el análisis de varias partidas. También se cambia junto al botón Analizar.",
+    "multipv": "Líneas del motor",
+    "multipvHint": "Cuántas jugadas distintas muestra la tarjeta del motor, cada una con cómo podría seguir la partida.",
+    "liveDepth": "Profundidad del motor",
+    "unlimited": "Sin límite",
+    "liveDepthHint": "Cuántas jugadas hacia adelante mira la tarjeta del motor. Más profundidad es más exacta, pero tarda más y ocupa el procesador más tiempo.",
+    "engineArrows": "Flechas del motor",
+    "engineArrowsHint": "Dibuja las mejores jugadas del motor como flechas azules y grises en el tablero. También en la tarjeta del motor.",
+    "maxCpu": "Uso máximo del procesador",
+    "maxCpuHint": "Lo máximo que puede tomar el motor aunque el PC esté libre. Siempre usa solo lo que dejan libre los demás programas, con prioridad baja.",
+    "threadsHint": "Hilos: el motor reparte su trabajo en hilos, uno por cada núcleo libre del procesador; más hilos, análisis más rápido.",
+    "memoryHint": "Memoria: el motor guarda en memoria lo que ya calculó, con un tamaño que depende de la memoria libre al abrir la app.",
+    "reduceMotion": "Reducir movimiento",
+    "motionSystem": "Como Windows",
+    "on": "Activado",
+    "off": "Desactivado",
+    "reduceMotionHint": "Las piezas saltan a su casilla y los paneles se abren sin deslizarse.",
+    "singleKeys": "Atajos de una tecla (F, H, L, ?)",
+    "singleKeysHint": "Apágalos si controlas el PC con la voz, para que una palabra dicha no los active sin querer. Las flechas y los atajos con Ctrl siguen funcionando.",
+    "version": "Chess Helper, versión {version}",
+    "engineInfo": "Motor de análisis: {engine} (software libre, GPL-3.0).",
+    "copyDiagnostics": "Copiar información de diagnóstico",
+    "diagnosticsHint": "La información de diagnóstico (versiones, procesador y memoria) ayuda a arreglar un problema: pégala en tu mensaje. No incluye partidas ni nombres.",
+    "diagnosticsCopied": "Información de diagnóstico copiada",
+    "diagnosticsError": "No se pudo copiar la información de diagnóstico al portapapeles.",
+    "resetAll": "Restablecer todos los ajustes",
+    "resetAllHint": "Todas las opciones vuelven a como venían, menos el idioma. Puedes deshacerlo justo después.",
+    "resetAllButton": "Restablecer todo",
+    "resetAllDone": "Todos los ajustes volvieron a como venían"
   },
   "top": {
     "history": "Historial",
@@ -22,19 +80,27 @@
     "helpCheck": "Buscar actualizaciones",
     "helpLogs": "Abrir carpeta de registros",
     "helpProject": "Página del proyecto",
-    "engineTip": "Stockfish usa solo lo que tu PC tiene libre, con prioridad baja",
-    "cpuLabel": "Máximo de CPU para Stockfish",
-    "cpuTip": "Máximo de CPU que puede usar Stockfish, aunque el PC esté libre",
-    "cpuOption": "Máx. {pct} CPU",
-    "update": "Instalar actualización"
+    "update": "Instalar actualización",
+    "helpTip": "Ayuda: atajos de teclado, acerca de la app y actualizaciones",
+    "helpShortcuts": "Atajos de teclado",
+    "helpAbout": "Acerca de Chess Helper"
   },
   "status": {
     "connecting": "Conectando…",
-    "noConnection": "Sin conexión con el servidor…",
-    "connected": "Conectado",
     "resources": "{engine} · {use} · disponibles {threads}/{ncpu} hilos · otros programas {pct}",
     "using": "usando {n}",
-    "idle": "en reposo"
+    "idle": "en reposo",
+    "ready": "Motor listo",
+    "analyzing": "Analizando",
+    "paused": "En pausa",
+    "offline": "Sin conexión",
+    "tip": {
+      "connecting": "Iniciando el motor…",
+      "ready": "El motor está listo. Solo usa lo que tu PC tiene libre, con prioridad baja.",
+      "analyzing": "El motor está trabajando. Solo usa lo que tu PC tiene libre, con prioridad baja.",
+      "paused": "El motor está apagado: enciéndelo en la tarjeta del motor o con L.",
+      "offline": "Sin conexión con el motor. Se reconecta solo; si no lo hace, reinicia la app."
+    }
   },
   "banner": {
     "close": "Cerrar el aviso"
@@ -96,11 +162,12 @@
     "undo": "Deshacer",
     "undoTip": "Deshace hasta tu último turno",
     "resign": "Rendirse",
-    "confirmResign": "¿Seguro que quieres rendirte?",
     "pause": "Pausar",
     "resume": "Seguir",
     "pauseTip": "Detener o seguir la partida entre bots",
-    "botError": "El bot no pudo elegir jugada ({error}). Pulsa Pausar y Seguir, o vuelve a abrir la partida."
+    "botError": "El bot no pudo elegir jugada ({error}). Pulsa Pausar y Seguir, o vuelve a abrir la partida.",
+    "resigned": "Te rendiste",
+    "resignUndone": "La partida sigue: te toca mover"
   },
   "bots": {
     "pipo": "Recién aprendió a mover las piezas.",
@@ -112,21 +179,12 @@
     "fausto": "Nivel de maestro.",
     "magna": "Nivel de gran maestro de élite.",
     "stockfish": "Fuerza máxima. Suerte.",
-    "custom": "Bot personalizado de {elo} de Elo."
+    "custom": "Bot personalizado de {elo} de Elo.",
+    "label": "{name} ({elo} · {level})"
   },
   "engine": {
     "toggleTip": "Encender/apagar motor",
     "toggleLabel": "Motor de análisis encendido",
-    "linesTip": "Número de líneas",
-    "linesLabel": "Número de líneas del motor",
-    "lines": {
-      "one": "{count} línea",
-      "other": "{count} líneas"
-    },
-    "depthTip": "Profundidad máxima",
-    "depthLabel": "Profundidad máxima del motor",
-    "depthOption": "Prof. {depth}",
-    "infinite": "Infinito",
     "off": "Motor apagado",
     "offPlaying": "Motor apagado (para no ver la solución mientras juegas)",
     "metaOff": "apagado",
@@ -140,24 +198,39 @@
     "metaCalculating": "calculando…",
     "calculating": "Calculando…",
     "npsM": "{n} M nodos/s",
-    "npsK": "{n} k nodos/s"
+    "npsK": "{n} k nodos/s",
+    "offWhilePlaying": "Motor apagado mientras juegas",
+    "turnOn": "Encender",
+    "arrows": "Flechas del motor",
+    "arrowsTip": "Dibuja las mejores jugadas del motor como flechas en el tablero"
   },
   "review": {
     "import": "Importar",
     "analyze": "Analizar",
-    "analyzeNew": "Analizar lo nuevo ({count})",
-    "analyzed": "Analizada",
+    "analyzeNew": {
+      "one": "Analizar {count} jugada nueva",
+      "other": "Analizar {count} jugadas nuevas"
+    },
+    "analyzed": "Partida analizada",
     "analyzeTip": "Analiza solo las jugadas que todavía no están analizadas",
-    "depthTip": "Profundidad del análisis",
-    "depthLabel": "Profundidad del análisis",
+    "depthTip": "Calidad del análisis: Rápida, Normal o Profunda (también en Ajustes › Análisis)",
+    "depthLabel": "Calidad del análisis",
     "fast": "Rápida",
     "normal": "Normal",
     "deep": "Profunda",
-    "progress": "Analizando posición {done} de {total} (prof. {depth})",
+    "progress": "Analizando posición {done} de {total}",
     "noMoves": "No hay jugadas para analizar",
     "batchBusy": "El motor está analizando tus partidas del historial. Espera a que termine o pulsa \"Detener\" abajo.",
     "allDone": "Ya está todo analizado",
-    "finished": "Análisis terminado"
+    "finished": "Análisis terminado",
+    "leftSeconds": "quedan unos {n} s",
+    "leftMinutes": {
+      "one": "queda {count} min, más o menos",
+      "other": "quedan unos {count} min"
+    },
+    "cancelled": "Análisis cancelado: lo ya analizado se conserva",
+    "cancelTip": "Detiene el análisis; lo ya analizado queda guardado",
+    "importTip": "Importar partidas (Ctrl+O abre un archivo .pgn)"
   },
   "summary": {
     "accuracy": "Precisión",
@@ -192,7 +265,8 @@
     "empty": "Mueve las piezas en el tablero, empieza una partida nueva o importa una para analizarla.",
     "variation": "Variante:",
     "backToGame": "Volver a la partida",
-    "accuracy": "Precisión {value}"
+    "accuracy": "Precisión {value}",
+    "listLabel": "Jugadas de la partida: las flechas del teclado las recorren, Intro abre una"
   },
   "errors": {
     "saveGame": "No se pudo guardar la partida ({error}). Lo que hiciste sigue en pantalla; vuelve a intentarlo más tarde.",
@@ -200,7 +274,9 @@
     "rename": "No se pudo cambiar el nombre ({error}).",
     "readGame": "No se pudo leer la partida ({error}).",
     "readFile": "No se pudo leer el archivo ({error}). Comprueba que sea un archivo .pgn de texto.",
-    "server": "Algo salió mal ({detail})."
+    "server": "Algo salió mal ({detail}).",
+    "deleteGame": "No se pudo borrar la partida ({error}).",
+    "restoreGame": "No se pudo recuperar la partida ({error})."
   },
   "history": {
     "title": "Historial",
@@ -213,8 +289,6 @@
     "renameLabel": "Cambiar el nombre de {title}",
     "delete": "Borrar",
     "deleteLabel": "Borrar {title}",
-    "confirmDelete": "¿Borrar \"{title}\" del historial?",
-    "thisGame": "esta partida",
     "source": {
       "bot": "Contra bot",
       "manual": "Sin bots",
@@ -235,7 +309,10 @@
       "other": "{count} ejercicios · resueltos: {solved}"
     },
     "practiceTip": "Practicar solo los ejercicios de esta partida",
-    "loading": "Cargando tu historial…"
+    "loading": "Cargando tu historial…",
+    "deleted": "Partida borrada: {title}",
+    "restored": "La partida volvió a tu historial",
+    "searchTip": "Buscar en tus partidas (Ctrl+F)"
   },
   "newGame": {
     "step": "¿Quién juega cada lado?",
@@ -244,7 +321,7 @@
     "customElo": "Elo del bot personalizado:",
     "customOption": "Bot de Elo exacto ({elo})",
     "describeYou": "<b>{side}:</b> tú.",
-    "describeBot": "<b>{side}:</b> {avatar} {name} ({elo}) — {desc}",
+    "describeBot": "<b>{side}:</b> {avatar} {name} ({elo} · {level}) — {desc}",
     "start": "Empezar partida"
   },
   "editor": {
@@ -307,6 +384,20 @@
         "bishop": "alfil negro",
         "knight": "caballo negro",
         "pawn": "peón negro"
+      }
+    },
+    "place": "Poner {piece}",
+    "paletteW": "Piezas blancas",
+    "paletteB": "Piezas negras",
+    "why": "¿Por qué?",
+    "removePieces": {
+      "w": {
+        "one": "Quita {count} pieza blanca para poder jugar.",
+        "other": "Quita {count} piezas blancas para poder jugar."
+      },
+      "b": {
+        "one": "Quita {count} pieza negra para poder jugar.",
+        "other": "Quita {count} piezas negras para poder jugar."
       }
     }
   },
@@ -442,5 +533,53 @@
       "error": "No se pudo buscar actualizaciones. Revisa tu conexión a internet e inténtalo más tarde."
     },
     "unavailable": "Las actualizaciones solo funcionan en la app instalada."
+  },
+  "undoTip": "Deshacer (Ctrl+Z)",
+  "level": {
+    "beginner": "Principiante",
+    "intermediate": "Intermedio",
+    "advanced": "Avanzado",
+    "master": "Maestro"
+  },
+  "mode": {
+    "variation": "Estás en una variante: la partida no cambia",
+    "earlier": "Estás viendo la jugada {move}: una jugada aquí reemplaza el resto de la partida",
+    "start": "Estás viendo la posición inicial: una jugada aquí reemplaza la partida",
+    "goToEnd": "Ir al final"
+  },
+  "graph": {
+    "label": "Gráfico de ventaja: haz clic para ir a esa jugada"
+  },
+  "tips": {
+    "blueBoard": "El tablero ahora es azul. Puedes volver al marrón en Ajustes › Tablero.",
+    "boardSettings": "Ajustes del tablero"
+  },
+  "shortcuts": {
+    "title": "Atajos de teclado",
+    "key": {
+      "home": "Inicio",
+      "end": "Fin",
+      "esc": "Esc",
+      "ctrl": "Ctrl",
+      "wheel": "Rueda del ratón sobre el tablero"
+    },
+    "rows": {
+      "prevNext": "Jugada anterior / siguiente",
+      "startEnd": "Ir al principio / al final",
+      "wheel": "Jugada anterior / siguiente",
+      "flip": "Girar el tablero",
+      "history": "Abrir o cerrar el historial",
+      "engine": "Encender o apagar el motor",
+      "search": "Buscar en tus partidas",
+      "undo": "Deshacer tu última jugada, o lo que ofrece deshacer el aviso en pantalla",
+      "openFile": "Abrir un archivo .pgn",
+      "settings": "Ajustes",
+      "sheet": "Esta lista de atajos",
+      "escape": "Cerrar un panel, diálogo o menú; salir de una variante; soltar la pieza del editor",
+      "zoom": "Acercar, alejar, tamaño normal"
+    },
+    "offNow": "(apagado en Ajustes)",
+    "note": "Ningún atajo funciona mientras escribes en un cuadro de texto. Los de una sola tecla se pueden apagar en Ajustes › Accesibilidad.",
+    "noteOff": "Los atajos de una sola tecla están apagados (Ajustes › Accesibilidad)."
   }
 }

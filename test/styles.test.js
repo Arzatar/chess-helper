@@ -15,6 +15,8 @@ const EXCEPTIONS = [
   ['.play-status.thinking::after', 'animation', 'the "thinking…" dots are a looping indicator, not a transition: 4 steps over 1.2 s'],
   ['*, *::before, *::after', 'animation-duration', 'reduce motion: the 1 ms of the guide (tokens.css)'],
   ['*, *::before, *::after', 'transition-duration', 'reduce motion: the 1 ms of the guide (tokens.css)'],
+  [':root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after', 'animation-duration', 'reduce motion chosen in Settings: the same 1 ms'],
+  [':root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after', 'transition-duration', 'reduce motion chosen in Settings: the same 1 ms'],
 ];
 const excepted = (rule, prop) => EXCEPTIONS.some(([sel, p]) => sel === rule.selector && p === prop);
 
@@ -71,6 +73,25 @@ test("tokens.css is the guide's and loads before app.css", () => {
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   const t = html.indexOf('/css/tokens.css'), a = html.indexOf('/css/app.css');
   assert.ok(t > 0 && t < a, 'tokens.css before app.css');
+});
+
+test('board colors: three boards, the same in both themes, blue by default (design.md §4.1)', () => {
+  const { dark, light } = themeVariables();
+  for (const board of ['blue', 'brown', 'green']) {
+    for (const square of ['light', 'dark']) {
+      const name = `--board-${board}-${square}`;
+      assert.match(dark[name] || '', /^#[0-9a-f]{6}$/, name);
+      assert.equal(light[name], dark[name], `${name}: the same in light`);
+    }
+  }
+  assert.equal(dark['--board-light'], 'var(--board-blue-light)');
+  assert.equal(dark['--board-dark'], 'var(--board-blue-dark)');
+  // The other two boards are chosen with data-board on the root, using only those variables
+  for (const board of ['brown', 'green']) {
+    const rule = rules.find(r => r.selector.startsWith(`:root[data-board="${board}"]`));
+    assert.ok(rule, `${board} board rule`);
+    assert.deepEqual(rule.decls.map(d => d.value), [`var(--board-${board}-light)`, `var(--board-${board}-dark)`]);
+  }
 });
 
 test('category colors: one --cls-* variable per category, shared by both themes', () => {

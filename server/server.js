@@ -2,7 +2,6 @@ import express from 'express';
 import { WebSocketServer } from 'ws';
 import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
-import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { exec } from 'node:child_process';
@@ -10,6 +9,7 @@ import { Engine, PRIORITY } from './engine.js';
 import { ResourceGovernor, pickHashMB, MEM_RESERVE_MB } from './resources.js';
 import { stopPowerHelper } from './power.js';
 import { createHistory, historyRouter, jsonFileRouter, migrateDataDir } from './history.js';
+import { settingsRouter, readSettingsSync } from './settings.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
@@ -147,8 +147,10 @@ export async function startServer({
   }
   const pool = new ReviewPool();
 
+  // The processor limit: the caller's (tests, MAX_CPU), else the one chosen in Settings › Performance
+  const settingsFile = join(dataDir, 'settings.json');
   const governor = new ResourceGovernor({
-    maxShare: maxCpu || 0.75,
+    maxShare: maxCpu || readSettingsSync(settingsFile)?.maxCpu || 0.75,
     ownThreads: () => analysis.activeThreads + bot.activeThreads + pool.activeThreads,
     ownThreadMs: () => analysis.busyThreadMs + bot.busyThreadMs + pool.busyThreadMs,
   });
@@ -160,22 +162,10 @@ export async function startServer({
   app.use('/vendor/chessground', express.static(join(root, 'node_modules/chessground')));
   app.use('/vendor/chess.js', express.static(join(root, 'node_modules/chess.js/dist/esm')));
   const { gamesDir, practiceFile } = await migrateDataDir(dataDir, { log: msg => console.log(msg) });
-  app.use('/api/games', historyRouter(createHistory(gamesDir)));
+  app.use('/api/games', historyRouter(createHistory(gamesDir, { trashDir: join(dataDir, 'trash') })));
   app.use('/api/practice', jsonFileRouter(practiceFile));
-  // User settings (language…). The first time, people who already have saved games (they used a
-  // Spanish-only version) keep Spanish; a fresh install starts in English. The choice is saved.
-  const settingsFile = join(dataDir, 'settings.json');
-  app.get('/api/settings', async (_req, res) => {
-    try {
-      res.json(JSON.parse(await readFile(settingsFile, 'utf8')));
-    } catch {
-      const used = (await readdir(gamesDir).catch(() => [])).some(f => f.endsWith('.json'));
-      const settings = { language: used ? 'es' : 'en' };
-      await writeFile(settingsFile, JSON.stringify(settings)).catch(() => {});
-      res.json(settings);
-    }
-  });
-  app.use('/api/settings', jsonFileRouter(settingsFile));
+  // User settings (public/js/settings.js; first-run rules in server/settings.js)
+  app.use('/api/settings', settingsRouter({ file: settingsFile, gamesDir }));
 
   app.get('/api/status', (_req, res) => {
     res.json({
@@ -334,7 +324,8 @@ export async function startServer({
             bot.send('ucinewgame');
             break;
           case 'config':
-            if (msg.maxCpu) governor.setMaxShare(+msg.maxCpu);
+            // The limit chosen in Settings; a limit given when starting the server (tests, MAX_CPU) wins
+            if (msg.maxCpu && !maxCpu) governor.setMaxShare(+msg.maxCpu);
             break;
         }
       } catch (err) {

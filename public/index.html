@@ -6,10 +6,18 @@
   <title>Chess Helper</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237fb04c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 20a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z'/%3E%3Cpath d='M16.5 18c1-2 2.5-5 2.5-9a7 7 0 0 0-7-7H6.635a1 1 0 0 0-.768 1.64L7 5l-2.32 5.802a2 2 0 0 0 .95 2.526l2.87 1.456'/%3E%3Cpath d='m15 5 1.425-1.425'/%3E%3Cpath d='m17 8 1.53-1.53'/%3E%3Cpath d='M9.713 12.185 7 18'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/vendor/chessground/assets/chessground.base.css">
-  <link rel="stylesheet" href="/vendor/chessground/assets/chessground.brown.css">
   <link rel="stylesheet" href="/vendor/chessground/assets/chessground.cburnett.css">
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/app.css">
+  <script>
+    // Theme and board color before the first paint, so the window never flashes the wrong colors.
+    // app.js keeps this copy of the saved settings up to date (the settings live on the server).
+    try {
+      const c = JSON.parse(localStorage.getItem('ui-cache') || '{}');
+      if (c.theme === 'light') document.documentElement.dataset.theme = 'light';
+      if (c.board) document.documentElement.dataset.board = c.board;
+    } catch { /* first start */ }
+  </script>
   <script type="importmap">
     { "imports": {
       "chess.js": "/vendor/chess.js/chess.js",
@@ -24,15 +32,15 @@
        texts written here are only the fallback shown before the script runs. -->
   <header class="topbar">
     <button class="tertiary history-toggle" id="btnHistory" data-icon="history" data-i18n="app.top.history" data-i18n-title="app.top.historyTip" title="Game history (H)">History</button>
-    <div class="brand"><span class="brand-icon" data-icon="chess-knight" aria-hidden="true"></span> Chess Helper <small class="app-version" id="appVersion"></small></div>
-    <button class="tertiary icon-btn settings-btn" id="btnSettings" data-icon="settings" data-i18n-title="app.settings.open" data-i18n-aria-label="app.settings.open" aria-label="Settings"></button>
-    <!-- Desktop app only -->
+    <div class="brand"><span class="brand-icon" data-icon="chess-knight" aria-hidden="true"></span> <span class="brand-name">Chess Helper</span> <small class="app-version" id="appVersion"></small></div>
     <div class="help-menu">
-      <button class="tertiary icon-btn" id="btnHelp" data-icon="circle-help" data-i18n-title="app.top.help" data-i18n-aria-label="app.top.help" title="Help" aria-label="Help" aria-haspopup="menu" aria-expanded="false"></button>
-      <div class="menu hidden" id="helpMenu" role="menu">
-        <button data-act="check" role="menuitem" data-i18n="app.top.helpCheck">Check for updates</button>
-        <button data-act="logs" role="menuitem" data-i18n="app.top.helpLogs">Open the logs folder</button>
-        <button data-act="project" role="menuitem" data-i18n="app.top.helpProject">Project page</button>
+      <button class="tertiary help-btn" id="btnHelp" data-icon="circle-help" data-i18n-title="app.top.helpTip" title="Help: shortcuts, about and updates" aria-haspopup="menu" aria-expanded="false" aria-controls="helpMenu"><span data-i18n="app.top.help">Help</span></button>
+      <div class="menu hidden" id="helpMenu" role="menu" aria-labelledby="btnHelp">
+        <button data-act="shortcuts" role="menuitem" tabindex="-1" data-icon="keyboard"><span data-i18n="app.top.helpShortcuts">Keyboard shortcuts</span><kbd>?</kbd></button>
+        <button data-act="about" role="menuitem" tabindex="-1" data-icon="info"><span data-i18n="app.top.helpAbout">About Chess Helper</span></button>
+        <button data-act="check" role="menuitem" tabindex="-1" class="desktop-only" data-icon="download"><span data-i18n="app.top.helpCheck">Check for updates</span></button>
+        <button data-act="logs" role="menuitem" tabindex="-1" class="desktop-only" data-icon="folder-open"><span data-i18n="app.top.helpLogs">Open the logs folder</span></button>
+        <button data-act="project" role="menuitem" tabindex="-1" data-icon="external-link"><span data-i18n="app.top.helpProject">Project page</span></button>
       </div>
     </div>
     <nav class="tabs">
@@ -40,12 +48,8 @@
       <button data-view="new" data-i18n="app.tabs.play">Play</button>
       <button data-view="practice" data-i18n="app.tabs.practice" data-i18n-title="app.tabs.practiceTip">Practice</button>
     </nav>
-    <div class="engine-status" id="engineStatus" data-i18n-title="app.top.engineTip" title="Stockfish only uses what your PC has free, at low priority"><span class="dot"></span><span data-i18n="app.status.connecting">Connecting…</span></div>
-    <select id="maxCpu" class="cpu-limit" data-i18n-aria-label="app.top.cpuLabel" data-i18n-title="app.top.cpuTip" aria-label="Maximum CPU for Stockfish" title="Maximum CPU Stockfish can use, even when the PC is idle">
-      <option value="0.5">Max 50% CPU</option>
-      <option value="0.75" selected>Max 75% CPU</option>
-      <option value="0.9">Max 90% CPU</option>
-    </select>
+    <div class="engine-status" id="engineStatus" role="status"><span class="dot" aria-hidden="true"></span><span id="engineStatusText" data-i18n="app.status.connecting">Connecting…</span></div>
+    <button class="tertiary icon-btn settings-btn" id="btnSettings" data-icon="settings" data-i18n-title="app.settings.open" data-i18n-aria-label="app.settings.open" aria-label="Settings"></button>
     <!-- Desktop app only: update button next to the window buttons (only when one is ready) -->
     <div class="title-actions">
       <button class="update-btn hidden" id="btnUpdate" data-i18n-aria-label="app.top.update" aria-label="Install update">
@@ -61,7 +65,7 @@
       <button class="tertiary icon-btn" id="historyClose" data-icon="x" data-i18n-title="common.close" data-i18n-aria-label="app.history.close" title="Close" aria-label="Close the history"></button>
     </div>
     <button class="primary hidden" id="btnAnalyzeMissing" data-icon="star" data-i18n-title="app.history.analyzeMissingTip" title="Analyzes with Stockfish, one after another, the imported or finished games that are not analyzed yet">Analyze the rest</button>
-    <input type="search" id="historySearch" data-i18n-placeholder="app.history.search" data-i18n-aria-label="app.history.search" placeholder="Search by player, opening…" aria-label="Search by player, opening…" autocomplete="off">
+    <input type="search" id="historySearch" data-i18n-title="app.history.searchTip" data-i18n-placeholder="app.history.search" data-i18n-aria-label="app.history.search" placeholder="Search by player, opening…" aria-label="Search by player, opening…" autocomplete="off">
     <div id="historyList" class="history-list"></div>
   </aside>
   <div class="history-backdrop hidden" id="historyBackdrop"></div>
@@ -86,6 +90,8 @@
         <button id="btnNext" data-i18n-title="app.board.next" data-i18n-aria-label="app.board.nextLabel" title="Next (→)" aria-label="Next move" data-icon="chevron-right"></button>
         <button id="btnLast" data-i18n-title="app.board.last" data-i18n-aria-label="app.board.lastLabel" title="End (↓)" aria-label="Go to the end" data-icon="chevron-last"></button>
         <button id="btnFlip" data-i18n-title="app.board.flip" data-i18n-aria-label="app.board.flipLabel" title="Flip board (F)" aria-label="Flip the board" data-icon="arrow-up-down"></button>
+        <button id="btnEditStart" class="editor-only" data-icon="chess-pawn" data-i18n="app.editor.startPos" data-i18n-title="app.editor.startPosTip" title="The pieces as at the start of a normal game">Starting position</button>
+        <button id="btnEditClear" class="editor-only" data-icon="eraser" data-i18n="app.editor.clear" data-i18n-title="app.editor.clearTip" title="Leaves only the two kings">Clear board</button>
       </div>
     </section>
 
@@ -147,7 +153,11 @@
         </div>
       </div>
 
-      <div class="card engine-card">
+      <div class="card engine-card" id="engineCard">
+        <div class="engine-collapsed hidden" id="engineCollapsed">
+          <span data-icon="info" data-i18n="app.engine.offWhilePlaying">Engine off while you play</span>
+          <button class="small" id="btnEngineOn" data-i18n="app.engine.turnOn">Turn on</button>
+        </div>
         <div class="card-head">
           <label class="switch" data-i18n-title="app.engine.toggleTip" title="Turn the engine on or off">
             <input type="checkbox" id="engineToggle" checked data-i18n-aria-label="app.engine.toggleLabel" aria-label="Analysis engine on"><span></span>
@@ -156,39 +166,38 @@
             <strong id="engineName">Stockfish</strong>
             <small id="engineMeta">—</small>
           </div>
-          <div class="engine-opts">
-            <select id="multipv" data-i18n-title="app.engine.linesTip" data-i18n-aria-label="app.engine.linesLabel" title="Number of lines" aria-label="Number of engine lines">
-              <option value="1">1 line</option>
-              <option value="2">2 lines</option>
-              <option value="3" selected>3 lines</option>
-              <option value="5">5 lines</option>
-            </select>
-            <select id="liveDepth" data-i18n-title="app.engine.depthTip" data-i18n-aria-label="app.engine.depthLabel" title="Maximum depth" aria-label="Maximum engine depth">
-              <option value="24">Depth 24</option>
-              <option value="30" selected>Depth 30</option>
-              <option value="40">Depth 40</option>
-              <option value="">Infinite</option>
-            </select>
-          </div>
+          <label class="inline-switch" data-i18n-title="app.engine.arrowsTip" title="Draw the engine's moves as arrows on the board">
+            <span class="switch"><input type="checkbox" id="arrowsToggle"><span></span></span>
+            <span data-i18n="app.engine.arrows">Engine arrows</span>
+          </label>
         </div>
         <div id="pvLines" class="pv-lines"></div>
       </div>
 
-      <div class="card">
+      <div class="card analysis-card" id="analysisCard">
         <div class="btn-row">
-          <button id="btnImport" class="primary" data-icon="download" data-i18n="app.review.import">Import</button>
+          <button id="btnImport" class="primary" data-icon="download" data-i18n="app.review.import" data-i18n-title="app.review.importTip" title="Import games (Ctrl+O)">Import</button>
           <button id="btnReview" data-icon="star" data-i18n-title="app.review.analyzeTip" title="Analyzes only the moves that are not analyzed yet">Analyze</button>
-          <select id="reviewDepth" data-i18n-title="app.review.depthTip" data-i18n-aria-label="app.review.depthLabel" title="Analysis depth" aria-label="Analysis depth">
+          <span class="analyzed-state hidden" id="analyzedState" data-icon="circle-check" role="status" data-i18n="app.review.analyzed">Game analyzed</span>
+          <select id="reviewDepth" data-i18n-title="app.review.depthTip" data-i18n-aria-label="app.review.depthLabel" title="Analysis quality" aria-label="Analysis quality">
             <option value="16" data-i18n="app.review.fast">Fast</option>
             <option value="20" selected data-i18n="app.review.normal">Normal</option>
             <option value="24" data-i18n="app.review.deep">Deep</option>
           </select>
         </div>
-        <div id="reviewProgress" class="progress hidden"><div class="bar"></div><span></span></div>
+        <div id="reviewProgress" class="review-progress hidden">
+          <div class="progress"><div class="bar"></div><span></span></div>
+          <button class="small" id="btnReviewCancel" data-i18n="common.cancel" data-i18n-title="app.review.cancelTip" title="Stops the analysis; what is already analyzed stays saved">Cancel</button>
+        </div>
+      </div>
+
+      <div class="notice info hidden mode-notice" id="modeNotice" role="status">
+        <span id="modeNoticeText"></span>
+        <button class="small" id="btnModeNotice"></button>
       </div>
 
       <div class="card comment hidden" id="commentCard"></div>
-      <div class="card graph-card hidden" id="graphCard"><svg id="graph"></svg></div>
+      <div class="card graph-card hidden" id="graphCard"><svg id="graph" role="img" data-i18n-aria-label="app.graph.label" aria-label="Advantage chart: click to go to that move"></svg></div>
 
       <div class="card moves-card">
         <div class="moves-head">
@@ -199,7 +208,7 @@
             <button id="btnCopyPgn" class="tertiary small" data-i18n="app.moves.copyPgn" data-i18n-title="app.moves.copyPgnTip" title="Copy the game as PGN">Copy PGN</button>
           </span>
         </div>
-        <div id="moveList" class="move-list"></div>
+        <div id="moveList" class="move-list" role="group" data-i18n-aria-label="app.moves.listLabel" aria-label="Moves of the game: use the arrow keys"></div>
         <div id="variation" class="variation hidden"></div>
       </div>
 
@@ -212,15 +221,13 @@
         <h2><span class="step">1</span> <span data-i18n="app.editor.step">Set up the board</span></h2>
         <p class="hint" data-i18n="app.editor.stepHint">Choose a piece and click the squares where you want it: you can place as many as you like. You can also drag them. To remove one, drag it off the board or use the eraser.</p>
         <div class="palette-row">
-          <div class="palette cg-wrap" id="paletteW"></div>
-          <div class="palette cg-wrap" id="paletteB"></div>
-          <button class="tool" id="btnEraser" data-i18n-title="app.editor.eraserTip" title="Eraser: click a piece on the board to remove it" data-icon="eraser"><span data-i18n="app.editor.eraser">Eraser</span></button>
-          <button class="tool" id="btnHand" data-i18n-title="app.editor.handTip" title="Hand: drag the pieces on the board to move them" data-icon="hand"><span data-i18n="app.editor.hand">Move</span></button>
+          <div class="palette cg-wrap" id="paletteW" role="group" data-i18n-aria-label="app.editor.paletteW" aria-label="White pieces"></div>
+          <div class="palette cg-wrap" id="paletteB" role="group" data-i18n-aria-label="app.editor.paletteB" aria-label="Black pieces"></div>
+          <button class="tool" id="btnEraser" aria-pressed="false" data-i18n-title="app.editor.eraserTip" title="Eraser: click a piece on the board to remove it" data-icon="eraser"><span data-i18n="app.editor.eraser">Eraser</span></button>
+          <button class="tool" id="btnHand" aria-pressed="true" data-i18n-title="app.editor.handTip" title="Hand: drag the pieces on the board to move them" data-icon="hand"><span data-i18n="app.editor.hand">Move</span></button>
         </div>
         <div class="brush-hint" id="brushHint"></div>
         <div class="btn-row">
-          <button id="btnEditStart" data-icon="chess-pawn" data-i18n="app.editor.startPos" data-i18n-title="app.editor.startPosTip" title="The pieces as at the start of a normal game">Starting position</button>
-          <button id="btnEditClear" data-i18n="app.editor.clear" data-i18n-title="app.editor.clearTip" title="Leaves only the two kings">Clear board</button>
           <button id="btnEditFromGame" data-i18n="app.editor.fromGame" data-i18n-title="app.editor.fromGameTip" title="Copies the position shown in the Game tab">Copy from the game</button>
         </div>
         <div class="budget" id="pieceBudget"></div>
@@ -258,25 +265,189 @@
       </div>
 
       <div class="problems notice" id="editProblems" role="status"></div>
+      <details class="problems-why hidden" id="editProblemsWhy">
+        <summary data-i18n="app.editor.why">Why?</summary>
+        <div id="editProblemsDetail"></div>
+      </details>
       <button class="primary big" id="btnStart" data-icon="play" data-i18n="app.newGame.start">Start game</button>
     </aside>
   </main>
 
-  <!-- ===== Settings ===== -->
-  <dialog id="settingsDialog" aria-labelledby="settingsTitle">
-    <div class="dialog-head">
+  <!-- ===== Settings (docs/design.md §5.9): every option applies at once and has Reset ===== -->
+  <dialog id="settingsDialog" class="settings-page" aria-labelledby="settingsTitle">
+    <div class="dialog-head settings-head">
       <h2 id="settingsTitle" data-i18n="app.settings.title">Settings</h2>
+      <div class="settings-search" data-icon="search">
+        <input type="search" id="settingsSearch" autocomplete="off" spellcheck="false" data-i18n-placeholder="app.settings.search" data-i18n-aria-label="app.settings.search" placeholder="Search settings" aria-label="Search settings">
+      </div>
       <button class="tertiary icon-btn close" id="settingsClose" data-icon="x" data-i18n-title="common.close" data-i18n-aria-label="common.close" title="Close" aria-label="Close"></button>
     </div>
-    <section class="settings-group">
-      <h3 data-i18n="app.settings.general">General</h3>
-      <fieldset class="settings-row">
-        <legend data-i18n="app.settings.language">Language</legend>
-        <label><input type="radio" name="language" value="en"> <span data-i18n="common.language.en" lang="en">English</span></label>
-        <label><input type="radio" name="language" value="es"> <span data-i18n="common.language.es" lang="es">Español</span></label>
-      </fieldset>
-      <p class="hint" data-i18n="app.settings.languageHint">Changes the language of the interface. Saved games and PGN files are not affected.</p>
-    </section>
+    <div class="settings-body">
+      <nav class="settings-nav" id="settingsNav" data-i18n-aria-label="app.settings.categories" aria-label="Categories">
+        <button data-cat="general" aria-current="true" data-i18n="app.settings.cat.general">General</button>
+        <button data-cat="board" data-i18n="app.settings.cat.board">Board</button>
+        <button data-cat="analysis" data-i18n="app.settings.cat.analysis">Analysis</button>
+        <button data-cat="performance" data-i18n="app.settings.cat.performance">Performance</button>
+        <button data-cat="accessibility" data-i18n="app.settings.cat.accessibility">Accessibility</button>
+        <button data-cat="about" data-i18n="app.settings.cat.about">About</button>
+      </nav>
+      <div class="settings-content" id="settingsContent">
+        <p class="settings-empty hidden" id="settingsEmpty"></p>
+
+        <section class="settings-group" data-cat="general">
+          <h3 data-i18n="app.settings.cat.general">General</h3>
+          <fieldset class="setting" data-setting="language">
+            <legend data-i18n="app.settings.language">Language</legend>
+            <div class="setting-options">
+              <label><input type="radio" name="language" value="en"> <span data-i18n="common.language.en" lang="en">English</span></label>
+              <label><input type="radio" name="language" value="es"> <span data-i18n="common.language.es" lang="es">Español</span></label>
+            </div>
+            <p class="hint" data-i18n="app.settings.languageHint">Changes the language of the interface. Saved games and PGN files are not affected.</p>
+            <button type="button" class="tertiary small setting-reset" data-reset="language" data-icon="rotate-ccw" data-i18n="app.settings.reset">Reset</button>
+          </fieldset>
+          <fieldset class="setting" data-setting="theme">
+            <legend data-i18n="app.settings.theme">Theme</legend>
+            <div class="setting-options">
+              <label><input type="radio" name="theme" value="dark"> <span data-i18n="app.settings.themeDark">Dark</span></label>
+              <label><input type="radio" name="theme" value="light"> <span data-i18n="app.settings.themeLight">Light</span></label>
+              <label><input type="radio" name="theme" value="system"> <span data-i18n="app.settings.themeSystem">Follow Windows</span></label>
+            </div>
+            <p class="hint" data-i18n="app.settings.themeHint">The colors of the whole app. "Follow Windows" changes them when Windows switches between light and dark.</p>
+            <button type="button" class="tertiary small setting-reset" data-reset="theme" data-icon="rotate-ccw" data-i18n="app.settings.reset">Reset</button>
+          </fieldset>
+        </section>
+
+        <section class="settings-group" data-cat="board">
+          <h3 data-i18n="app.settings.cat.board">Board</h3>
+          <fieldset class="setting" data-setting="board">
+            <legend data-i18n="app.settings.board">Board color</legend>
+            <div class="setting-options board-choices">
+              <label class="board-choice"><input type="radio" name="board" value="blue"><span class="board-preview" data-board="blue" aria-hidden="true"></span><span data-i18n="app.settings.boardBlue">Blue</span></label>
+              <label class="board-choice"><input type="radio" name="board" value="brown"><span class="board-preview" data-board="brown" aria-hidden="true"></span><span data-i18n="app.settings.boardBrown">Brown</span></label>
+              <label class="board-choice"><input type="radio" name="board" value="green"><span class="board-preview" data-board="green" aria-hidden="true"></span><span data-i18n="app.settings.boardGreen">Green</span></label>
+            </div>
+            <button type="button" class="tertiary small setting-reset" data-reset="board" data-icon="rotate-ccw" data-i18n="app.settings.reset">Reset</button>
+          </fieldset>
+          <div class="setting" data-setting="squareCoords">
+            <label class="switch-row"><span class="switch"><input type="checkbox" name="squareCoords"><span></span></span><span class="setting-label" data-i18n="app.settings.squareCoords">Coordinates on every square</span></label>
+            <p class="hint" data-i18n="app.settings.squareCoordsHint">Writes the name of each square on it (e4, f3…), to learn them.</p>
+            <button type="button" class="tertiary small setting-reset" data-reset="squareCoords" data-icon="rotate-ccw" data-i18n="app.settings.reset">Reset</button>
+          </div>
+          <div class="setting" data-setting="animation">
+            <label class="switch-row"><span class="switch"><input type="checkbox" name="animation"><span></span></span><span class="setting-label" data-i18n="app.settings.animation">Piece animation</span></label>
+            <p class="hint" data-i18n="app.settings.animationHint">The pieces slide to their square. Always off when "Reduce motion" is on.</p>
+            <button type="button" class="tertiary small setting-reset" data-reset="animation" data-icon="rotate-ccw" data-i18n="app.settings.reset">Reset</button>
+          </div>
+        </section>
+
+        <section class="settings-group" data-cat="analysis">
+          <h3 data-i18n="app.settings.cat.analysis">Analysis</h3>
+          <fieldset class="setting" data-setting="analysisDepth">
+            <legend data-i18n="app.settings.analysisDepth">Analysis quality</legend>
+            <div class="setting-options stacked">
+              <label><input type="radio" name="analysisDepth" value="16"> <span data-i18n="app.settings.qualityFast">Fast: about half a minute per game</span></label>
+              <label><input type="radio" name="analysisDepth" value="20"> <span data-i18n="app.settings.qualityNormal">Normal: about a minute per game</span></label>
+              <label><input type="radio" name="analysisDepth" value="24"> <span data-i18n="app.settings.qualityDeep">Deep: a few minutes per game</span></label>
+            </div>
+            <p class="hint" data-i18n="app.settings.analysisDepthHint">Used by "Analyze" and when analyzing several games. It can also be changed next to the Analyze button.</p>
+            <button type="button" class="tertiary small setting-reset" data-reset="analysisDepth" data-icon="rotate-ccw" data-i18n="app.settings.reset">Reset</button>
+          </fieldset>
+          <fieldset class="setting" data-setting="multipv">
+            <legend data-i18n="app.settings.multipv">Engine lines</legend>
+            <div class="setting-options">
+              <label><input type="radio" name="multipv" value="1"> <span>1</span></label>
+              <label><input type="radio" name="multipv" value="2"> <span>2</span></label>
+              <label><input type="radio" name="multipv" value="3"> <span>3</span></label>
+              <label><input type="radio" name="multipv" value="5"> <span>5</span></label>
+            </div>
+            <p class="hint" data-i18n="app.settings.multipvHint">How many different moves the engine card shows, each with how the game could go on.</p>
+            <button type="button" class="tertiary small setting-reset" data-reset="multipv" data-icon="rotate-ccw" data-i18n="app.settings.reset">Reset</button>
+          </fieldset>
+          <fieldset class="setting" data-setting="liveDepth">
+            <legend data-i18n="app.settings.liveDepth">Engine depth</legend>
+            <div class="setting-options">
+              <label><input type="radio" name="liveDepth" value="24"> <span>24</span></label>
+              <label><input type="radio" name="liveDepth" value="30"> <span>30</span></label>
+              <label><input type="radio" name="liveDepth" value="40"> <span>40</span></label>
+              <label><input type="radio" name="liveDepth" value="0"> <span data-i18n="app.settings.unlimited">Unlimited</span></label>
+            </div>
+            <p class="hint" data-i18n="app.settings.liveDepthHint">How many moves ahead the engine card looks. Deeper is more exact but takes longer and uses the processor for more time.</p>
+            <button type="button" class="tertiary small setting-reset" data-reset="liveDepth" data-icon="rotate-ccw" data-i18n="app.settings.reset">Reset</button>
+          </fieldset>
+          <div class="setting" data-setting="engineArrows">
+            <label class="switch-row"><span class="switch"><input type="checkbox" name="engineArrows"><span></span></span><span class="setting-label" data-i18n="app.settings.engineArrows">Engine arrows</span></label>
+            <p class="hint" data-i18n="app.settings.engineArrowsHint">Draws the engine's best moves as blue and gray arrows on the board. Also in the engine card.</p>
+            <button type="button" class="tertiary small setting-reset" data-reset="engineArrows" data-icon="rotate-ccw" data-i18n="app.settings.reset">Reset</button>
+          </div>
+        </section>
+
+        <section class="settings-group" data-cat="performance">
+          <h3 data-i18n="app.settings.cat.performance">Performance</h3>
+          <fieldset class="setting" data-setting="maxCpu">
+            <legend data-i18n="app.settings.maxCpu">Maximum processor use</legend>
+            <div class="setting-options">
+              <label><input type="radio" name="maxCpu" value="0.5"> <span data-pct="0.5">50%</span></label>
+              <label><input type="radio" name="maxCpu" value="0.75"> <span data-pct="0.75">75%</span></label>
+              <label><input type="radio" name="maxCpu" value="0.9"> <span data-pct="0.9">90%</span></label>
+            </div>
+            <p class="hint" data-i18n="app.settings.maxCpuHint">The most the engine may take even when the PC is idle. It always uses only what other programs leave free, at low priority.</p>
+            <p class="hint" data-i18n="app.settings.threadsHint">Threads: the engine splits its work into threads, one per free processor core; more threads, faster analysis.</p>
+            <p class="hint" data-i18n="app.settings.memoryHint">Memory: the engine keeps what it already calculated in memory, sized from the free memory when the app starts.</p>
+            <p class="engine-details" id="engineDetails"></p>
+            <button type="button" class="tertiary small setting-reset" data-reset="maxCpu" data-icon="rotate-ccw" data-i18n="app.settings.reset">Reset</button>
+          </fieldset>
+        </section>
+
+        <section class="settings-group" data-cat="accessibility">
+          <h3 data-i18n="app.settings.cat.accessibility">Accessibility</h3>
+          <fieldset class="setting" data-setting="reduceMotion">
+            <legend data-i18n="app.settings.reduceMotion">Reduce motion</legend>
+            <div class="setting-options">
+              <label><input type="radio" name="reduceMotion" value="system"> <span data-i18n="app.settings.motionSystem">Follow Windows</span></label>
+              <label><input type="radio" name="reduceMotion" value="on"> <span data-i18n="app.settings.on">On</span></label>
+              <label><input type="radio" name="reduceMotion" value="off"> <span data-i18n="app.settings.off">Off</span></label>
+            </div>
+            <p class="hint" data-i18n="app.settings.reduceMotionHint">Pieces jump to their square and panels open without sliding.</p>
+            <button type="button" class="tertiary small setting-reset" data-reset="reduceMotion" data-icon="rotate-ccw" data-i18n="app.settings.reset">Reset</button>
+          </fieldset>
+          <div class="setting" data-setting="singleKeys">
+            <label class="switch-row"><span class="switch"><input type="checkbox" name="singleKeys"><span></span></span><span class="setting-label" data-i18n="app.settings.singleKeys">Single-key shortcuts (F, H, L, ?)</span></label>
+            <p class="hint" data-i18n="app.settings.singleKeysHint">Turn them off if you control the PC by voice, so a spoken word does not press them by accident. The arrow keys and the shortcuts with Ctrl keep working.</p>
+            <button type="button" class="tertiary small setting-reset" data-reset="singleKeys" data-icon="rotate-ccw" data-i18n="app.settings.reset">Reset</button>
+          </div>
+        </section>
+
+        <section class="settings-group" data-cat="about">
+          <h3 data-i18n="app.settings.cat.about">About</h3>
+          <div class="setting about">
+            <p class="about-version" id="aboutVersion">Chess Helper</p>
+            <p class="hint" id="aboutEngine"></p>
+            <div class="btn-row">
+              <button type="button" class="desktop-only" id="btnAboutCheck" data-icon="download" data-i18n="app.top.helpCheck">Check for updates</button>
+              <button type="button" class="desktop-only" id="btnAboutLogs" data-icon="folder-open" data-i18n="app.top.helpLogs">Open the logs folder</button>
+              <button type="button" id="btnAboutCopy" data-icon="copy" data-i18n="app.settings.copyDiagnostics">Copy diagnostic information</button>
+              <button type="button" id="btnAboutProject" data-icon="external-link" data-i18n="app.top.helpProject">Project page</button>
+            </div>
+            <p class="hint" data-i18n="app.settings.diagnosticsHint">The diagnostic information (versions, processor and memory) helps to fix a problem: paste it in your message. It has no games or names.</p>
+          </div>
+          <div class="setting">
+            <span class="setting-label" data-i18n="app.settings.resetAll">Reset all settings</span>
+            <p class="hint" data-i18n="app.settings.resetAllHint">Every option goes back to how it came, except the language. You can undo it right after.</p>
+            <div class="btn-row"><button type="button" id="btnResetAll" data-icon="rotate-ccw" data-i18n="app.settings.resetAllButton">Reset all</button></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ===== Keyboard shortcuts (? or Ctrl+/) ===== -->
+  <dialog id="shortcutsDialog" aria-labelledby="shortcutsTitle">
+    <div class="dialog-head">
+      <h2 id="shortcutsTitle" data-i18n="app.shortcuts.title">Keyboard shortcuts</h2>
+      <button class="tertiary icon-btn close" id="shortcutsClose" data-icon="x" data-i18n-title="common.close" data-i18n-aria-label="common.close" title="Close" aria-label="Close"></button>
+    </div>
+    <table class="shortcuts" id="shortcutsTable"></table>
+    <p class="hint" id="shortcutsNote"></p>
   </dialog>
 
   <!-- ===== Import ===== -->
@@ -325,6 +496,6 @@
     <button class="tertiary icon-btn" id="bannerClose" data-icon="x" data-i18n-title="common.close" data-i18n-aria-label="app.banner.close" title="Close" aria-label="Close the message"></button>
   </div>
 
-  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button class="small hidden" id="toastAction"></button></div>
 </body>
 </html>

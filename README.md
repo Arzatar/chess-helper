@@ -35,7 +35,9 @@ The app **updates itself**, like Discord. When it opens (and every hour while it
 - **Bots**: from ~400 Elo up to Stockfish's full strength, or an exact Elo. Includes hints, undo and resign.
 - **Going back**: in your own games, playing something else from an earlier position replaces the continuation; in imported games it opens a variation and the real game is left untouched.
 
-Shortcuts: ← → to move through the moves, ↑ ↓ to go to the start or the end, F to flip the board, and the mouse wheel over the board.
+Shortcuts: ← → to move through the moves, ↑ ↓ (or Home / End) to go to the start or the end, F to flip the board, H for the history, L to turn the engine on or off, Ctrl+F to search your games, Ctrl+Z to undo, Ctrl+O to open a .pgn file, Ctrl+, for Settings, and the mouse wheel over the board. Press ? (or Ctrl+/, or Help › Keyboard shortcuts) for the full list. The single-key ones can be turned off in Settings › Accessibility.
+
+**Settings** (Ctrl+,) has the theme (Dark, Light or Follow Windows), the board color (Blue, Brown or Green), the analysis and engine options, the processor limit and About. Every option applies at once and has Reset. Deleting a game or resigning acts at once and shows **Undo**; deleted games stay in a `trash` folder in the data folder for 30 days.
 
 ### How close it is to chess.com
 
@@ -46,7 +48,7 @@ chess.com does not publish its accuracy formula, so the app approximates it. Wit
 The app does not use a fixed amount of CPU: it adapts to what your PC has free.
 
 - Stockfish runs at **low priority**: your games and other programs always come first.
-- Every second and a half it measures how much CPU the other programs use and gives Stockfish only what is left, **never going over the cap** (75% by default; it can be changed at the top right).
+- Every second and a half it measures how much CPU the other programs use and gives Stockfish only what is left, **never going over the cap** (75% by default; it can be changed in Settings › Performance).
 - RAM adapts too, and at least 4 GB are always left free.
 
 ## If something goes wrong

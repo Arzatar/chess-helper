@@ -95,6 +95,29 @@ for (const theme of ['dark', 'light']) {
   });
 }
 
+// The boards (design.md §4.1): black pieces stand out on the dark squares, the black outline of the
+// white pieces on the light ones, and the two square colors can be told apart. The values are the
+// ones measured in design.md, so a color change shows up here.
+test('board colors: pieces stand out on every board (design.md §4.1)', () => {
+  const vars = themes.dark;
+  const near = (v, expected) => Math.abs(v - expected) < 0.02;
+  const expected = {
+    blue: { piece: 7.89, outline: 16.24, squares: 2.06 },
+    brown: { piece: 6.67, outline: 15.30, squares: 2.29 },
+    green: { piece: 6.27, outline: 17.80, squares: 2.84 },
+  };
+  for (const [board, e] of Object.entries(expected)) {
+    const piece = contrast(vars, '--piece-black', `--board-${board}-dark`);
+    const outline = contrast(vars, '--piece-black', `--board-${board}-light`);
+    const squares = contrast(vars, `--board-${board}-light`, `--board-${board}-dark`);
+    assert.ok(piece >= 4.5 && near(piece, e.piece), `${board}: black piece on a dark square ${piece.toFixed(2)}:1`);
+    assert.ok(outline >= 4.5 && near(outline, e.outline), `${board}: white piece outline on a light square ${outline.toFixed(2)}:1`);
+    assert.ok(squares >= 2 && near(squares, e.squares), `${board}: light vs dark square ${squares.toFixed(2)}:1`);
+  }
+  // Blue, the default, gives the black pieces the most contrast
+  assert.ok(contrast(vars, '--piece-black', '--board-blue-dark') > contrast(vars, '--piece-black', '--board-brown-dark'));
+});
+
 test('the documented values hold (design.md §3.2, §3.3)', () => {
   const near = (v, expected) => Math.abs(v - expected) < 0.02;
   assert.ok(near(contrast(themes.dark, '--text', '--panel'), 12.10), 'dark text on panel 12.10:1');

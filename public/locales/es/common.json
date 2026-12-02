@@ -4,5 +4,9 @@
   "black": "Negras",
   "close": "Cerrar",
   "cancel": "Cancelar",
-  "language": { "en": "English", "es": "Español" }
+  "language": {
+    "en": "English",
+    "es": "Español"
+  },
+  "undo": "Deshacer"
 }

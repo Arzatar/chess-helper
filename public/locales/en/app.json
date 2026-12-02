@@ -8,11 +8,69 @@
   "settings": {
     "open": "Settings (Ctrl+,)",
     "title": "Settings",
-    "general": "General",
     "language": "Language",
     "languageHint": "Changes the language of the interface. Saved games and PGN files are not affected.",
-    "saved": "Saved",
-    "saveError": "Could not save the settings ({error})."
+    "saveError": "Could not save the settings ({error}).",
+    "search": "Search settings",
+    "categories": "Categories",
+    "cat": {
+      "general": "General",
+      "board": "Board",
+      "analysis": "Analysis",
+      "performance": "Performance",
+      "accessibility": "Accessibility",
+      "about": "About"
+    },
+    "reset": "Reset",
+    "resetLabel": "Reset {option}",
+    "resetTip": "Back to how it came",
+    "noMatch": "No setting matches \"{query}\".",
+    "theme": "Theme",
+    "themeDark": "Dark",
+    "themeLight": "Light",
+    "themeSystem": "Follow Windows",
+    "themeHint": "The colors of the whole app. \"Follow Windows\" changes them when Windows switches between light and dark.",
+    "board": "Board color",
+    "boardBlue": "Blue",
+    "boardBrown": "Brown",
+    "boardGreen": "Green",
+    "squareCoords": "Coordinates on every square",
+    "squareCoordsHint": "Writes the name of each square on it (e4, f3…), to learn them.",
+    "animation": "Piece animation",
+    "animationHint": "The pieces slide to their square. Always off when \"Reduce motion\" is on.",
+    "analysisDepth": "Analysis quality",
+    "qualityFast": "Fast: about half a minute per game",
+    "qualityNormal": "Normal: about a minute per game",
+    "qualityDeep": "Deep: a few minutes per game",
+    "analysisDepthHint": "Used by \"Analyze\" and when analyzing several games. It can also be changed next to the Analyze button.",
+    "multipv": "Engine lines",
+    "multipvHint": "How many different moves the engine card shows, each with how the game could go on.",
+    "liveDepth": "Engine depth",
+    "unlimited": "Unlimited",
+    "liveDepthHint": "How many moves ahead the engine card looks. Deeper is more exact but takes longer and keeps the processor busy for more time.",
+    "engineArrows": "Engine arrows",
+    "engineArrowsHint": "Draws the engine's best moves as blue and gray arrows on the board. Also in the engine card.",
+    "maxCpu": "Maximum processor use",
+    "maxCpuHint": "The most the engine may take even when the PC is idle. It always uses only what other programs leave free, at low priority.",
+    "threadsHint": "Threads: the engine splits its work into threads, one per free processor core; more threads, faster analysis.",
+    "memoryHint": "Memory: the engine keeps what it already calculated in memory, sized from the free memory when the app starts.",
+    "reduceMotion": "Reduce motion",
+    "motionSystem": "Follow Windows",
+    "on": "On",
+    "off": "Off",
+    "reduceMotionHint": "Pieces jump to their square and panels open without sliding.",
+    "singleKeys": "Single-key shortcuts (F, H, L, ?)",
+    "singleKeysHint": "Turn them off if you control the PC by voice, so a spoken word does not press them by accident. The arrow keys and the shortcuts with Ctrl keep working.",
+    "version": "Chess Helper, version {version}",
+    "engineInfo": "Analysis engine: {engine} (free software, GPL-3.0).",
+    "copyDiagnostics": "Copy diagnostic information",
+    "diagnosticsHint": "The diagnostic information (versions, processor and memory) helps to fix a problem: paste it in your message. It has no games or names.",
+    "diagnosticsCopied": "Diagnostic information copied",
+    "diagnosticsError": "Could not copy the diagnostic information to the clipboard.",
+    "resetAll": "Reset all settings",
+    "resetAllHint": "Every option goes back to how it came, except the language. You can undo it right after.",
+    "resetAllButton": "Reset all",
+    "resetAllDone": "All settings are back to how they came"
   },
   "top": {
     "history": "History",
@@ -22,19 +80,27 @@
     "helpCheck": "Check for updates",
     "helpLogs": "Open the logs folder",
     "helpProject": "Project page",
-    "engineTip": "Stockfish only uses what your PC has free, at low priority",
-    "cpuLabel": "Maximum CPU for Stockfish",
-    "cpuTip": "Maximum CPU Stockfish can use, even when the PC is idle",
-    "cpuOption": "Max {pct} CPU",
-    "update": "Install update"
+    "update": "Install update",
+    "helpTip": "Help: keyboard shortcuts, about the app and updates",
+    "helpShortcuts": "Keyboard shortcuts",
+    "helpAbout": "About Chess Helper"
   },
   "status": {
     "connecting": "Connecting…",
-    "noConnection": "No connection to the server…",
-    "connected": "Connected",
     "resources": "{engine} · {use} · {threads}/{ncpu} threads available · other programs {pct}",
     "using": "using {n}",
-    "idle": "idle"
+    "idle": "idle",
+    "ready": "Engine ready",
+    "analyzing": "Analyzing",
+    "paused": "Paused",
+    "offline": "Offline",
+    "tip": {
+      "connecting": "Starting the engine…",
+      "ready": "The engine is ready. It only uses what your PC has free, at low priority.",
+      "analyzing": "The engine is working. It only uses what your PC has free, at low priority.",
+      "paused": "The engine is off: turn it on in the engine card or with L.",
+      "offline": "No connection with the engine. It reconnects by itself; if it does not, restart the app."
+    }
   },
   "banner": {
     "close": "Close the message"
@@ -96,11 +162,12 @@
     "undo": "Undo",
     "undoTip": "Undoes back to your last turn",
     "resign": "Resign",
-    "confirmResign": "Are you sure you want to resign?",
     "pause": "Pause",
     "resume": "Continue",
     "pauseTip": "Stop or continue the game between bots",
-    "botError": "The bot could not choose a move ({error}). Press Pause and Continue, or open the game again."
+    "botError": "The bot could not choose a move ({error}). Press Pause and Continue, or open the game again.",
+    "resigned": "You resigned",
+    "resignUndone": "The game goes on: it is your move"
   },
   "bots": {
     "pipo": "Just learned how the pieces move.",
@@ -112,21 +179,12 @@
     "fausto": "Master level.",
     "magna": "Elite grandmaster level.",
     "stockfish": "Full strength. Good luck.",
-    "custom": "Custom bot with an Elo of {elo}."
+    "custom": "Custom bot with an Elo of {elo}.",
+    "label": "{name} ({elo} · {level})"
   },
   "engine": {
     "toggleTip": "Turn the engine on or off",
     "toggleLabel": "Analysis engine on",
-    "linesTip": "Number of lines",
-    "linesLabel": "Number of engine lines",
-    "lines": {
-      "one": "{count} line",
-      "other": "{count} lines"
-    },
-    "depthTip": "Maximum depth",
-    "depthLabel": "Maximum engine depth",
-    "depthOption": "Depth {depth}",
-    "infinite": "Infinite",
     "off": "Engine off",
     "offPlaying": "Engine off (so you don't see the solution while you play)",
     "metaOff": "off",
@@ -140,24 +198,39 @@
     "metaCalculating": "calculating…",
     "calculating": "Calculating…",
     "npsM": "{n} M nodes/s",
-    "npsK": "{n} k nodes/s"
+    "npsK": "{n} k nodes/s",
+    "offWhilePlaying": "Engine off while you play",
+    "turnOn": "Turn on",
+    "arrows": "Engine arrows",
+    "arrowsTip": "Draw the engine's best moves as arrows on the board"
   },
   "review": {
     "import": "Import",
     "analyze": "Analyze",
-    "analyzeNew": "Analyze new moves ({count})",
-    "analyzed": "Analyzed",
+    "analyzeNew": {
+      "one": "Analyze {count} new move",
+      "other": "Analyze {count} new moves"
+    },
+    "analyzed": "Game analyzed",
     "analyzeTip": "Analyzes only the moves that are not analyzed yet",
-    "depthTip": "Analysis depth",
-    "depthLabel": "Analysis depth",
+    "depthTip": "Analysis quality: Fast, Normal or Deep (also in Settings › Analysis)",
+    "depthLabel": "Analysis quality",
     "fast": "Fast",
     "normal": "Normal",
     "deep": "Deep",
-    "progress": "Analyzing position {done} of {total} (depth {depth})",
+    "progress": "Analyzing position {done} of {total}",
     "noMoves": "There are no moves to analyze",
     "batchBusy": "The engine is analyzing your games from the history. Wait until it finishes or press \"Stop\" below.",
     "allDone": "Everything is already analyzed",
-    "finished": "Analysis finished"
+    "finished": "Analysis finished",
+    "leftSeconds": "about {n} s left",
+    "leftMinutes": {
+      "one": "about {count} min left",
+      "other": "about {count} min left"
+    },
+    "cancelled": "Analysis cancelled: what was already analyzed is kept",
+    "cancelTip": "Stops the analysis; what is already analyzed stays saved",
+    "importTip": "Import games (Ctrl+O opens a .pgn file)"
   },
   "summary": {
     "accuracy": "Accuracy",
@@ -192,7 +265,8 @@
     "empty": "Move the pieces on the board, start a new game or import one to analyze it.",
     "variation": "Variation:",
     "backToGame": "Back to the game",
-    "accuracy": "Accuracy {value}"
+    "accuracy": "Accuracy {value}",
+    "listLabel": "Moves of the game: the arrow keys move through them, Enter opens one"
   },
   "errors": {
     "saveGame": "Could not save the game ({error}). What you did is still on screen; try again later.",
@@ -200,7 +274,9 @@
     "rename": "Could not rename the game ({error}).",
     "readGame": "Could not read the game ({error}).",
     "readFile": "Could not read the file ({error}). Check that it is a .pgn text file.",
-    "server": "Something went wrong ({detail})."
+    "server": "Something went wrong ({detail}).",
+    "deleteGame": "Could not delete the game ({error}).",
+    "restoreGame": "Could not bring the game back ({error})."
   },
   "history": {
     "title": "History",
@@ -213,8 +289,6 @@
     "renameLabel": "Rename {title}",
     "delete": "Delete",
     "deleteLabel": "Delete {title}",
-    "confirmDelete": "Delete \"{title}\" from the history?",
-    "thisGame": "this game",
     "source": {
       "bot": "Against a bot",
       "manual": "No bots",
@@ -235,7 +309,10 @@
       "other": "{count} exercises · solved: {solved}"
     },
     "practiceTip": "Practice only the exercises from this game",
-    "loading": "Loading your history…"
+    "loading": "Loading your history…",
+    "deleted": "Game deleted: {title}",
+    "restored": "The game is back in your history",
+    "searchTip": "Search your games (Ctrl+F)"
   },
   "newGame": {
     "step": "Who plays each side?",
@@ -244,7 +321,7 @@
     "customElo": "Custom bot Elo:",
     "customOption": "Bot with an exact Elo ({elo})",
     "describeYou": "<b>{side}:</b> you.",
-    "describeBot": "<b>{side}:</b> {avatar} {name} ({elo}) — {desc}",
+    "describeBot": "<b>{side}:</b> {avatar} {name} ({elo} · {level}) — {desc}",
     "start": "Start game"
   },
   "editor": {
@@ -307,6 +384,20 @@
         "bishop": "black bishop",
         "knight": "black knight",
         "pawn": "black pawn"
+      }
+    },
+    "place": "Place {piece}",
+    "paletteW": "White pieces",
+    "paletteB": "Black pieces",
+    "why": "Why?",
+    "removePieces": {
+      "w": {
+        "one": "Remove {count} white piece to be able to play.",
+        "other": "Remove {count} white pieces to be able to play."
+      },
+      "b": {
+        "one": "Remove {count} black piece to be able to play.",
+        "other": "Remove {count} black pieces to be able to play."
       }
     }
   },
@@ -442,5 +533,53 @@
       "error": "Could not check for updates. Check your internet connection and try again later."
     },
     "unavailable": "Updates only work in the installed app."
+  },
+  "undoTip": "Undo (Ctrl+Z)",
+  "level": {
+    "beginner": "Beginner",
+    "intermediate": "Intermediate",
+    "advanced": "Advanced",
+    "master": "Master"
+  },
+  "mode": {
+    "variation": "You are in a variation: the game does not change",
+    "earlier": "You are viewing move {move}: a move here replaces the rest of the game",
+    "start": "You are viewing the starting position: a move here replaces the game",
+    "goToEnd": "Go to the end"
+  },
+  "graph": {
+    "label": "Advantage chart: click to go to that move"
+  },
+  "tips": {
+    "blueBoard": "The board is now blue. You can switch back to brown in Settings › Board.",
+    "boardSettings": "Board settings"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "key": {
+      "home": "Home",
+      "end": "End",
+      "esc": "Esc",
+      "ctrl": "Ctrl",
+      "wheel": "Mouse wheel over the board"
+    },
+    "rows": {
+      "prevNext": "Previous / next move",
+      "startEnd": "Go to the start / the end",
+      "wheel": "Previous / next move",
+      "flip": "Flip the board",
+      "history": "Open or close the history",
+      "engine": "Turn the engine on or off",
+      "search": "Search your games",
+      "undo": "Undo your last move, or what the notice on screen offers to undo",
+      "openFile": "Open a .pgn file",
+      "settings": "Settings",
+      "sheet": "This list of shortcuts",
+      "escape": "Close a panel, dialog or menu; leave a variation; drop the editor piece",
+      "zoom": "Zoom in, zoom out, normal size"
+    },
+    "offNow": "(off in Settings)",
+    "note": "No shortcut works while you type in a text box. The single-key ones can be turned off in Settings › Accessibility.",
+    "noteOff": "The single-key shortcuts are off (Settings › Accessibility)."
   }
 }

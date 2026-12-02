@@ -13,7 +13,7 @@ References use the same notation as `design.md`: *[A7.1]* is item 1 of section 7
 | 0 | Fix the audit's defects and accessibility failures | S–M | 1.8.3 | **Done** |
 | 1 | English codebase and i18n: code in English, interface in English or Spanish | L | 1.9.0 | **Done** |
 | 2 | Tokens and visual base: same look, no loose values, light theme prepared | L | 1.10.0 | **Done** (in review) |
-| 3 | Layout, navigation and Settings: full Settings page, blue board, themes, narrow window, keyboard, undo | L | 1.11.0 | |
+| 3 | Layout, navigation and Settings: full Settings page, blue board, themes, narrow window, keyboard, undo | L | 1.11.0 | **Done** (in review) |
 | 4 | Guided review of both players' key moments | M–L | 1.12.0 | |
 | 5 | Practice: spaced repetition and "Convert advantages" | M | 1.13.0 | |
 | 6 | First run and empty states | S–M | 1.14.0 | |
@@ -241,6 +241,21 @@ Before release, the migration is tried on a **copy** of real data from 1.8.x.
 ---
 
 ## Phase 3 · Layout, navigation and Settings
+
+**Status:** implemented (to be released as 1.11.0 after the owner's review). Notes on what differs from the plan below:
+- **Settings** is the Phase 1 dialog grown into a page-size dialog (categories on the left, a search box on top that ignores accents and capitals, instant changes). Each option has its own "Reset", shown only when it is not at its default, plus "Reset all" in About with Undo. The options and defaults live in `public/js/settings.js` (shared by the page, the server and the tests); `settings.json` only stores what the user chose. The old `maxCpu` value in the browser storage is carried over once and removed.
+- **Board colors** are variables in `app.css` (`--board-blue-light` …) drawn with a CSS conic gradient, not a separate `board-themes.css` with SVG patterns, so `contrast.test.js` can check the values of `design.md` §4.1. `chessground.brown.css` is no longer loaded. The one-time tip is a notice with a "Board settings" button, shown when `settings.json` comes from a version before 1.11 (no `boardTipSeen`) and no board was chosen; fresh installs get `boardTipSeen: true` on their first start.
+- **Panel order:** the engine card stays where it was (owner's rule: keep the location of existing cards) instead of moving to 7th place as in `design.md` §5.2. The mode notice ("You are viewing move 12… · Go to the end", "You are in a variation · Back to the game") goes between the analysis card and the comment. At 960×1000 the comment is still fully visible next to the board without scrolling (end-to-end test). The narrow layout uses a 320–340 px panel (not 300) so the editor's six 44 px pieces still fit; at 960 px the board is 560 px.
+- **Engine card:** the lines and depth selectors moved to Settings › Analysis; the card has an "Engine arrows" switch instead. As `design.md` §3.6 says, engine arrows are **off by default**, which changes what current users see (one click to turn them back on). The analysis quality selector stays next to Analyze (used every day) and is kept in sync with Settings › Analysis.
+- **Engine status** words: Connecting, Engine ready, Analyzing, Paused (engine switched off) and Offline; the details are in the tooltip and in Settings › Performance.
+- **Help menu** is labeled ("Help") next to the name, also in the browser (desktop-only items hidden there): Keyboard shortcuts, About (opens Settings › About), Check for updates, Open the logs folder, Project page. The Settings button moved to the right of the engine status, as in `design.md` §5.1.
+- **Undo:** deleting moves the game to `trash/` in the data folder (`deletedAt` stored in the file; purged after 30 days when the history is listed, at most once an hour; `POST /api/games/:id/restore`). Undo lives in the toast (8 s, pauses under the pointer or with focus) and in Ctrl+Z. Resigning shows "You resigned · Undo". No `confirm()` is left.
+- **Keyboard:** besides the planned shortcuts, L turns the engine on and off (X waits for "Show threat" in Phase 7); single-key shortcuts that can be turned off are F, H, L and ?. Esc also leaves a variation.
+- **Reduce motion:** "On" forces it from the app; "Off" brings back the piece animation, but the guide's `tokens.css` rule still shortens interface transitions when Windows asks for it (the file is kept unchanged).
+- **Bot level in words:** Beginner up to 850, Intermediate up to 1500, Advanced up to 2100, Master above.
+- **Editor:** the Eraser and Move tools are a row under the palettes (they no longer fit beside them in a 320–420 px panel); Starting position and Clear board moved below the board next to Flip; Copy from the game stays in the card.
+- **Desktop:** the window's size, position and maximized state are saved in `window-state.json` (ignored if off every screen); the window starts with the saved theme's colors, and the page recolors the title bar buttons through `app:titlebar-colors` on every theme change, including Windows switching under "Follow Windows". A processor limit given when starting the server (tests, `MAX_CPU`) now wins over the Settings value, so the end-to-end tests never raise it.
+- **Not checked yet (by hand, Electron):** the title bar recolor, Follow Windows when Windows switches, and the remembered window position. Testing with people is still to do. The version in `package.json` was not changed.
 
 **Goal:** everything can be found and used without a mouse, the app works at half screen, nothing is lost with one click, and the owner's appearance choices (board, theme) are in place.
 
