@@ -48,7 +48,7 @@ test('app, server, desktop and scripts have no Spanish', () => {
     ...files(join(ROOT, 'electron'), ['.js', '.cjs']), ...files(join(ROOT, 'scripts'), ['.js', '.mjs', '.ps1']),
   ];
   for (const f of sources) {
-    readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+    readFileSync(f, 'utf8').split(/\r?\n/).forEach((line, i) => { // CRLF on Windows checkouts
       if (allowed(rel(f), line)) return;
       if (SPANISH_CHARS.test(code(line)) || spanishIn(comment(line))) problems.push(`${rel(f)}:${i + 1}: ${line.trim().slice(0, 90)}`);
     });
@@ -60,7 +60,7 @@ test('test files: comments and test names in English (expected Spanish texts are
   const problems = [];
   const testFiles = files(join(ROOT, 'test'), ['.js', '.mjs']).filter(p => !p.includes('fixtures') && !p.endsWith('english-code.test.js'));
   for (const f of testFiles) {
-    readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+    readFileSync(f, 'utf8').split(/\r?\n/).forEach((line, i) => {
       const name = line.match(/^\s*test\((['"`])(.*?)\1/)?.[2];
       for (const text of [comment(line), name && unquote(name)]) {
         if (spanishIn(text)) problems.push(`${rel(f)}:${i + 1}: ${text.slice(0, 90)}`);
@@ -72,6 +72,6 @@ test('test files: comments and test names in English (expected Spanish texts are
 
 test('the page has no hard-coded Spanish', () => {
   const html = readFileSync(join(ROOT, 'public/index.html'), 'utf8');
-  const found = html.split('\n').map((l, i) => [i + 1, l]).filter(([, l]) => SPANISH_CHARS.test(l) && !/>Español</.test(l));
+  const found = html.split(/\r?\n/).map((l, i) => [i + 1, l]).filter(([, l]) => SPANISH_CHARS.test(l) && !/>Español</.test(l));
   assert.deepEqual(found.map(([n, l]) => `index.html:${n}: ${l.trim().slice(0, 90)}`), []);
 });
