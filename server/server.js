@@ -350,7 +350,7 @@ export async function startServer({
   async function botMove({ fen, elo }) {
     if (elo === 'max') {
       const r = await bot.search({ fen, go: 'movetime 2000', options: { Threads: Math.min(4, governor.threads), UCI_LimitStrength: false, 'Skill Level': 20 } });
-      return { move: r.bestmove };
+      return { move: r?.bestmove ?? null }; // null: replaced by a newer request before it started
     }
     if (elo >= eloOpt.min) {
       // Range supported by Stockfish: its official strength limit, calibrated by Elo
@@ -358,7 +358,7 @@ export async function startServer({
         fen, go: 'movetime 800',
         options: { Threads: 1, 'Skill Level': 20, UCI_LimitStrength: true, UCI_Elo: Math.min(elo, eloOpt.max) },
       });
-      return { move: r.bestmove };
+      return { move: r?.bestmove ?? null };
     }
     // Below Stockfish's minimum: a shallow search with several candidates and a weighted random
     // choice (the lower the Elo, the more mistakes).
@@ -369,6 +369,7 @@ export async function startServer({
       fen, go: `depth ${depth}`, multipv: elo <= 600 ? 12 : 8,
       options: { Threads: 1, UCI_LimitStrength: false, 'Skill Level': 20 },
     });
+    if (!r) return { move: null };
     const cands = r.lines.filter(l => l?.pv?.length);
     if (!cands.length) return { move: r.bestmove };
     const turn = fen.split(' ')[1];

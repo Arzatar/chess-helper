@@ -93,4 +93,26 @@ export default async ({ app, page, ok, sleep, seed, text, lang, tr, pattern }) =
   await page.click('#btnPracticeSolution'); await sleep(300);
   const shown = await feedback();
   ok(pattern('app.practice.solution').test(shown) || pattern('app.practice.solutionWhy').test(shown), 'show solution');
+
+  // Show solution plays the whole line: for a mate in 2 or more, up to the mate
+  const longMate = all.find(x => x.kind === 'mate' && x.mateIn >= 2);
+  if (longMate) {
+    await page.click('[data-group="mate"]'); await sleep(500);
+    for (let i = 0; i < all.length && (await current())?.id !== longMate.id; i++) { await page.click('#btnPracticeNext'); await sleep(400); }
+    if ((await current())?.id === longMate.id) {
+      await page.click('#btnPracticeSolution');
+      await sleep(1200 + longMate.mateIn * 2 * 900);
+      ok(!!(await page.$('#practiceFeedback .solution-line')), `the whole solution is written (mate in ${longMate.mateIn})`);
+      ok(!!(await page.$('cg-board square.check')), 'and played on the board up to the mate');
+    } else ok(false, 'reach the mate exercise');
+    await page.click('[data-group="all"]'); await sleep(400);
+  }
+
+  // Start over (with undo): every exercise is new again
+  ok(!(await page.$eval('#btnPracticeReset', b => b.disabled)), 'Start over is available once there is progress');
+  await page.click('#btnPracticeReset'); await sleep(800);
+  ok(Object.keys((await (await fetch(`${app.base}/api/practice`)).json()).exercises).length === 0, 'Start over clears the progress');
+  ok(!(await page.$eval('#practiceResetDone', e => e.classList.contains('hidden'))), 'and offers Undo');
+  await page.click('#btnPracticeUndoReset'); await sleep(800);
+  ok(Object.keys((await (await fetch(`${app.base}/api/practice`)).json()).exercises).length > 0, 'Undo brings the progress back');
 };

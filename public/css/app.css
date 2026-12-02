@@ -851,3 +851,8 @@ body:not(.desktop) .settings-btn { margin-left: calc(-1 * var(--space-4)); }
 .settings-row { border: 1px solid var(--line); border-radius: var(--radius-overlay); padding: var(--space-2) var(--space-3); display: flex; gap: var(--space-4); align-items: center; margin: 0; }
 .settings-row legend { padding: 0 var(--space-2); color: var(--muted); font: var(--text-caption) var(--font-ui); }
 .settings-row label { display: flex; align-items: center; gap: var(--space-2); min-height: 24px; cursor: pointer; }
+
+/* ---------- Practice: start over, whole solution ---------- */
+.practice-reset { margin-top: var(--space-3); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.practice-reset .notice { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.solution-line { color: var(--text-2); }

@@ -119,7 +119,10 @@
     "toggleLabel": "Motor de análisis encendido",
     "linesTip": "Número de líneas",
     "linesLabel": "Número de líneas del motor",
-    "lines": { "one": "{count} línea", "other": "{count} líneas" },
+    "lines": {
+      "one": "{count} línea",
+      "other": "{count} líneas"
+    },
     "depthTip": "Profundidad máxima",
     "depthLabel": "Profundidad máxima del motor",
     "depthOption": "Prof. {depth}",
@@ -218,7 +221,10 @@
       "custom": "Tablero armado",
       "import": "Importada"
     },
-    "moves": { "one": "{count} jugada", "other": "{count} jugadas" },
+    "moves": {
+      "one": "{count} jugada",
+      "other": "{count} jugadas"
+    },
     "accuracy": "Precisión {w} / {b}",
     "notAnalyzed": "Sin analizar",
     "playedOn": "Jugada el {date}",
@@ -268,8 +274,14 @@
     },
     "castlingImpossible": "El rey o la torre no están en su casilla inicial",
     "budgetTip": "Stockfish acepta hasta 8 piezas además de las de una partida normal (1 dama, 2 torres, 2 alfiles y 2 caballos); cada peón que quede en el tablero cuenta como una.",
-    "canAdd": { "one": "{side}: puedes añadir {count} pieza más", "other": "{side}: puedes añadir {count} piezas más" },
-    "tooMany": { "one": "{side}: sobra {count} pieza", "other": "{side}: sobran {count} piezas" },
+    "canAdd": {
+      "one": "{side}: puedes añadir {count} pieza más",
+      "other": "{side}: puedes añadir {count} piezas más"
+    },
+    "tooMany": {
+      "one": "{side}: sobra {count} pieza",
+      "other": "{side}: sobran {count} piezas"
+    },
     "playable": "La posición se puede jugar.",
     "copied": "Posición copiada de la partida",
     "badFen": "Ese FEN no se puede leer",
@@ -338,7 +350,12 @@
     "solution": "La solución era <strong>{move}</strong>. Este ejercicio volverá a salir para que lo repases.",
     "solutionWhy": "La solución era <strong>{move}</strong>: {why}. Este ejercicio volverá a salir para que lo repases.",
     "pieceHint": "Mueve la pieza marcada en <strong>{square}</strong>.",
-    "saveError": "No se pudo guardar tu progreso en Practicar ({error})."
+    "saveError": "No se pudo guardar tu progreso en Practicar ({error}).",
+    "solutionLine": "Solución completa: {line}",
+    "reset": "Empezar de nuevo",
+    "resetTip": "Marca todos los ejercicios como no intentados, para practicarlos todos otra vez",
+    "resetDone": "Se reinició tu progreso: todos los ejercicios vuelven a estar sin intentar.",
+    "undo": "Deshacer"
   },
   "import": {
     "title": "Importar partidas",
@@ -373,18 +390,33 @@
     "pasteFirst": "Pega primero el PGN o el FEN, o abre un archivo .pgn.",
     "invalid": "Esto no es un PGN ni un FEN válido. Copia la partida completa: el PGN empieza con líneas como [Event \"…\"] y sigue con las jugadas (1. e4 e5…).",
     "alreadyInHistory": "Esa partida ya estaba en tu historial",
-    "importing": { "one": "Importando {count} partida…", "other": "Importando {count} partidas…" },
+    "importing": {
+      "one": "Importando {count} partida…",
+      "other": "Importando {count} partidas…"
+    },
     "saveSomeError": "No se pudieron guardar todas las partidas: {error}",
-    "imported": { "one": "Se importó {count} partida", "other": "Se importaron {count} partidas" },
-    "repeated": { "one": "{count} ya estaba en tu historial", "other": "{count} ya estaban en tu historial" },
-    "unreadable": { "one": "{count} no se pudo leer", "other": "{count} no se pudieron leer" }
+    "imported": {
+      "one": "Se importó {count} partida",
+      "other": "Se importaron {count} partidas"
+    },
+    "repeated": {
+      "one": "{count} ya estaba en tu historial",
+      "other": "{count} ya estaban en tu historial"
+    },
+    "unreadable": {
+      "one": "{count} no se pudo leer",
+      "other": "{count} no se pudieron leer"
+    }
   },
   "batch": {
     "progress": "Analizando tus partidas: {n} de {total}",
     "stop": "Detener",
     "stopTip": "Detiene el análisis; lo ya analizado queda guardado",
     "stopped": "Análisis detenido: {done} de {total} partidas listas. Para seguir, pulsa \"Analizar las que faltan\" en el historial.",
-    "finished": { "one": "Listo: {count} partida analizada.", "other": "Listo: {count} partidas analizadas." }
+    "finished": {
+      "one": "Listo: {count} partida analizada.",
+      "other": "Listo: {count} partidas analizadas."
+    }
   },
   "update": {
     "readyTip": "Hay una versión nueva ({version}) lista para instalar. Haz clic para actualizar: la app se cierra y se vuelve a abrir sola.",

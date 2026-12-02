@@ -119,7 +119,10 @@
     "toggleLabel": "Analysis engine on",
     "linesTip": "Number of lines",
     "linesLabel": "Number of engine lines",
-    "lines": { "one": "{count} line", "other": "{count} lines" },
+    "lines": {
+      "one": "{count} line",
+      "other": "{count} lines"
+    },
     "depthTip": "Maximum depth",
     "depthLabel": "Maximum engine depth",
     "depthOption": "Depth {depth}",
@@ -218,7 +221,10 @@
       "custom": "Set-up board",
       "import": "Imported"
     },
-    "moves": { "one": "{count} move", "other": "{count} moves" },
+    "moves": {
+      "one": "{count} move",
+      "other": "{count} moves"
+    },
     "accuracy": "Accuracy {w} / {b}",
     "notAnalyzed": "Not analyzed",
     "playedOn": "Played on {date}",
@@ -268,8 +274,14 @@
     },
     "castlingImpossible": "The king or the rook is not on its starting square",
     "budgetTip": "Stockfish accepts up to 8 pieces besides those of a normal game (1 queen, 2 rooks, 2 bishops and 2 knights); each pawn left on the board counts as one.",
-    "canAdd": { "one": "{side}: you can add {count} more piece", "other": "{side}: you can add {count} more pieces" },
-    "tooMany": { "one": "{side}: {count} piece too many", "other": "{side}: {count} pieces too many" },
+    "canAdd": {
+      "one": "{side}: you can add {count} more piece",
+      "other": "{side}: you can add {count} more pieces"
+    },
+    "tooMany": {
+      "one": "{side}: {count} piece too many",
+      "other": "{side}: {count} pieces too many"
+    },
     "playable": "The position can be played.",
     "copied": "Position copied from the game",
     "badFen": "That FEN can't be read",
@@ -338,7 +350,12 @@
     "solution": "The solution was <strong>{move}</strong>. This exercise will come back so you can review it.",
     "solutionWhy": "The solution was <strong>{move}</strong>: {why}. This exercise will come back so you can review it.",
     "pieceHint": "Move the marked piece on <strong>{square}</strong>.",
-    "saveError": "Could not save your Practice progress ({error})."
+    "saveError": "Could not save your Practice progress ({error}).",
+    "solutionLine": "Whole solution: {line}",
+    "reset": "Start over",
+    "resetTip": "Mark every exercise as not tried, to practice them all again",
+    "resetDone": "Your progress was reset: all exercises are new again.",
+    "undo": "Undo"
   },
   "import": {
     "title": "Import games",
@@ -373,18 +390,33 @@
     "pasteFirst": "First paste the PGN or the FEN, or open a .pgn file.",
     "invalid": "This is not a valid PGN or FEN. Copy the whole game: a PGN starts with lines like [Event \"…\"] followed by the moves (1. e4 e5…).",
     "alreadyInHistory": "That game was already in your history",
-    "importing": { "one": "Importing {count} game…", "other": "Importing {count} games…" },
+    "importing": {
+      "one": "Importing {count} game…",
+      "other": "Importing {count} games…"
+    },
     "saveSomeError": "Could not save all the games: {error}",
-    "imported": { "one": "{count} game imported", "other": "{count} games imported" },
-    "repeated": { "one": "{count} was already in your history", "other": "{count} were already in your history" },
-    "unreadable": { "one": "{count} could not be read", "other": "{count} could not be read" }
+    "imported": {
+      "one": "{count} game imported",
+      "other": "{count} games imported"
+    },
+    "repeated": {
+      "one": "{count} was already in your history",
+      "other": "{count} were already in your history"
+    },
+    "unreadable": {
+      "one": "{count} could not be read",
+      "other": "{count} could not be read"
+    }
   },
   "batch": {
     "progress": "Analyzing your games: {n} of {total}",
     "stop": "Stop",
     "stopTip": "Stops the analysis; what is already analyzed stays saved",
     "stopped": "Analysis stopped: {done} of {total} games ready. To continue, press \"Analyze the rest\" in the history.",
-    "finished": { "one": "Done: {count} game analyzed.", "other": "Done: {count} games analyzed." }
+    "finished": {
+      "one": "Done: {count} game analyzed.",
+      "other": "Done: {count} games analyzed."
+    }
   },
   "update": {
     "readyTip": "A new version ({version}) is ready to install. Click to update: the app closes and opens again by itself.",

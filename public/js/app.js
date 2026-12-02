@@ -343,7 +343,8 @@ function userMove(rec) {
   S.game = addMove(S.game, rec.uci, { atPly: S.ply });
   S.ply++;
   S.bot.hint = false;
-  S.bot.token++; // a pending bot move no longer applies
+  S.bot.token++; // a pending bot move no longer applies…
+  S.bot.thinking = false; // …so the bot is not "thinking" any more (afterGameChange asks it again)
   afterGameChange();
 }
 
@@ -409,20 +410,29 @@ function afterGameChange() {
 
 // ---------------------------------------------------------------- Bots
 // A bot plays when it is its turn in the last position of the game (not in variations or while paused).
-function maybeBotMove() {
+function maybeBotMove(retry = 0) {
   if (S.view !== 'game' || S.edit || S.bot.thinking || S.bot.paused || S.variation || S.game.result) return;
   const n = S.game.moves.length;
   const fen = mainFen(n);
   const color = turnOf(fen);
   if (!isBot(color) || new Chess(fen).isGameOver()) return;
-  botMove(color, fen, n);
+  botMove(color, fen, n, retry);
 }
 
-async function botMove(color, fen, n) {
+async function botMove(color, fen, n, retry = 0) {
   const token = ++S.bot.token;
+  S.bot.thinkingToken = token;
   const gameId = S.game.id;
   const bot = sideOf(color).bot;
   S.bot.thinking = true;
+  // Watchdog: the bot never stays "thinking" forever; with no answer, it is asked again
+  clearTimeout(S.bot.watchdog);
+  S.bot.watchdog = setTimeout(() => {
+    if (token !== S.bot.token || !S.bot.thinking) return;
+    S.bot.token++;
+    S.bot.thinking = false;
+    maybeBotMove();
+  }, 20000);
   refresh();
   const t0 = performance.now();
   let uci;
@@ -434,9 +444,20 @@ async function botMove(color, fen, n) {
   // A minimum pause so it looks natural (longer between two bots, so the game can be followed)
   const wait = (hasHuman() ? 450 : 900) - (performance.now() - t0);
   if (wait > 0) await sleep(wait);
-  if (token !== S.bot.token || S.game.id !== gameId) return; // the game changed while it was thinking
+  clearTimeout(S.bot.watchdog);
+  // The game changed while it was thinking: this answer no longer applies. "Thinking" is cleared
+  // unless a newer bot move is already on its way (it has its own token).
+  if (token !== S.bot.token || S.game.id !== gameId) {
+    if (S.bot.thinkingToken === token) { S.bot.thinking = false; refresh(); maybeBotMove(); }
+    return;
+  }
   S.bot.thinking = false;
-  if (!uci || S.game.moves.length !== n) return refresh();
+  // No move (the request was replaced on the engine side) or the position changed: ask again
+  if (!uci || S.game.moves.length !== n) {
+    refresh();
+    if (retry < 2) setTimeout(() => maybeBotMove(retry + 1), 300);
+    return;
+  }
   const followed = S.ply === n && !S.variation; // if you were looking at the end, you keep looking at it
   S.game = addMove(S.game, uci);
   if (followed) S.ply = S.game.moves.length;
@@ -1624,25 +1645,74 @@ function solvePractice() {
   renderPractice();
 }
 
-function showPracticeSolution() {
+// Shows the whole solution on the board, move by move: up to the mate in mate exercises, and the
+// line that shows what is won (up to 6 moves) in the others.
+async function showPracticeSolution() {
   const cur = S.practice.cur;
   if (!cur || cur.done || cur.busy) return;
   cur.done = true;
+  cur.busy = true;
   saveAttempt(cur.ex.id, false);
   cur.fen = cur.stepFen;
   cur.last = cur.stepLast;
-  const move = cur.pv?.[cur.pvIdx] || cur.ex.best;
-  const rec = applyMove(cur.fen, move);
-  cur.shapes = [{ orig: move.slice(0, 2), dest: move.slice(2, 4), brush: 'green' }];
-  const first = cur.fen === cur.ex.fen;
+  const start = cur.fen;
+  const first = start === cur.ex.fen;
+  let line = (cur.pv || []).slice(cur.pvIdx || 0);
+  if (!line.length) line = [cur.ex.best];
+  if (cur.ex.kind !== 'mate') line = line.slice(0, 6);
+  const recs = [];
+  let fen = start;
+  for (const uci of line) {
+    const rec = applyMove(fen, uci);
+    if (!rec) break;
+    recs.push({ ...rec, before: fen });
+    fen = rec.fen;
+    if (new Chess(fen).isGameOver()) break;
+  }
+  if (!recs.length) { cur.busy = false; return renderPractice(); }
+  const lineText = () => recs.map((r, i) => (i === 0 || r.before.split(' ')[1] === 'w' ? moveLabel(r.before, r.san) : displaySan(r.san))).join(' ');
+  cur.shapes = [{ orig: recs[0].from, dest: recs[0].to, brush: 'green' }];
   cur.feedback = feedback('info', () => {
     const ex = cur.ex;
-    const shown = esc(rec ? displaySan(rec.san) : move);
+    const shown = esc(displaySan(recs[0].san));
     return (first && ex.better
       ? t('app.practice.solutionWhy', { move: shown, why: esc(displaySanInText(ex.better)) })
-      : t('app.practice.solution', { move: shown })) + playedNote(ex);
+      : t('app.practice.solution', { move: shown }))
+      + (recs.length > 1 ? `<p class="solution-line">${t('app.practice.solutionLine', { line: esc(lineText()) })}</p>` : '')
+      + playedNote(ex);
   });
   updateBoard();
+  renderPractice();
+  // Play it on the board
+  await sleep(900);
+  for (const r of recs) {
+    if (S.practice.cur !== cur) return;
+    cur.fen = r.fen;
+    cur.last = [r.from, r.to];
+    cur.shapes = [];
+    updateBoard();
+    await sleep(850);
+  }
+  if (S.practice.cur !== cur) return;
+  cur.busy = false;
+  renderPractice();
+}
+
+// Start over: all exercises become "not tried" again. It can be undone right after.
+function resetPracticeProgress() {
+  const P = S.practice;
+  if (!P.progress || !Object.keys(P.progress).length) return;
+  P.undoProgress = P.progress;
+  P.progress = {};
+  putPracticeProgress();
+  renderPractice();
+}
+function undoPracticeReset() {
+  const P = S.practice;
+  if (!P.undoProgress) return;
+  P.progress = P.undoProgress;
+  P.undoProgress = null;
+  putPracticeProgress();
   renderPractice();
 }
 
@@ -1666,11 +1736,15 @@ function saveAttempt(id, firstTry) {
   const P = S.practice;
   P.progress = recordAttempt(P.progress || {}, id, firstTry);
   clearTimeout(practiceSaveTimer);
-  practiceSaveTimer = setTimeout(() => {
-    fetch('/api/practice', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ exercises: P.progress }) })
-      .then(async r => { if (!r.ok) throw await responseError(r); })
-      .catch(err => showError(t('app.practice.saveError', { error: err.message })));
-  }, 300);
+  P.undoProgress = null; // a new attempt ends the chance to undo a reset
+  practiceSaveTimer = setTimeout(putPracticeProgress, 300);
+}
+
+function putPracticeProgress() {
+  clearTimeout(practiceSaveTimer);
+  fetch('/api/practice', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ exercises: S.practice.progress }) })
+    .then(async r => { if (!r.ok) throw await responseError(r); })
+    .catch(err => showError(t('app.practice.saveError', { error: err.message })));
 }
 
 async function openExerciseGame() {
@@ -1688,6 +1762,9 @@ function renderPractice() {
   const P = S.practice, cur = P.cur;
   document.querySelectorAll('#practiceFilter button').forEach(b => b.classList.toggle('active', b.dataset.group === P.group));
   const show = (id, on) => $(id).classList.toggle('hidden', !on);
+  show('practiceResetDone', !!P.undoProgress);
+  show('btnPracticeReset', !P.undoProgress);
+  $('btnPracticeReset').disabled = !P.progress || !Object.keys(P.progress).length;
   if (!P.list) {
     $('practiceStats').textContent = t('app.practice.searching');
     delete $('practiceStats').dataset.total;
@@ -2160,6 +2237,8 @@ onLanguageChange(() => {
 });
 $('btnPracticeHint').onclick = practiceHint;
 $('btnPracticeSolution').onclick = showPracticeSolution;
+$('btnPracticeReset').onclick = resetPracticeProgress;
+$('btnPracticeUndoReset').onclick = undoPracticeReset;
 $('btnPracticeNext').onclick = nextExercise;
 $('btnPracticeOpen').onclick = openExerciseGame;
 $('practiceFilter').addEventListener('click', e => {

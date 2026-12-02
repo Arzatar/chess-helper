@@ -100,6 +100,13 @@
           <button data-group="material" data-i18n="app.practice.group.material">Win material</button>
           <button data-group="defend" data-i18n="app.practice.group.defend">Defend</button>
         </div>
+        <div class="practice-reset">
+          <button id="btnPracticeReset" class="small" data-i18n="app.practice.reset" data-i18n-title="app.practice.resetTip" title="Mark every exercise as not tried, to practice them all again">Start over</button>
+          <div class="notice success hidden" id="practiceResetDone" role="status">
+            <span data-i18n="app.practice.resetDone">Your progress was reset: all exercises are new again.</span>
+            <button id="btnPracticeUndoReset" class="small" data-i18n="app.practice.undo">Undo</button>
+          </div>
+        </div>
       </div>
       <div class="card practice-box" id="practiceBox">
         <div class="practice-source" id="practiceSource"></div>
