@@ -6,7 +6,7 @@ import { Chess } from 'chess.js';
 import { analyzeGame, winPct } from '../public/js/eval.js';
 import {
   exercisesFrom, dedupe, kindOf, quickGain, judge, statusOf, recordAttempt, countStatus, pickNext, KINDS, MAX_MATE, MIN_WIN,
-} from '../public/js/practica.js';
+} from '../public/js/practice.js';
 import { loadFixture, openingBook, REFERENCE_GAMES } from './helpers.js';
 
 const book = openingBook();

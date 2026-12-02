@@ -7,7 +7,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // En la app instalada el script se extrae fuera del .asar (asarUnpack), porque PowerShell no puede leerlo ahí
-const script = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'sin-regulacion.ps1')
+const script = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'no-throttling.ps1')
   .replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
 let helper = null;
 

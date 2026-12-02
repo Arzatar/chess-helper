@@ -1,8 +1,8 @@
 // Importar varias partidas a la vez (public/js/importar.js) y reconocer las que ya estaban.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { splitPgn, countGames, gameFromPgn, ownerOf, colorOf } from '../public/js/importar.js';
-import { importKey, playedDate, withSummary, createGame } from '../public/js/partida.js';
+import { splitPgn, countGames, gameFromPgn, ownerOf, colorOf } from '../public/js/import.js';
+import { importKey, playedDate, withSummary, createGame } from '../public/js/game.js';
 
 // Como el archivo que descarga chess.com con todas las partidas: sin enlace ni relojes
 const pgn = (white, black, date, moves, result = '*') => `[Event "Live Chess"]

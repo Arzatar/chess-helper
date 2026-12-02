@@ -5,7 +5,7 @@ import {
   createGame, addMove, undoMoves, setSide, setResult, setTitle, replay, fenAt, positions, turnAt,
   canOverwrite, recordAnalysis, pendingAnalysis, analysisResults, isFullyAnalyzed, withSummary,
   parseGame, defaultTitle, botSide, HUMAN, START_FEN, positionKey, sourceLink,
-} from '../public/js/partida.js';
+} from '../public/js/game.js';
 
 const BRUNO = botSide({ name: 'Bruno', elo: 1000, avatar: 'B' });
 const CLARA = botSide({ name: 'Clara', elo: 1350, avatar: 'C' });

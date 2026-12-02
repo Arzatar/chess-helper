@@ -1,8 +1,8 @@
 // Editor de posiciones (public/js/posicion.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { boardMap, possibleCastling, buildFen, positionProblems, parseFenParts, pieceBudget, START_BOARD, EMPTY_BOARD } from '../public/js/posicion.js';
-import { createGame, addMove } from '../public/js/partida.js';
+import { boardMap, possibleCastling, buildFen, positionProblems, parseFenParts, pieceBudget, START_BOARD, EMPTY_BOARD } from '../public/js/position.js';
+import { createGame, addMove } from '../public/js/game.js';
 
 test('lee el tablero como mapa de casillas', () => {
   const map = boardMap(START_BOARD);

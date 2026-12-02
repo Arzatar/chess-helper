@@ -1,7 +1,7 @@
 // "Practicar": exercises from your own mistakes in analyzed games (seeded from the fixtures).
 import { analyzeGame } from '../../public/js/eval.js';
-import { replay, analysisResults, playedDate, sideName } from '../../public/js/partida.js';
-import { exercisesFrom, dedupe } from '../../public/js/practica.js';
+import { replay, analysisResults, playedDate, sideName } from '../../public/js/game.js';
+import { exercisesFrom, dedupe } from '../../public/js/practice.js';
 
 export default async ({ app, page, ok, sleep, seed, text }) => {
   // Two analyzed games, one played with each color

@@ -9,11 +9,11 @@ import {
   createGame, addMove, undoMoves, setSide, setResult, setTitle, replay, fenAt, canOverwrite,
   recordAnalysis, pendingAnalysis, analysisResults, isFullyAnalyzed, withSummary, parseGame,
   defaultTitle, sideName, importKey, playedDate, botSide, HUMAN, START_FEN, gameClocks,
-} from './partida.js';
-import { splitPgn, gameFromPgn, ownerOf, colorOf } from './importar.js';
-import { exercisesFrom, dedupe, judge, KINDS, recordAttempt, countStatus, inGroup, pickNext } from './practica.js';
-import { parseTimeControl, moveTimes, clocksAt, formatClock, formatSpent, pressureLimits } from './reloj.js';
-import { possibleCastling, buildFen, positionProblems, parseFenParts, pieceBudget, MAX_EXTRA, START_BOARD } from './posicion.js';
+} from './game.js';
+import { splitPgn, gameFromPgn, ownerOf, colorOf } from './import.js';
+import { exercisesFrom, dedupe, judge, KINDS, recordAttempt, countStatus, inGroup, pickNext } from './practice.js';
+import { parseTimeControl, moveTimes, clocksAt, formatClock, formatSpent, pressureLimits } from './clock.js';
+import { possibleCastling, buildFen, positionProblems, parseFenParts, pieceBudget, MAX_EXTRA, START_BOARD } from './position.js';
 
 const $ = id => document.getElementById(id);
 const engine = new EngineClient();

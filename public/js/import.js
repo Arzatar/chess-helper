@@ -2,8 +2,8 @@
 // en una Partida y saber de quién es el archivo (el jugador que aparece en todas). Sin interfaz,
 // para poder probarlo.
 import { Chess } from 'chess.js';
-import { createGame } from './partida.js';
-import { readClocks } from './reloj.js';
+import { createGame } from './game.js';
+import { readClocks } from './clock.js';
 
 const HEADER = /^\s*\[\w+\s+"/;
 

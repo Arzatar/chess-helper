@@ -66,7 +66,7 @@ Las partidas guardadas van en `%APPDATA%\Chess Helper\partidas` en la app instal
 
 ### Pruebas
 
-`npm test` corre las pruebas con el probador de Node. Cubren la revisión (las partidas de referencia en `test/fixtures` deben dar las mismas categorías y precisión), las explicaciones, el modelo de partida (jugadas, cambios de bot, análisis incremental), el editor de posiciones, los relojes, la importación de varias partidas (sin repetir las que ya estaban), los ejercicios de Practicar y el historial (guardar dos veces no duplica). Se ejecutan en GitHub en cada cambio y antes de publicar una versión: si alguna falla, no se publica. Si un cambio en la revisión es intencional, `node test/actualizar-esperados.mjs` actualiza los valores esperados.
+`npm test` corre las pruebas con el probador de Node. Cubren la revisión (las partidas de referencia en `test/fixtures` deben dar las mismas categorías y precisión), las explicaciones, el modelo de partida (jugadas, cambios de bot, análisis incremental), el editor de posiciones, los relojes, la importación de varias partidas (sin repetir las que ya estaban), los ejercicios de Practicar y el historial (guardar dos veces no duplica). Se ejecutan en GitHub en cada cambio y antes de publicar una versión: si alguna falla, no se publica. Si un cambio en la revisión es intencional, `node test/update-expected.mjs` actualiza los valores esperados.
 
 ### Publicar una versión
 

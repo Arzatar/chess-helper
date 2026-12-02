@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { Chess } from 'chess.js';
 import puppeteer from 'puppeteer-core';
 import { startServer } from '../../server/server.js';
-import { createHistory } from '../../server/historial.js';
-import { createGame, recordAnalysis, positions, withSummary, replay, analysisResults } from '../../public/js/partida.js';
+import { createHistory } from '../../server/history.js';
+import { createGame, recordAnalysis, positions, withSummary, replay, analysisResults } from '../../public/js/game.js';
 import { analyzeGame } from '../../public/js/eval.js';
 
 const FIXTURES = new URL('../fixtures/', import.meta.url);
@@ -53,7 +53,7 @@ export async function seedFixture(history, id, { mine = 'w', now = Date.now() } 
     source: 'import', headers: chess.getHeaders(), startFen: hist[0].before,
     moves: hist.map(m => m.from + m.to + (m.promotion || '')), now,
   });
-  const results = JSON.parse(await readFile(new URL(`${id}-analisis.json`, FIXTURES), 'utf8'));
+  const results = JSON.parse(await readFile(new URL(`${id}-analysis.json`, FIXTURES), 'utf8'));
   game = recordAnalysis(game, positions(game).map((fen, i) => ({ fen, result: results[i] })), 20, now);
   game = { ...game, mine };
   const ratings = { w: +game.headers.WhiteElo, b: +game.headers.BlackElo };

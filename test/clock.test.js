@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
-import { parseTimeControl, parseClock, readClocks, moveTimes, clocksAt, formatClock, formatSpent, pressureLimits } from '../public/js/reloj.js';
-import { createGame, gameClocks, parseGame, addMove } from '../public/js/partida.js';
+import { parseTimeControl, parseClock, readClocks, moveTimes, clocksAt, formatClock, formatSpent, pressureLimits } from '../public/js/clock.js';
+import { createGame, gameClocks, parseGame, addMove } from '../public/js/game.js';
 
 // Como las exporta chess.com: 3 minutos + 2 s, reloj tras cada jugada
 const CHESSCOM = `[Event "Live Chess"]

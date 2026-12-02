@@ -5,10 +5,10 @@ import { mkdtemp, rm, writeFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
-import { createHistory, historyRouter, replaceFile } from '../server/historial.js';
+import { createHistory, historyRouter, replaceFile } from '../server/history.js';
 import {
   createGame, addMove, setSide, recordAnalysis, pendingAnalysis, withSummary, parseGame, botSide, HUMAN,
-} from '../public/js/partida.js';
+} from '../public/js/game.js';
 
 const tempHistory = async () => {
   const dir = await mkdtemp(join(tmpdir(), 'chess-helper-historial-'));

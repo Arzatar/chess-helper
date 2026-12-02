@@ -19,7 +19,7 @@ export function loadFixture(id) {
   }));
   return {
     game: { startFen: history[0].before, moves, ratings: { w: +headers.WhiteElo, b: +headers.BlackElo } },
-    results: JSON.parse(readFileSync(new URL(`${id}-analisis.json`, dir), 'utf8')),
+    results: JSON.parse(readFileSync(new URL(`${id}-analysis.json`, dir), 'utf8')),
     history,
   };
 }
@@ -27,5 +27,5 @@ export function loadFixture(id) {
 export const openingBook = () => JSON.parse(readFileSync(new URL('../public/data/openings.json', import.meta.url), 'utf8'));
 
 export function readExpected() {
-  return JSON.parse(readFileSync(new URL('esperados.json', dir), 'utf8'));
+  return JSON.parse(readFileSync(new URL('expected.json', dir), 'utf8'));
 }

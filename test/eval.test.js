@@ -8,7 +8,7 @@ const book = openingBook();
 const expected = readExpected();
 
 // Si alguno de estos falla tras un cambio intencional y validado de la revisión, se regeneran
-// los esperados con: node test/actualizar-esperados.mjs
+// los esperados con: node test/update-expected.mjs
 for (const id of REFERENCE_GAMES) {
   test(`partida de referencia ${id}: mismas categorías, precisión y apertura`, () => {
     const { game, results } = loadFixture(id);

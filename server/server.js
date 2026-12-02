@@ -8,7 +8,7 @@ import { exec } from 'node:child_process';
 import { Engine, PRIORITY } from './engine.js';
 import { ResourceGovernor, pickHashMB, MEM_RESERVE_MB } from './resources.js';
 import { stopPowerHelper } from './power.js';
-import { createHistory, historyRouter, jsonFileRouter } from './historial.js';
+import { createHistory, historyRouter, jsonFileRouter } from './history.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;

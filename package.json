@@ -54,12 +54,12 @@
       "electron/**/*",
       "server/**/*",
       "public/**/*",
-      "scripts/sin-regulacion.ps1",
+      "scripts/no-throttling.ps1",
       "assets/icon.png",
       "package.json"
     ],
     "asarUnpack": [
-      "scripts/sin-regulacion.ps1"
+      "scripts/no-throttling.ps1"
     ],
     "extraResources": [
       {
