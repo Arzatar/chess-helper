@@ -14,7 +14,7 @@ This app follows the general design standard **guia-diseno-apps** (private repos
 - Review before publishing a UI change: ../guia-diseno-apps/LISTA-DE-VERIFICACION.md
 - Base CSS values: ../guia-diseno-apps/tokens.css
 
-General rules are fixed in that guide, not here. What is specific to this app (colors, chess terms, screens, board conventions) is in docs/design.md, and the phased redesign is in docs/redesign-plan.md.
+General rules are fixed in that guide, not here. What is specific to this app (colors, chess terms, screens, board conventions) is in docs/design.md, the phased redesign is in docs/redesign-plan.md, and the reasons behind technical choices (e.g. why the engine uses only the CPU) are in docs/decisions.md.
 
 The people using the app are not programmers: everything must be visible and understandable without explanations (no hidden modes, no prompt() in Electron).
 
