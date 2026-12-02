@@ -117,7 +117,7 @@ export default async ({ app, page, ok, sleep, seed, text, lang, tr, pattern }) =
   await sleep(800);
   ok(await shapeCount() === 0, 'no arrows or badges from the game on the exercise board');
   ok(await visible('#btnPracticeSkip') && !(await visible('#btnPracticeNext')), 'before solving: Skip, and no Next');
-  ok(await page.$eval('#btnPracticeSkip', b => b.classList.contains('tertiary')), 'Skip is a tertiary button');
+  ok(await page.$eval('#btnPracticeSkip', b => !b.classList.contains('primary') && !b.classList.contains('tertiary') && b.dataset.icon === 'skip-forward'), 'Skip is a secondary button with an icon (it looks like a button)');
   ok(await page.$eval('#btnPracticeOpen', b => b.tagName === 'BUTTON' && !b.classList.contains('link-button')), '"Open the game at this move" is a button');
 
   // Flip turns the exercise board around and back
@@ -241,6 +241,8 @@ export default async ({ app, page, ok, sleep, seed, text, lang, tr, pattern }) =
   await sleep(1200);
   ok(!(await page.$eval('#practiceGame', e => e.classList.contains('hidden'))), 'Practice shows which game is being practiced');
   ok(+(await page.$eval('#practiceStats', e => e.dataset.total)) === expected, `only that game's exercises (${expected})`);
+  // The game's exercises may all be done for today (the earlier steps solve some): Keep practicing
+  if (await visible('#btnPracticeAhead')) { await page.click('#btnPracticeAhead'); await sleep(600); }
   const shownId = await page.$eval('#practiceSource', e => e.dataset.exercise);
   ok(all.find(x => x.id === shownId)?.gameId === target.id, 'the exercise is from that game');
   await page.click('#btnPracticeAllGames'); await sleep(800);

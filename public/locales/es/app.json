@@ -179,7 +179,11 @@
     "pauseTip": "Detener o seguir la partida entre bots",
     "botError": "El bot no pudo elegir jugada ({error}). Pulsa Pausar y Seguir, o vuelve a abrir la partida.",
     "resigned": "Te rendiste",
-    "resignUndone": "La partida sigue: te toca mover"
+    "resignUndone": "La partida sigue: te toca mover",
+    "playAgain": "Jugar otra vez",
+    "playAgainTip": "Una partida nueva contra el mismo bot, desde la misma posición",
+    "otherGame": "Otro bot u otra posición",
+    "otherGameTip": "Elige quién juega y la posición inicial en la pestaña Jugar"
   },
   "bots": {
     "pipo": "Recién aprendió a mover las piezas.",
@@ -279,6 +283,7 @@
     "emptyTitle": "Todavía no hay jugadas",
     "empty": "Mueve una pieza en el tablero para analizar libremente, o abre una de tus partidas.",
     "emptyButton": "Abrir el historial",
+    "emptyBot": "Las jugadas de esta partida aparecerán aquí a medida que juegues.",
     "variation": "Variante:",
     "backToGame": "Volver a la partida",
     "accuracy": "Precisión {value}",

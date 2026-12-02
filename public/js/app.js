@@ -610,6 +610,14 @@ function resign() {
   toast(t('app.players.resigned'), 8000, { label: t('common.undo'), undo: true, run: () => undoResign(id) });
 }
 
+/** "Play again": a new game with the same sides, from the same starting position. */
+function playAgain() {
+  const g = S.game;
+  engine.newGame();
+  setGame(createGame({ sides: g.sides, source: g.source, startFen: g.startFen }), { orientation: S.orientation });
+  scheduleSave();
+}
+
 function undoResign(id) {
   if (S.game.id !== id || S.game.result?.reason !== 'resigned') return;
   S.game = setResult(S.game, null);
@@ -692,13 +700,17 @@ function renderPlayers() {
 
   const own = canOverwrite(S.game);
   const humanVsBot = hasBot() && hasHuman();
-  $('btnHint').hidden = !humanVsBot;
+  $('btnHint').hidden = !humanVsBot || !!r;
   $('btnHint').disabled = !!r || S.bot.thinking || !atEnd() || isBot(turn) || S.bot.hint >= 3;
   $('btnHint').textContent = t(S.bot.hint === 1 ? 'app.botHint.more' : S.bot.hint >= 2 ? 'app.botHint.show' : 'app.players.hint');
   renderBotHint();
   $('btnUndo').hidden = !own || !S.game.moves.length;
-  $('btnResign').hidden = !humanVsBot;
-  $('btnResign').disabled = !!r;
+  $('btnResign').hidden = !humanVsBot || !!r; // once over, the way to the next game takes its place
+  // A game against a bot is over (resigned, mate, time…): the next one is one click away. The board
+  // stays free to keep exploring the finished game.
+  $('btnPlayAgain').classList.toggle('hidden', !botGameOver());
+  $('btnPlayAgain').classList.toggle('primary', !keySummaryShown());
+  $('btnOtherGame').classList.toggle('hidden', !botGameOver());
   $('btnPause').hidden = !(isBot('w') && isBot('b'));
   $('btnPause').textContent = t(S.bot.paused ? 'app.players.resume' : 'app.players.pause');
   $('btnPause').dataset.icon = S.bot.paused ? 'play' : 'pause';
@@ -1301,11 +1313,17 @@ $('keyReviewCard').addEventListener('click', e => {
 $('btnKeyExit').onclick = exitKeyReview;
 
 // Compact summary (design.md §5.2): in the place of "Analyze" once the whole game is analyzed
+const keySummaryShown = () => !!S.analysis && S.game.moves.length > 0 && isFullyAnalyzed(S.game) && !S.review?.running;
+
+/** A game against a bot that is over (it can be played again from the players card). */
+const botGameOver = () => hasBot() && hasHuman() && !!S.game.result && canOverwrite(S.game);
+
 function renderKeySummary() {
   const box = $('keySummary');
-  const show = !!S.analysis && S.game.moves.length > 0 && isFullyAnalyzed(S.game) && !S.review?.running;
+  const show = keySummaryShown();
   box.classList.toggle('hidden', !show);
-  $('btnImport').classList.toggle('primary', !show); // one main button: "Review key moments"
+  // One main button: "Review key moments", or "Play again" after a game against a bot
+  $('btnImport').classList.toggle('primary', !show && !botGameOver());
   if (!show) return;
   const yours = myColors(S.game);
   const moments = gameMoments() || [];
@@ -1440,7 +1458,8 @@ function renderMoveList() {
   const timing = gameTimes();
   el.classList.toggle('timed', !!timing);
   if (!g.moves.length) {
-    const html = emptyState('app.moves.emptyTitle', 'app.moves.empty', S.history.list.length
+    const html = hasBot() ? emptyState('app.moves.emptyTitle', 'app.moves.emptyBot')
+      : emptyState('app.moves.emptyTitle', 'app.moves.empty', S.history.list.length
       ? { act: 'history', label: t('app.moves.emptyButton'), icon: 'history' }
       : { act: 'import', label: t('app.history.emptyButton'), icon: 'download' });
     // Drawn again only when it changes: the live engine redraws often, and a button replaced
@@ -2737,6 +2756,7 @@ function renderPractice() {
     const doneToday = P.list.length > 0 && c.total > 0;
     const next = doneToday && nextReview(scopedList(), P.progress, { group: P.group });
     $('practiceSource').textContent = '';
+    delete $('practiceSource').dataset.exercise; // no exercise on screen
     const [title, text] = !P.list.length ? [t('app.practice.noneYetTitle'), t('app.practice.noneYet')]
       : !c.total ? [t('app.practice.noneOfTypeTitle'), t('app.practice.noneOfType')]
       : [t('app.practice.doneToday'), next ? t('app.practice.nextReview', { count: next.count, when: t('app.practice.inDays', { count: daysBetween(dayKey(), next.due) }) }) : ''];
@@ -3175,6 +3195,8 @@ $('btnHint').onclick = () => {
 };
 $('btnUndo').onclick = undoMove;
 $('btnResign').onclick = resign;
+$('btnPlayAgain').onclick = playAgain;
+$('btnOtherGame').onclick = () => switchView('new');
 $('btnPause').onclick = () => { S.bot.paused = !S.bot.paused; if (S.bot.paused) { S.bot.token++; S.bot.thinking = false; } refresh(); maybeBotMove(); };
 
 // Play: who plays each side

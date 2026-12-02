@@ -213,8 +213,20 @@ export default async ({ app, page, ok, sleep, seed, text, visible, lang, tr, pat
   await page.click('#btnResign'); await sleep(500);
   ok(await text('#playStatus') === tr('app.players.finished', { score: '0-1', reason: tr('app.reasonShort.resigned'), result: tr('app.result.blackWins') }), 'resign acts at once, without asking; the result in words');
   ok(await toastShown() && await text('#toastText') === tr('app.players.resigned') && await text('#toastAction') === tr('common.undo'), '"You resigned · Undo"');
+  ok(await visible('#btnPlayAgain') && await visible('#btnOtherGame') && !(await visible('#btnResign')), 'after resigning: Play again and Another bot or position');
   await page.click('#toastAction'); await sleep(500);
   ok(await text('#playStatus') === tr('app.players.turnYou.w') && !(await page.$eval('#btnResign', b => b.disabled)), 'Undo gives the turn back');
+  ok(!(await visible('#btnPlayAgain')), 'and Play again goes away while the game goes on');
+  // Resign again and play again: a new game against the same bot, from the start
+  const gameBefore = await page.evaluate(() => document.querySelector('#gameTitle').value);
+  await page.click('#btnResign'); await sleep(500);
+  await page.click('#btnPlayAgain'); await sleep(800);
+  ok(await text('#playStatus') === tr('app.players.turnYou.w') && await page.$$eval('#moveList .move', l => l.length) === 0, 'Play again starts a new game at once, your move');
+  ok((await page.$eval('#sideB', s => s.value)).startsWith('bot:') && await visible('#btnResign') && !(await visible('#btnPlayAgain')), 'against the same bot');
+  ok(!!gameBefore, `the finished game stays in the history ("${gameBefore}")`);
+  await page.click('#btnResign'); await sleep(500);
+  await page.click('#btnOtherGame'); await sleep(500);
+  ok(await page.$eval('[data-view="new"]', b => b.classList.contains('active')), 'Another bot or position opens the Play tab');
 
   // ---------------------------------------------------------------- Analysis with an estimate and Cancel
   await page.click('[data-view="game"]'); await sleep(300);

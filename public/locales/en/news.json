@@ -3,6 +3,7 @@
   "close": "Close what's new",
   "notes": {
     "1.14.0": [
+      "After a game against a bot (whether you resign, win or lose), \"Play again\" starts another one against the same bot, and \"Another bot or position\" takes you to the Play tab.",
       "Import all: after searching your games on chess.com or Lichess, one button saves all of them in your history.",
       "\"What does each category mean?\", at the bottom of the full summary, explains Brilliant, Great, Miss and the others. Hovering over a category icon tells you too.",
       "Short tips show you what was hidden: the mouse wheel over the board, clicking the chart and drawing arrows with the right button."

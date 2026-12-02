@@ -179,7 +179,11 @@
     "pauseTip": "Stop or continue the game between bots",
     "botError": "The bot could not choose a move ({error}). Press Pause and Continue, or open the game again.",
     "resigned": "You resigned",
-    "resignUndone": "The game goes on: it is your move"
+    "resignUndone": "The game goes on: it is your move",
+    "playAgain": "Play again",
+    "playAgainTip": "A new game against the same bot, from the same position",
+    "otherGame": "Another bot or position",
+    "otherGameTip": "Choose who plays and the starting position in the Play tab"
   },
   "bots": {
     "pipo": "Just learned how the pieces move.",
@@ -279,6 +283,7 @@
     "emptyTitle": "No moves yet",
     "empty": "Move a piece on the board to analyze freely, or open one of your games.",
     "emptyButton": "Open the history",
+    "emptyBot": "The moves of this game will appear here as you play.",
     "variation": "Variation:",
     "backToGame": "Back to the game",
     "accuracy": "Accuracy {value}",
