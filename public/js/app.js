@@ -4,7 +4,8 @@ import { EngineClient } from './engine.js';
 import { winPct, formatScore, analyzeGame, CLASSES, CLASS_ORDER } from './eval.js';
 import { classIcon } from './icons.js';
 import { formatNumber, formatEval } from './format.js';
-import { t, setLanguage, language, onLanguageChange, LANGUAGES } from './i18n.js';
+import { t, has, setLanguage, language, intlLocale, onLanguageChange, LANGUAGES } from './i18n.js';
+import { displaySan, displaySanInText } from './notation.js';
 import { explainMove } from './explain.js';
 import {
   createGame, addMove, undoMoves, setSide, setResult, setTitle, replay, fenAt, canOverwrite,
@@ -13,7 +14,7 @@ import {
 } from './game.js';
 import { splitPgn, gameFromPgn, ownerOf, colorOf } from './import.js';
 import { exercisesFrom, dedupe, judge, KINDS, recordAttempt, countStatus, inGroup, pickNext } from './practice.js';
-import { parseTimeControl, moveTimes, clocksAt, formatClock, formatSpent, pressureLimits } from './clock.js';
+import { parseTimeControl, moveTimes, clocksAt, formatClock, formatSpent, pressureLimits, pressureText } from './clock.js';
 import { possibleCastling, buildFen, positionProblems, parseFenParts, pieceBudget, MAX_EXTRA, START_BOARD } from './position.js';
 
 const $ = id => document.getElementById(id);
@@ -33,6 +34,15 @@ function applyStaticTexts(root = document) {
   for (const [attr, data] of Object.entries(ATTRS)) {
     root.querySelectorAll(`[data-i18n-${attr}]`).forEach(el => el.setAttribute(attr, t(el.dataset[data])));
   }
+  renderOptionTexts();
+}
+
+// Numbers inside the texts of a few fixed options ("3 lines", "Depth 30", "Max 75% CPU")
+const percent = x => new Intl.NumberFormat(intlLocale(language()), { style: 'percent', maximumFractionDigits: 0 }).format(x);
+function renderOptionTexts() {
+  for (const o of $('multipv').options) o.textContent = t('app.engine.lines', { count: +o.value });
+  for (const o of $('liveDepth').options) o.textContent = o.value ? t('app.engine.depthOption', { depth: o.value }) : t('app.engine.infinite');
+  for (const o of $('maxCpu').options) o.textContent = t('app.top.cpuOption', { pct: percent(+o.value) });
 }
 applyStaticTexts();
 
@@ -40,7 +50,7 @@ async function saveSettings(changes) {
   settings = { ...settings, ...changes };
   try {
     const r = await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(settings) });
-    if (!r.ok) throw new Error(r.status);
+    if (!r.ok) throw await responseError(r);
   } catch (err) {
     showError(t('app.settings.saveError', { error: err.message }));
   }
@@ -51,45 +61,65 @@ function openSettings() {
   $('settingsDialog').showModal();
 }
 
+// Server errors come as { error: '<code>', detail? }; each code has a text in the server catalog
+function serverText(body, status) {
+  const code = typeof body?.error === 'string' ? body.error : null;
+  if (code && has(`server.${code}`)) return t(`server.${code}`, body);
+  return t('app.errors.server', { detail: body?.detail || code || status });
+}
+// Engine errors over the WebSocket carry a code too ('engine-error'), on err.code or as the message
+function engineErrorText(err) {
+  const code = err?.code || err?.message;
+  if (code && has(`server.${code}`)) return t(`server.${code}`, { detail: err.detail ?? '', ...err });
+  return err?.message || String(err);
+}
+async function responseError(r) {
+  let body = null;
+  try { body = await r.json(); } catch { /* not JSON */ }
+  return new Error(serverText(body, r.status));
+}
+
 const engine = new EngineClient();
-let status = null; // datos de /api/status
-let openingBook = null; // base de aperturas (Libro), se carga al iniciar
+let status = null; // data from /api/status
+let openingBook = null; // opening database (Book moves), loaded at start
 
+// Bot names are proper names (the same in every language); their descriptions are in the catalog
 const BOTS = [
-  { name: 'Pipo',      elo: 400,   avatar: '🐣', desc: 'Recién aprendió a mover las piezas.' },
-  { name: 'Lola',      elo: 700,   avatar: '🐢', desc: 'Deja piezas colgando con frecuencia.' },
-  { name: 'Bruno',     elo: 1000,  avatar: '🦊', desc: 'Conoce lo básico, pero se distrae.' },
-  { name: 'Clara',     elo: 1350,  avatar: '🦉', desc: 'Jugadora de club en formación.' },
-  { name: 'Diego',     elo: 1650,  avatar: '🐺', desc: 'Sólido en aperturas y táctica.' },
-  { name: 'Elena',     elo: 1950,  avatar: '🦅', desc: 'Fuerte jugadora de torneo.' },
-  { name: 'Fausto',    elo: 2250,  avatar: '🐉', desc: 'Nivel de maestro.' },
-  { name: 'Magna',     elo: 2700,  avatar: '👑', desc: 'Nivel de gran maestro de élite.' },
-  { name: 'Stockfish', elo: 'max', avatar: '🤖', desc: 'Fuerza máxima. Suerte.' },
+  { id: 'pipo',      name: 'Pipo',      elo: 400,   avatar: '🐣' },
+  { id: 'lola',      name: 'Lola',      elo: 700,   avatar: '🐢' },
+  { id: 'bruno',     name: 'Bruno',     elo: 1000,  avatar: '🦊' },
+  { id: 'clara',     name: 'Clara',     elo: 1350,  avatar: '🦉' },
+  { id: 'diego',     name: 'Diego',     elo: 1650,  avatar: '🐺' },
+  { id: 'elena',     name: 'Elena',     elo: 1950,  avatar: '🦅' },
+  { id: 'fausto',    name: 'Fausto',    elo: 2250,  avatar: '🐉' },
+  { id: 'magna',     name: 'Magna',     elo: 2700,  avatar: '👑' },
+  { id: 'stockfish', name: 'Stockfish', elo: 'max', avatar: '🤖' },
 ];
-const customBot = elo => ({ name: 'Bot', elo, avatar: '⚙️', desc: `Bot personalizado de ${elo} de Elo.` });
+const customBot = elo => ({ name: 'Bot', elo, avatar: '⚙️' });
+const botDesc = bot => (bot.id ? t(`app.bots.${bot.id}`) : t('app.bots.custom', { elo: bot.elo }));
 
-// ---------------------------------------------------------------- Estado
+// ---------------------------------------------------------------- State
 const S = {
-  view: 'game',          // 'game' (jugar y analizar) | 'new' (armar el tablero y elegir quién juega)
+  view: 'game',          // 'game' (play and analyze) | 'new' (set up the board and choose who plays) | 'practice'
   orientation: 'white',
-  game: createGame(),    // la Partida actual (ver partida.js): fuente de verdad de jugadas y análisis
-  ply: 0,                // posición que se está viendo en la línea principal
-  variation: null,       // { basePly, moves: [], ply } — exploración que no modifica la partida
-  review: null,          // análisis en curso: { depth, total, done, running }
-  analysis: null,        // resultado de analyzeGame sobre lo analizado: { info, accuracy, opening }
-  live: {},              // análisis en vivo: { fen, multipv, depth, lines, done }
+  game: createGame(),    // the current game (see game.js): source of truth for moves and analysis
+  ply: 0,                // position being viewed on the main line
+  variation: null,       // { basePly, moves: [], ply } — exploration that never changes the game
+  review: null,          // analysis in progress: { depth, total, done, running }
+  analysis: null,        // analyzeGame result over what is analyzed: { info, accuracy, opening }
+  live: {},              // live analysis: { fen, multipv, depth, lines, done }
   engineOn: true,
   multipv: 3,
   liveDepth: 30,
   bot: { thinking: false, token: 0, hint: false, paused: false },
-  setup: { w: 'human', b: 'bot:3', customElo: 1500, position: null }, // panel "Nueva partida" (position: el tablero armado)
-  edit: null,            // tablero en edición: { board, turn, off (enroques desmarcados), brush (pieza a poner | 'eraser' | null) }
+  setup: { w: 'human', b: 'bot:3', customElo: 1500, position: null }, // "Play" panel (position: the board set up)
+  edit: null,            // board being edited: { board, turn, off (castling rights unticked), brush (piece to place | 'eraser' | null) }
   history: { open: false, list: [], filter: '' },
-  practice: { list: null, progress: null, group: 'all', cur: null, loading: false }, // pestaña Practicar
-  batch: null,           // análisis de varias partidas del historial: { ids, index, done, total, depth, stopped, cancel }
+  practice: { list: null, progress: null, group: 'all', cur: null, loading: false }, // Practice tab
+  batch: null,           // analysis of several history games: { ids, index, done, total, depth, stopped, cancel }
 };
 
-// ---------------------------------------------------------------- Utilidades de ajedrez
+// ---------------------------------------------------------------- Chess utilities
 const uciToObj = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
 const toRecord = m => ({ san: m.san, uci: m.from + m.to + (m.promotion || ''), from: m.from, to: m.to, fen: m.after, color: m.color });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -110,7 +140,7 @@ function legalDests(chess) {
   return dests;
 }
 
-// Convierte una línea UCI en SAN con números de jugada.
+// Turns a UCI line into SAN with move numbers ("12." for White, "12…" for Black).
 function pvToSan(fen, pv, max = 16) {
   const c = new Chess(fen);
   let num = +fen.split(' ')[5] || 1;
@@ -118,16 +148,17 @@ function pvToSan(fen, pv, max = 16) {
   for (const u of pv.slice(0, max)) {
     let m;
     try { m = c.move(uciToObj(u)); } catch { break; }
-    const prefix = m.color === 'w' ? `${num}.` : (out.length === 0 ? `${num}...` : '');
+    const prefix = m.color === 'w' ? `${num}.` : (out.length === 0 ? `${num}…` : '');
     out.push({ san: m.san, prefix });
     if (m.color === 'b') num++;
   }
   return out;
 }
 
+/** "12. Nf3" / "12… Nc6", with the piece letters of the interface language. */
 function moveLabel(fenBefore, san) {
   const [, turn, , , , full] = fenBefore.split(' ');
-  return `${full}${turn === 'w' ? '.' : '...'} ${san}`;
+  return `${full}${turn === 'w' ? '.' : '…'} ${displaySan(san)}`;
 }
 
 function terminalScore(c) {
@@ -137,30 +168,29 @@ function terminalScore(c) {
 }
 
 // How a game ended, from the stored code (game.js END_REASONS); unknown old texts are shown as they are
-const REASON_TEXT = {
-  checkmate: 'Jaque mate', resigned: 'Te rendiste', stalemate: 'Tablas por rey ahogado',
-  'insufficient-material': 'Tablas por material insuficiente', repetition: 'Tablas por triple repetición',
-  'fifty-moves': 'Tablas por la regla de las 50 jugadas', timeout: 'Sin tiempo', agreement: 'Tablas de mutuo acuerdo', draw: 'Tablas',
-};
-const reasonText = code => REASON_TEXT[code] || code || '';
+const reasonText = code => (code && has(`app.reason.${code}`) ? t(`app.reason.${code}`) : code || '');
 
 function gameOverText(c) {
   const code = endReason(c);
-  return code === 'checkmate' ? `Jaque mate — ganan las ${c.turn() === 'w' ? 'negras' : 'blancas'}` : reasonText(code);
+  return code === 'checkmate' ? t(`app.reason.checkmateWins.${c.turn() === 'w' ? 'b' : 'w'}`) : reasonText(code);
 }
 
-const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-const badge = cls => `<span class="badge" title="${CLASSES[cls].label}">${classIcon(cls)}</span>`;
-const eloLabel = elo => (elo === 'max' ? 'máx' : elo);
+const resultText = result => t(result === '1/2-1/2' ? 'app.result.draw' : result === '1-0' ? 'app.result.whiteWins' : 'app.result.blackWins');
 
-// Short confirmations ("PGN copiado"). Errors never go here: they use showError (stays until closed).
+const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const badge = cls => `<span class="badge" title="${esc(CLASSES[cls].label)}">${classIcon(cls)}</span>`;
+const eloLabel = elo => (elo === 'max' ? t('chess.bot.max') : elo);
+const dateText = (d, withTime = false) => new Intl.DateTimeFormat(intlLocale(language()), withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }).format(d);
+const dayText = day => dateText(new Date(`${day}T12:00`));
+
+// Short confirmations ("PGN copied"). Errors never go here: they use showError (stays until closed).
 function toast(text, ms = 2600) {
-  const t = $('toast');
-  t.textContent = text;
-  t.classList.remove('hidden');
+  const el = $('toast');
+  el.textContent = text;
+  el.classList.remove('hidden');
   toast.ms = ms;
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => t.classList.add('hidden'), ms);
+  toast.timer = setTimeout(() => el.classList.add('hidden'), ms);
 }
 $('toast').addEventListener('mouseenter', () => clearTimeout(toast.timer));
 $('toast').addEventListener('mouseleave', () => { toast.timer = setTimeout(() => $('toast').classList.add('hidden'), 1500); });
@@ -173,7 +203,7 @@ function showError(text) {
 const hideError = () => $('banner').classList.add('hidden');
 $('bannerClose').onclick = hideError;
 
-// ---------------------------------------------------------------- Partida actual (derivados)
+// ---------------------------------------------------------------- Current game (derived)
 const mainMoves = () => replay(S.game); // { san, uci, from, to, color, fen }
 const mainFen = ply => fenAt(S.game, ply);
 const sideOf = color => S.game.sides[color];
@@ -183,14 +213,14 @@ const hasHuman = () => !isBot('w') || !isBot('b');
 const atEnd = () => !S.variation && S.ply === S.game.moves.length;
 const turnOf = fen => fen.split(' ')[1];
 
-// Posición que se está viendo y la última jugada hecha para llegar a ella.
+// Position being viewed and the last move made to reach it.
 function current() {
   const v = S.variation;
   if (v) return { fen: v.moves[v.ply - 1].fen, last: v.moves[v.ply - 1] };
   return { fen: mainFen(S.ply), last: mainMoves()[S.ply - 1] };
 }
 
-// ---------------------------------------------------------------- Tablero
+// ---------------------------------------------------------------- Board
 const cg = Chessground($('board'), {
   coordinates: true,
   animation: { enabled: true, duration: 170 },
@@ -202,8 +232,8 @@ const cg = Chessground($('board'), {
   events: { change: onEditChange, select: onSquareSelect },
 });
 
-// ¿Puede mover el usuario en la posición que se ve? En una variante, siempre (es exploración);
-// en la partida, solo si a ese bando lo llevas tú y no hay un bot pensando.
+// Can the user move in the position being viewed? In a variation, always (it is exploration);
+// in the game, only if you play that side and no bot is thinking.
 function canUserMove(fen) {
   if (S.variation) return true;
   if (S.bot.thinking) return false;
@@ -228,7 +258,7 @@ function updateBoard() {
   updateShapes();
 }
 
-// Ícono sobre la esquina superior derecha de la casilla (la casilla mide 100×100)
+// Icon over the top right corner of the square (a square is 100×100)
 function badgeSvg(cls) {
   return classIcon(cls, { size: 42, x: 63, y: -5 });
 }
@@ -248,7 +278,7 @@ function updateShapes() {
     const u = S.live.lines[0].pv[0];
     shapes.push({ orig: u.slice(0, 2), dest: u.slice(2, 4), brush: 'green' });
   }
-  // Revisión: símbolo de la jugada y flecha verde con lo que había que jugar
+  // Analysis: the move's symbol and a green arrow with what should have been played
   const info = !S.variation && S.ply > 0 && S.analysis?.info[S.ply - 1];
   if (info) {
     const m = mainMoves()[S.ply - 1];
@@ -265,7 +295,7 @@ function pickPromotion(color) {
     const el = $('promo');
     const col = colorName(color);
     el.innerHTML = `<div class="choices cg-wrap">${[['queen', 'q'], ['rook', 'r'], ['bishop', 'b'], ['knight', 'n']]
-      .map(([role, p]) => `<piece class="${role} ${col}" data-p="${p}"></piece>`).join('')}</div>`;
+      .map(([role, p]) => `<piece class="${role} ${col}" data-p="${p}" title="${esc(t(`app.editor.pieces.${col}.${role}`))}"></piece>`).join('')}</div>`;
     el.classList.remove('hidden');
     el.onclick = e => {
       el.classList.add('hidden');
@@ -276,7 +306,7 @@ function pickPromotion(color) {
 }
 
 async function onBoardMove(orig, dest) {
-  if (S.edit) return; // en el editor las piezas se mueven libremente
+  if (S.edit) return; // in the editor pieces move freely
   const practicing = S.view === 'practice';
   const fen = practicing ? S.practice.cur?.fen : current().fen;
   if (!fen) return;
@@ -292,9 +322,9 @@ async function onBoardMove(orig, dest) {
   userMove(rec);
 }
 
-// ---------------------------------------------------------------- Jugadas
-// Jugada hecha en el tablero. En la partida: si coincide con la que seguía, avanza; si no, en tus
-// partidas reemplaza la continuación y en las importadas abre una variante (no se tocan).
+// ---------------------------------------------------------------- Moves
+// A move made on the board. In the game: if it is the one that came next, go forward; if not, in
+// your own games it replaces the continuation and in imported ones it opens a variation (they are never changed).
 function userMove(rec) {
   if (S.variation) return exploreMove(rec);
   const next = S.game.moves[S.ply];
@@ -304,11 +334,11 @@ function userMove(rec) {
   S.game = addMove(S.game, rec.uci, { atPly: S.ply });
   S.ply++;
   S.bot.hint = false;
-  S.bot.token++; // una jugada pendiente de un bot ya no corresponde
+  S.bot.token++; // a pending bot move no longer applies
   afterGameChange();
 }
 
-// Jugada dentro de una variante (o que abre una): nunca modifica la partida guardada.
+// A move inside a variation (or one that opens it): never changes the saved game.
 function exploreMove(rec) {
   const v = S.variation;
   if (!v) {
@@ -322,7 +352,7 @@ function exploreMove(rec) {
   else { v.moves.length = v.ply; v.moves.push(rec); v.ply++; }
 }
 
-// Juega una línea del motor desde la posición actual, siempre como variante.
+// Plays an engine line from the current position, always as a variation.
 function playLine(ucis) {
   for (const u of ucis) {
     const rec = applyMove(current().fen, u);
@@ -354,7 +384,7 @@ function gotoPly(ply) {
   refresh();
 }
 
-// Tras cualquier cambio de la partida: fin de partida, guardado, redibujar y turno del bot.
+// After any change to the game: end of game, saving, redrawing and the bot's turn.
 function afterGameChange() {
   const fen = mainFen(S.game.moves.length);
   const c = new Chess(fen);
@@ -369,7 +399,7 @@ function afterGameChange() {
 }
 
 // ---------------------------------------------------------------- Bots
-// Un bot juega cuando le toca en la última posición de la partida (no en variantes ni en pausa).
+// A bot plays when it is its turn in the last position of the game (not in variations or while paused).
 function maybeBotMove() {
   if (S.view !== 'game' || S.edit || S.bot.thinking || S.bot.paused || S.variation || S.game.result) return;
   const n = S.game.moves.length;
@@ -390,15 +420,15 @@ async function botMove(color, fen, n) {
   try {
     uci = await engine.botMove(fen, bot.elo);
   } catch (err) {
-    showError(`El bot no pudo elegir jugada (${err.message}). Pulsa ⏸ y ▶ o vuelve a abrir la partida.`);
+    showError(t('app.players.botError', { error: engineErrorText(err) }));
   }
-  // Pausa mínima para que se vea natural (más larga entre dos bots, para poder seguir la partida)
+  // A minimum pause so it looks natural (longer between two bots, so the game can be followed)
   const wait = (hasHuman() ? 450 : 900) - (performance.now() - t0);
   if (wait > 0) await sleep(wait);
-  if (token !== S.bot.token || S.game.id !== gameId) return; // la partida cambió mientras pensaba
+  if (token !== S.bot.token || S.game.id !== gameId) return; // the game changed while it was thinking
   S.bot.thinking = false;
   if (!uci || S.game.moves.length !== n) return refresh();
-  const followed = S.ply === n && !S.variation; // si estabas viendo el final, sigues viéndolo
+  const followed = S.ply === n && !S.variation; // if you were looking at the end, you keep looking at it
   S.game = addMove(S.game, uci);
   if (followed) S.ply = S.game.moves.length;
   afterGameChange();
@@ -410,7 +440,7 @@ function undoMove() {
   S.bot.token++;
   S.bot.thinking = false;
   S.bot.hint = false;
-  // Contra un bot: deshace hasta que vuelva a ser tu turno. Si no, una jugada.
+  // Against a bot: undo until it is your turn again. Otherwise, one move.
   let g = undoMoves(S.game, 1);
   if (hasBot() && hasHuman()) while (g.moves.length && isBot(turnOf(fenAt(g, g.moves.length)))) g = undoMoves(g, 1);
   S.game = g;
@@ -428,7 +458,7 @@ function resign() {
   afterGameChange();
 }
 
-// Cambia quién lleva un lado (también a mitad de partida); queda registrado en la misma partida.
+// Changes who plays a side (also in the middle of a game); it is recorded in the same game.
 function changeSide(color, value) {
   const side = sideFromValue(value);
   S.bot.token++;
@@ -438,9 +468,9 @@ function changeSide(color, value) {
   afterGameChange();
 }
 
-// ---------------------------------------------------------------- Selectores de lado
+// ---------------------------------------------------------------- Side selectors
 function sideOptions(selected, extra = null) {
-  const opts = [['human', 'Tú'], ...BOTS.map((b, i) => [`bot:${i}`, `${b.avatar} ${b.name} (${eloLabel(b.elo)})`])];
+  const opts = [['human', t('common.you')], ...BOTS.map((b, i) => [`bot:${i}`, `${b.avatar} ${b.name} (${eloLabel(b.elo)})`])];
   if (extra) opts.push(extra);
   return opts.map(([v, label]) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${esc(label)}</option>`).join('');
 }
@@ -452,7 +482,7 @@ function sideFromValue(value) {
   return botSide(BOTS[+value.split(':')[1]]);
 }
 
-// Valor del selector para el lado actual de la partida (un bot personalizado se agrega como opción)
+// Selector value for the game's current side (a custom bot is added as an option)
 function sideValue(side) {
   if (side.type === 'human') return { value: 'human' };
   const i = BOTS.findIndex(b => b.name === side.bot.name && b.elo === side.bot.elo);
@@ -463,32 +493,40 @@ function sideValue(side) {
 
 const SITE_NAME = site => (/chess\.com/i.test(site || '') ? 'chess.com' : /lichess/i.test(site || '') ? 'Lichess' : null);
 
+function playStatusText() {
+  const turn = turnOf(mainFen(S.game.moves.length));
+  const r = S.game.result;
+  if (r) return r.reason ? t('app.players.finished', { reason: reasonText(r.reason), result: resultText(r.result) }) : resultText(r.result);
+  if (S.bot.thinking) return t('app.players.thinking', { name: sideOf(turn).bot.name });
+  if (S.variation) return t('app.players.exploring');
+  if (!atEnd()) return t('app.players.earlier');
+  if (S.bot.paused && hasBot()) return t('app.players.paused');
+  return t(`app.players.${!isBot(turn) && hasBot() ? 'turnYou' : 'turn'}.${turn}`);
+}
+
 function renderPlayers() {
   const imported = !canOverwrite(S.game);
   $('importedInfo').classList.toggle('hidden', !imported);
   document.querySelector('.players-card').classList.toggle('imported', imported);
   if (imported) {
     const h = S.game.headers, site = SITE_NAME(h.Site);
-    const who = c => `<b>${esc(sideName(S.game, c))}</b>${h[c === 'w' ? 'WhiteElo' : 'BlackElo'] ? ` (${esc(h[c === 'w' ? 'WhiteElo' : 'BlackElo'])})` : ''}`;
-    $('importedInfo').innerHTML = `Partida importada${site ? ` de ${site}` : ''} · ${who('w')} con blancas contra ${who('b')} con negras`;
+    const who = c => {
+      const elo = h[c === 'w' ? 'WhiteElo' : 'BlackElo'];
+      return `<b>${esc(sideName(S.game, c))}</b>${elo ? ` (${esc(elo)})` : ''}`;
+    };
+    $('importedInfo').innerHTML = t(site ? 'app.players.importedFrom' : 'app.players.imported', { site: esc(site), white: who('w'), black: who('b') });
   }
   for (const color of ['w', 'b']) {
     const { value, extra } = sideValue(sideOf(color));
     const sel = $(color === 'w' ? 'sideW' : 'sideB');
     sel.innerHTML = sideOptions(value, extra);
-    sel.disabled = !canOverwrite(S.game); // en partidas importadas los lados son las personas reales
+    sel.disabled = !canOverwrite(S.game); // in imported games the sides are the real people
   }
   const st = $('playStatus');
-  const c = new Chess(mainFen(S.game.moves.length));
-  const turn = c.turn();
+  const turn = turnOf(mainFen(S.game.moves.length));
   const r = S.game.result;
   st.classList.toggle('thinking', S.bot.thinking);
-  st.textContent = r ? `${r.reason ? `${reasonText(r.reason)} · ` : ''}${r.result === '1/2-1/2' ? 'Tablas' : r.result === '1-0' ? 'Ganan las blancas' : 'Ganan las negras'}`
-    : S.bot.thinking ? `${sideOf(turn).bot.name} está pensando`
-    : S.variation ? 'Explorando una variante — "Volver a la partida" para seguir'
-    : !atEnd() ? 'Viendo una jugada anterior — ve al final (⏭) para seguir'
-    : S.bot.paused && hasBot() ? 'Bots en pausa'
-    : `Turno de las ${turn === 'w' ? 'blancas' : 'negras'}${isBot(turn) ? '' : hasBot() ? ' (tú)' : ''}`;
+  st.textContent = playStatusText();
 
   const own = canOverwrite(S.game);
   const humanVsBot = hasBot() && hasHuman();
@@ -499,17 +537,17 @@ function renderPlayers() {
   $('btnResign').hidden = !humanVsBot;
   $('btnResign').disabled = !!r;
   $('btnPause').hidden = !(isBot('w') && isBot('b'));
-  $('btnPause').textContent = S.bot.paused ? '▶ Seguir' : '⏸ Pausar';
+  $('btnPause').textContent = t(S.bot.paused ? 'app.players.resume' : 'app.players.pause');
 }
 
-// ---------------------------------------------------------------- Análisis en vivo
+// ---------------------------------------------------------------- Live analysis
 let liveTimer, renderQueued = false;
 
 function wantLive() {
   return (S.engineOn || S.bot.hint) && !S.review?.running && !S.batch && S.view === 'game';
 }
 
-// Detener el motor, salvo que esté analizando partidas del historial (eso se detiene aparte)
+// Stops the engine, unless it is analyzing history games (that is stopped separately)
 function stopEngine() {
   if (!S.batch) engine.stop();
 }
@@ -556,32 +594,34 @@ function renderLiveSoon() {
   });
 }
 
-const fmtNps = n => (!n ? '' : n >= 1e6 ? `${(n / 1e6).toFixed(1)} M nodos/s` : `${Math.round(n / 1e3)} k nodos/s`);
+const fmtNps = n => (!n ? '' : n >= 1e6 ? t('app.engine.npsM', { n: formatNumber(n / 1e6, 1) }) : t('app.engine.npsK', { n: formatNumber(n / 1e3, 0) }));
+const pvEmpty = text => `<div class="pv-empty">${esc(text)}</div>`;
 
 function renderLive() {
   const box = $('pvLines'), meta = $('engineMeta');
   const fen = current().fen;
   const c = new Chess(fen);
   if (!S.engineOn) {
-    box.innerHTML = `<div class="pv-empty">Motor apagado${hasBot() && hasHuman() ? ' (para no ver la solución mientras juegas)' : ''}</div>`;
-    meta.textContent = 'apagado';
+    box.innerHTML = pvEmpty(t(hasBot() && hasHuman() ? 'app.engine.offPlaying' : 'app.engine.off'));
+    meta.textContent = t('app.engine.metaOff');
     return;
   }
-  if (S.review?.running) { box.innerHTML = '<div class="pv-empty">Analizando la partida…</div>'; meta.textContent = 'análisis en curso'; return; }
-  if (S.batch) { box.innerHTML = '<div class="pv-empty">El motor está analizando tus partidas del historial. Para usarlo aquí, espera a que termine o pulsa "Detener" abajo.</div>'; meta.textContent = 'en pausa'; return; }
-  if (c.isGameOver()) { box.innerHTML = `<div class="pv-empty">${gameOverText(c)}</div>`; meta.textContent = 'fin de la partida'; return; }
+  if (S.review?.running) { box.innerHTML = pvEmpty(t('app.engine.analyzingGame')); meta.textContent = t('app.engine.metaAnalyzing'); return; }
+  if (S.batch) { box.innerHTML = pvEmpty(t('app.engine.batchBusy')); meta.textContent = t('app.engine.metaPaused'); return; }
+  if (c.isGameOver()) { box.innerHTML = pvEmpty(gameOverText(c)); meta.textContent = t('app.engine.metaOver'); return; }
   const L = S.live;
   const lines = L.fen === fen ? L.lines.filter(Boolean) : [];
   const top = lines[0];
-  meta.textContent = top ? `Prof. ${top.depth}${L.done ? '' : '…'} · ${fmtNps(top.nps)}` : 'calculando…';
+  meta.textContent = !top ? t('app.engine.metaCalculating')
+    : t(top.nps ? 'app.engine.meta' : 'app.engine.metaDepth', { depth: `${top.depth}${L.done ? '' : '…'}`, nps: fmtNps(top.nps) });
   box.innerHTML = lines.length
     ? lines.map((l, i) => {
       const san = pvToSan(fen, l.pv);
       const neg = l.score.mate != null ? l.score.win === 'b' : l.score.cp < 0;
       return `<div class="pv-line"><span class="pv-eval ${neg ? 'neg' : ''}">${formatScore(l.score)}</span>` +
-        `<span class="pv-moves">${san.map((m, j) => `${m.prefix ? `<span class="num">${m.prefix}</span>` : ''}<span class="mv" data-line="${i}" data-idx="${j}">${m.san}</span>`).join(' ')}</span></div>`;
+        `<span class="pv-moves">${san.map((m, j) => `${m.prefix ? `<span class="num">${m.prefix}</span>` : ''}<span class="mv" data-line="${i}" data-idx="${j}">${esc(displaySan(m.san))}</span>`).join(' ')}</span></div>`;
     }).join('')
-    : '<div class="pv-empty">Calculando…</div>';
+    : pvEmpty(t('app.engine.calculating'));
 }
 
 function currentEval() {
@@ -600,8 +640,8 @@ function renderEvalBar() {
   bar.classList.toggle('flipped', S.orientation === 'black');
   const w = sc ? winPct(sc) : 50;
   $('evalFill').style.height = `${w}%`;
-  label.textContent = sc ? formatEval(sc, 1).replace(/^[+\u2212]/, '') : '';
-  // La etiqueta va del lado del bando que lleva ventaja
+  label.textContent = sc ? formatEval(sc, 1).replace(/^[+−]/, '') : '';
+  // The label goes on the side of the player who is ahead
   const whiteAhead = w >= 50;
   const atBottom = whiteAhead === (S.orientation === 'white');
   label.style.top = atBottom ? 'auto' : '4px';
@@ -609,16 +649,18 @@ function renderEvalBar() {
   label.style.color = whiteAhead ? '#222' : '#eee';
 }
 
-// ---------------------------------------------------------------- Análisis de la partida (incremental)
-// Solo se mandan al motor las posiciones que todavía no están analizadas a esa profundidad; el
-// resultado se guarda dentro de la partida, así analizar de nuevo después de seguir jugando solo
-// procesa lo nuevo y el historial conserva una sola partida.
+// ---------------------------------------------------------------- Game analysis (incremental)
+// Only positions not yet analyzed at that depth are sent to the engine; the result is stored
+// inside the game, so analyzing again after playing on only processes what is new and the
+// history keeps a single game.
+const BATCH_BUSY = () => toast(t('app.review.batchBusy'), 5000);
+
 function startReview() {
   const depth = +$('reviewDepth').value;
-  if (!S.game.moves.length) return toast('No hay jugadas para analizar');
-  if (S.batch) return toast('El motor está analizando tus partidas del historial. Espera a que termine o pulsa "Detener" abajo.', 5000);
+  if (!S.game.moves.length) return toast(t('app.review.noMoves'));
+  if (S.batch) return BATCH_BUSY();
   const pending = pendingAnalysis(S.game, depth);
-  if (!pending.length) return toast('Ya está todo analizado');
+  if (!pending.length) return toast(t('app.review.allDone'));
   stopReview();
   const review = { depth, total: pending.length, done: 0, running: true };
   S.review = review;
@@ -630,7 +672,7 @@ function startReview() {
     S.game = recordAnalysis(S.game, [{ fen: pending[r.index].fen, result: r }], depth);
     review.done++;
     renderProgress();
-    // Los resultados llegan desordenados; se reclasifica la partida completa cada cierto tiempo
+    // Results arrive out of order; the whole game is reclassified every so often
     if (performance.now() - lastPaint > 300) { lastPaint = performance.now(); recomputeAnalysis(); renderMoveList(); renderGraph(); }
   }, () => {
     if (S.review !== review) return;
@@ -638,7 +680,7 @@ function startReview() {
     S.review = null;
     recomputeAnalysis();
     scheduleSave();
-    toast('Análisis terminado');
+    toast(t('app.review.finished'));
     refresh();
   });
   refresh();
@@ -649,11 +691,11 @@ function stopReview() {
     S.review.running = false;
     S.review = null;
     stopEngine();
-    scheduleSave(); // lo analizado hasta aquí queda guardado
+    scheduleSave(); // what was analyzed so far is saved
   }
 }
 
-// Elo de cada lado para ajustar la precisión: el de la partida importada o el del bot
+// Each side's Elo to adjust the accuracy: the imported game's or the bot's
 function ratings(game = S.game) {
   const h = game.headers;
   const eloOf = (color, header) => {
@@ -665,7 +707,7 @@ function ratings(game = S.game) {
   return { w: eloOf('w', 'WhiteElo'), b: eloOf('b', 'BlackElo') };
 }
 
-// Clasifica todas las jugadas con lo analizado (Libro, Omisión, Genial… dependen de las vecinas)
+// Classifies every move with what is analyzed (Book, Miss, Great… depend on the neighbors)
 function recomputeAnalysis() {
   S.results = analysisResults(S.game);
   S.analysis = S.results.some(Boolean)
@@ -678,7 +720,7 @@ function renderProgress() {
   if (!R?.running) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   el.querySelector('.bar').style.width = `${(R.done / R.total) * 100}%`;
-  el.querySelector('span').textContent = `Analizando posición ${R.done} de ${R.total} (prof. ${R.depth})`;
+  el.querySelector('span').textContent = t('app.review.progress', { done: R.done, total: R.total, depth: R.depth });
 }
 
 function renderReviewButton() {
@@ -687,9 +729,10 @@ function renderReviewButton() {
   const pending = S.game.moves.length ? pendingAnalysis(S.game, depth).length : 0;
   const analyzedSome = S.results?.some(Boolean);
   btn.disabled = !S.game.moves.length || !!S.review?.running || !!S.batch;
-  btn.textContent = !pending && S.game.moves.length ? '✓ Analizada'
-    : analyzedSome ? `★ Analizar lo nuevo (${pending})`
-    : '★ Analizar';
+  btn.dataset.state = !pending && S.game.moves.length ? 'done' : analyzedSome ? 'partial' : 'none';
+  btn.textContent = !pending && S.game.moves.length ? t('app.review.analyzed')
+    : analyzedSome ? t('app.review.analyzeNew', { count: pending })
+    : t('app.review.analyze');
 }
 
 function computeStats() {
@@ -704,11 +747,11 @@ function computeStats() {
     const ERR = ['inaccuracy', 'mistake', 'miss', 'blunder'];
     for (const c of ['w', 'b']) Object.assign(st[c], { spent: [], pressured: 0, pressuredErrors: 0 });
     mainMoves().forEach((m, i) => {
-      const t = timing.times[i];
-      if (!t) return;
+      const tm = timing.times[i];
+      if (!tm) return;
       const s = st[m.color];
-      if (t.spent != null) s.spent.push(t.spent);
-      if (t.pressure) {
+      if (tm.spent != null) s.spent.push(tm.spent);
+      if (tm.pressure) {
         s.pressured++;
         if (ERR.includes(S.analysis.info[i]?.cls)) s.pressuredErrors++;
       }
@@ -723,7 +766,7 @@ function computeStats() {
 
 function renderSummary() {
   const card = $('summaryCard');
-  // El resumen (precisión y conteos) solo tiene sentido con toda la partida analizada
+  // The summary (accuracy and counts) only makes sense with the whole game analyzed
   if (!S.analysis || !isFullyAnalyzed(S.game) || S.review?.running) return card.classList.add('hidden');
   const st = computeStats();
   card.classList.remove('hidden');
@@ -732,16 +775,16 @@ function renderSummary() {
     ${opening ? `<div class="opening">${badge('book')} ${esc(opening)}</div>` : ''}
     <div class="summary-players">
       <div class="who">${esc(sideName(S.game, 'w'))}</div><div></div><div class="who">${esc(sideName(S.game, 'b'))}</div>
-      <div class="acc-box white">${st.w.accuracy != null ? formatNumber(st.w.accuracy) : '–'}</div><div class="label">Precisión</div><div class="acc-box black">${st.b.accuracy != null ? formatNumber(st.b.accuracy) : '–'}</div>
+      <div class="acc-box white">${st.w.accuracy != null ? formatNumber(st.w.accuracy) : '–'}</div><div class="label">${esc(t('app.summary.accuracy'))}</div><div class="acc-box black">${st.b.accuracy != null ? formatNumber(st.b.accuracy) : '–'}</div>
     </div>
     <table class="summary-table">${CLASS_ORDER.map(cls => `
-      <tr><td class="count">${st.w.counts[cls] || 0}</td>
-      <td class="name">${badge(cls)} ${CLASSES[cls].label}</td>
+      <tr data-cls="${cls}"><td class="count">${st.w.counts[cls] || 0}</td>
+      <td class="name">${badge(cls)} ${esc(CLASSES[cls].label)}</td>
       <td class="count">${st.b.counts[cls] || 0}</td></tr>`).join('')}
     ${st.timed ? `
-      <tr class="time-row first"><td class="count">${formatSpent(st.w.avg)}</td><td class="name">⏱ Tiempo medio por jugada</td><td class="count">${formatSpent(st.b.avg)}</td></tr>
-      <tr class="time-row"><td class="count">${st.w.pressured}</td><td class="name">⏱ Jugadas con poco tiempo</td><td class="count">${st.b.pressured}</td></tr>
-      <tr class="time-row"><td class="count ${st.w.pressuredErrors ? 'bad' : ''}">${st.w.pressuredErrors}</td><td class="name">⏱ Errores con poco tiempo</td><td class="count ${st.b.pressuredErrors ? 'bad' : ''}">${st.b.pressuredErrors}</td></tr>` : ''}
+      <tr class="time-row first" data-row="avg"><td class="count">${formatSpent(st.w.avg)}</td><td class="name">${esc(t('app.summary.avgTime'))}</td><td class="count">${formatSpent(st.b.avg)}</td></tr>
+      <tr class="time-row" data-row="pressured"><td class="count">${st.w.pressured}</td><td class="name">${esc(t('app.summary.lowTimeMoves'))}</td><td class="count">${st.b.pressured}</td></tr>
+      <tr class="time-row" data-row="pressuredErrors"><td class="count ${st.w.pressuredErrors ? 'bad' : ''}">${st.w.pressuredErrors}</td><td class="name">${esc(t('app.summary.lowTimeErrors'))}</td><td class="count ${st.b.pressuredErrors ? 'bad' : ''}">${st.b.pressuredErrors}</td></tr>` : ''}
     </table>`;
 }
 
@@ -751,37 +794,37 @@ function renderComment() {
   const inf = !S.variation && i >= 0 && S.analysis?.info[i];
   if (!inf) return card.classList.add('hidden');
   const m = mainMoves()[i], fenBefore = mainFen(i);
-  const verb = CLASSES[inf.cls].verb;
   const before = S.results[i]?.score, after = S.results[i + 1]?.score;
-  let html = `<div class="title">${badge(inf.cls)} <span>${moveLabel(fenBefore, m.san)} ${verb}</span>
+  let html = `<div class="title">${badge(inf.cls)} <span>${esc(t('app.comment.title', { move: moveLabel(fenBefore, m.san), verb: CLASSES[inf.cls].verb }))}</span>
     <span class="evals">${formatScore(before)} → ${formatScore(after)}</span></div>`;
-  // Con la partida ya decidida, perder algo de ventaja casi no cambia las probabilidades: por eso
-  // una jugada floja puede salir "Excelente" o "Bien". Se explica para que no confunda.
+  // With the game already decided, losing some advantage barely changes the odds: that is why a
+  // weak move can come out "Excellent" or "Good". It is explained so it doesn't confuse.
   const moverCp = s => (s?.mate != null ? (s.win === m.color ? 10000 : -10000) : (m.color === 'w' ? s?.cp : -s?.cp));
   const cpBefore = moverCp(before), cpAfter = moverCp(after);
   if (['excellent', 'good'].includes(inf.cls) && Math.abs(cpBefore) >= 500 && cpBefore - cpAfter >= 50) {
-    const lost = cpAfter <= -9000 ? 'permitir un mate' : `perder ${formatNumber((cpBefore - cpAfter) / 100)} peones`;
-    html += `<div class="line">${cpBefore > 0 ? 'Ya ibas ganando' : 'La posición ya estaba perdida'} (${formatScore(before)}), así que ${lost} casi no cambia el resultado.</div>`;
+    const lost = cpAfter <= -9000 ? t('app.comment.lostMate') : t('app.comment.lostPawns', { n: formatNumber((cpBefore - cpAfter) / 100) });
+    html += `<div class="line">${esc(t(cpBefore > 0 ? 'app.comment.decidedWin' : 'app.comment.decidedLoss', { eval: formatScore(before), lost }))}</div>`;
   }
-  // Por qué: causas concretas sacadas de las líneas del motor (pieza sin defensa, mate, material…)
+  // Why: concrete causes taken from the engine lines (undefended piece, mate, material…)
   const why = explainMove({ fenBefore, uci: m.uci, color: m.color, cls: inf.cls, before: S.results[i], after: S.results[i + 1] });
-  if (why.good) html += `<div class="why good"><b>${esc(m.san)}</b> ${esc(why.good)}.</div>`;
-  if (why.bad) html += `<div class="why bad">${esc(why.bad)}</div>`;
+  if (why.good) html += `<div class="why good">${t('app.comment.goodWhy', { move: esc(displaySan(m.san)), text: esc(displaySanInText(why.good)) })}</div>`;
+  if (why.bad) html += `<div class="why bad">${esc(displaySanInText(why.bad))}</div>`;
   if (inf.best && inf.best !== m.uci && inf.cls !== 'book') {
     const line = pvToSan(fenBefore, inf.bestPv || [inf.best], 10);
-    const bestSan = line[0]?.san ?? inf.best;
+    const bestSan = esc(displaySan(line[0]?.san ?? inf.best));
+    const showLine = `<button class="ghost small" id="btnShowLine">${esc(t('app.comment.showLine'))}</button>`;
     html += why.better
-      ? `<div class="why better">La mejor era <b>${esc(bestSan)}</b>: ${esc(why.better)}.</div>
-        <div class="line"><button class="ghost small" id="btnShowLine">Ver línea ▶</button></div>`
-      : `<div class="detail">La mejor era <b>${esc(bestSan)}</b></div>
-        <div class="line">${line.map(x => `${x.prefix} ${x.san}`).join(' ')}
-        <button class="ghost small" id="btnShowLine">Ver línea ▶</button></div>`;
+      ? `<div class="why better">${t('app.comment.bestWhy', { move: bestSan, text: esc(displaySanInText(why.better)) })}</div>
+        <div class="line">${showLine}</div>`
+      : `<div class="detail">${t('app.comment.bestWas', { move: bestSan })}</div>
+        <div class="line">${line.map(x => `${x.prefix} ${esc(displaySan(x.san))}`).join(' ')}
+        ${showLine}</div>`;
   }
-  const t = gameTimes()?.times[i];
-  if (t?.spent != null) {
-    html += t.pressure
-      ? `<div class="clock-note ${t.pressure}">⏱ Jugada con ${PRESSURE_TEXT[t.pressure]}: la pensó con ${formatClock(t.before)} en el reloj (usó ${formatSpent(t.spent)}).</div>`
-      : `<div class="clock-note">⏱ Usó ${formatSpent(t.spent)} · le quedaban ${formatClock(t.clock)}</div>`;
+  const tm = gameTimes()?.times[i];
+  if (tm?.spent != null) {
+    html += tm.pressure
+      ? `<div class="clock-note ${tm.pressure}">${esc(t('app.clock.pressureNote', { pressure: pressureText(tm.pressure), clock: formatClock(tm.before), spent: formatSpent(tm.spent) }))}</div>`
+      : `<div class="clock-note">${esc(t('app.clock.note', { spent: formatSpent(tm.spent), clock: formatClock(tm.clock) }))}</div>`;
   }
   card.innerHTML = html;
   card.classList.remove('hidden');
@@ -820,8 +863,8 @@ function renderGraph() {
     ${marks}`;
 }
 
-// ---------------------------------------------------------------- Relojes
-// Tiempos de la partida abierta: { tc, times, first } o null si no tiene reloj.
+// ---------------------------------------------------------------- Clocks
+// Times of the open game: { tc, times, first } or null if it has no clock.
 const timesCache = new WeakMap();
 function gameTimes() {
   const g = S.game;
@@ -829,25 +872,24 @@ function gameTimes() {
   const clocks = gameClocks(g);
   const tc = parseTimeControl(g.headers.TimeControl);
   const first = turnOf(g.startFen);
-  const t = clocks.length && !tc?.daily ? { tc, times: moveTimes(clocks, tc, first), first } : null;
-  timesCache.set(g.moves, t);
-  return t;
+  const times = clocks.length && !tc?.daily ? { tc, times: moveTimes(clocks, tc, first), first } : null;
+  timesCache.set(g.moves, times);
+  return times;
 }
 
-const PRESSURE_TEXT = { low: 'poco tiempo', critical: 'apuro de tiempo' };
-
-// ---------------------------------------------------------------- Lista de jugadas
+// ---------------------------------------------------------------- Move list
 function moveRows(moves, startFen, activeIdx, cellAttrs, timing = null) {
   if (!moves.length) return '';
   let num = +startFen.split(' ')[5] || 1;
   let html = '';
-  // Columna de tiempo usado: una barra por jugada, proporcional a la que más tardó
-  const max = timing ? Math.max(1, ...timing.times.map(t => t?.spent || 0)) : 0;
+  // Time used column: one bar per move, proportional to the longest one
+  const max = timing ? Math.max(1, ...timing.times.map(tm => tm?.spent || 0)) : 0;
   const bar = (i, color) => {
-    const t = timing.times[i];
-    if (!t || t.spent == null) return `<div class="t ${color}"></div>`;
-    const tip = `Usó ${formatSpent(t.spent)}; le quedaban ${formatClock(t.clock)}${t.pressure ? ` (${PRESSURE_TEXT[t.pressure]})` : ''}`;
-    return `<div class="t ${color} ${t.pressure || ''}" title="${tip}"><span class="bar" style="width:${Math.max(3, (t.spent / max) * 100).toFixed(0)}%"></span><span class="sec">${formatSpent(t.spent)}</span></div>`;
+    const tm = timing.times[i];
+    if (!tm || tm.spent == null) return `<div class="t ${color}"></div>`;
+    const tip = t('app.clock.tip', { spent: formatSpent(tm.spent), clock: formatClock(tm.clock) })
+      + (tm.pressure ? ` (${pressureText(tm.pressure)})` : '');
+    return `<div class="t ${color} ${tm.pressure || ''}" title="${esc(tip)}"><span class="bar" style="width:${Math.max(3, (tm.spent / max) * 100).toFixed(0)}%"></span><span class="sec">${formatSpent(tm.spent)}</span></div>`;
   };
   let rowStart = 0;
   moves.forEach((m, i) => {
@@ -855,7 +897,7 @@ function moveRows(moves, startFen, activeIdx, cellAttrs, timing = null) {
     else if (i === 0) { html += `<div class="num">${num}.</div><div class="move">…</div>`; rowStart = -1; }
     const inf = S.analysis?.info[i];
     const showBadge = inf && ['brilliant', 'great', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'].includes(inf.cls);
-    html += `<div class="move ${i === activeIdx ? 'active' : ''}" ${cellAttrs(i)}><span>${m.san}</span>${showBadge ? badge(inf.cls) : ''}</div>`;
+    html += `<div class="move ${i === activeIdx ? 'active' : ''}" data-san="${esc(m.san)}" ${cellAttrs(i)}><span>${esc(displaySan(m.san))}</span>${showBadge ? badge(inf.cls) : ''}</div>`;
     const rowEnds = m.color === 'b' || i === moves.length - 1;
     if (timing && rowEnds) {
       if (m.color === 'w') html += '<div class="move filler"></div>';
@@ -879,7 +921,7 @@ function renderMoveList() {
   const timing = gameTimes();
   el.classList.toggle('timed', !!timing);
   if (!g.moves.length) {
-    el.innerHTML = '<div class="empty">Mueve las piezas en el tablero, empieza una partida nueva o importa una para analizarla.</div>';
+    el.innerHTML = `<div class="empty">${esc(t('app.moves.empty'))}</div>`;
     return;
   }
   const active = S.variation ? -1 : S.ply - 1;
@@ -893,11 +935,11 @@ function renderVariation() {
   if (!v) return el.classList.add('hidden');
   el.classList.remove('hidden');
   let num = +mainFen(v.basePly).split(' ')[5];
-  el.innerHTML = '<span class="label">Variante:</span>' + v.moves.map((m, i) => {
-    const prefix = m.color === 'w' ? `${num}. ` : (i === 0 ? `${num}... ` : '');
+  el.innerHTML = `<span class="label">${esc(t('app.moves.variation'))}</span>` + v.moves.map((m, i) => {
+    const prefix = m.color === 'w' ? `${num}. ` : (i === 0 ? `${num}… ` : '');
     if (m.color === 'b') num++;
-    return `<span class="num">${prefix}</span><span class="mv ${i === v.ply - 1 ? 'active' : ''}" data-vply="${i + 1}">${m.san}</span>`;
-  }).join(' ') + '<button class="ghost small" id="btnExitVar">✕ Volver a la partida</button>';
+    return `<span class="num">${prefix}</span><span class="mv ${i === v.ply - 1 ? 'active' : ''}" data-vply="${i + 1}">${esc(displaySan(m.san))}</span>`;
+  }).join(' ') + `<button class="ghost small" id="btnExitVar">${esc(t('app.moves.backToGame'))}</button>`;
 }
 
 function renderTags() {
@@ -912,22 +954,22 @@ function renderTags() {
     if (!clocks || clocks[color] == null) return '';
     const sec = clocks[color];
     const level = sec <= limits.critical ? 'critical' : sec <= limits.low ? 'low' : '';
-    return `<span class="clock ${level} ${color === toMove ? 'running' : ''}" title="Reloj en esta posición">${formatClock(sec)}</span>`;
+    return `<span class="clock ${level} ${color === toMove ? 'running' : ''}" title="${esc(t('app.clock.here'))}">${formatClock(sec)}</span>`;
   };
   const tag = color => {
     const side = sideOf(color);
     const name = side.type === 'bot' ? `${side.bot.avatar || ''} ${side.bot.name}` : sideName(S.game, color);
-    const rating = Number.isFinite(r[color]) ? (side.type === 'bot' && side.bot.elo === 'max' ? 'máx' : r[color]) : null;
+    const rating = Number.isFinite(r[color]) ? (side.type === 'bot' && side.bot.elo === 'max' ? t('chess.bot.max') : r[color]) : null;
     const acc = st?.[color].accuracy;
-    return `<span class="swatch ${colorName(color)}"></span>${esc(name)}${rating ? ` <span class="rating">(${esc(rating)})</span>` : ''}<span class="tag-right">${acc != null ? `<span class="acc">Precisión ${formatNumber(acc)}</span>` : ''}${clock(color)}</span>`;
+    return `<span class="swatch ${colorName(color)}"></span>${esc(name)}${rating ? ` <span class="rating">(${esc(rating)})</span>` : ''}<span class="tag-right">${acc != null ? `<span class="acc">${esc(t('app.moves.accuracy', { value: formatNumber(acc) }))}</span>` : ''}${clock(color)}</span>`;
   };
   const [top, bottom] = S.orientation === 'white' ? ['b', 'w'] : ['w', 'b'];
   $('tagTop').innerHTML = tag(top);
   $('tagBottom').innerHTML = tag(bottom);
 }
 
-// ---------------------------------------------------------------- Abrir y crear partidas
-// Pone una partida en pantalla. ply: posición inicial a mostrar (por defecto, el final).
+// ---------------------------------------------------------------- Opening and creating games
+// Puts a game on screen. ply: position to show first (by default, the end).
 function setGame(game, { ply = game.moves.length, orientation = null } = {}) {
   stopReview();
   S.bot.token++;
@@ -940,9 +982,9 @@ function setGame(game, { ply = game.moves.length, orientation = null } = {}) {
   S.live = {};
   const humans = ['w', 'b'].filter(c => !isBot(c));
   S.orientation = orientation || (game.mine ? colorName(game.mine) : humans.length === 1 ? colorName(humans[0]) : S.orientation);
-  // Jugando contra un bot, el motor arranca apagado para no ver la solución
+  // Playing a bot, the engine starts off so you don't see the solution
   S.engineOn = $('engineToggle').checked = !(hasBot() && hasHuman());
-  // Si ya se analizó, el selector toma esa profundidad (si no, "analizar lo nuevo" pediría todo otra vez)
+  // If it was already analyzed, the selector takes that depth (otherwise "analyze new moves" would ask for everything again)
   const depths = Object.values(game.analysis.positions).map(p => p.depth);
   const select = $('reviewDepth');
   if (depths.length && [...select.options].some(o => +o.value === Math.max(...depths))) select.value = String(Math.max(...depths));
@@ -965,16 +1007,16 @@ function startNewGame() {
   scheduleSave();
 }
 
-// PGN o FEN → Partida importada. Si ya estaba en el historial (mismo enlace), abre esa.
+// PGN or FEN → imported game. If it was already in the history (same link), opens that one.
 async function importPgn(pgn, { orientation = null } = {}) {
   let game = gameFromPgn(pgn);
   if (orientation) game = { ...game, mine: orientation === 'black' ? 'b' : 'w' };
   const key = importKey(game);
-  // (las guardadas antes de la clave solo tienen el enlace, que es la clave cuando lo hay)
+  // (the ones saved before the key existed only have the link, which is the key when there is one)
   const existing = (await fetchHistory()).find(e => e.key === key || (e.link && e.link === key));
   if (existing) {
     await openSaved(existing.id, { orientation });
-    toast('Esa partida ya estaba en tu historial');
+    toast(t('app.import.alreadyInHistory'));
     return false;
   }
   setGame(game, { ply: 0, orientation: orientation || 'white' });
@@ -994,10 +1036,10 @@ function buildPgn() {
   return c.pgn();
 }
 
-// ---------------------------------------------------------------- Guardado automático e historial
+// ---------------------------------------------------------------- Automatic saving and history
 let saveTimer = null;
 
-// Se guarda solo lo que vale la pena: partidas con jugadas, importadas o desde una posición propia
+// Only what is worth it is saved: games with moves, imported ones or from a position of your own
 const worthSaving = g => g.moves.length > 0 || g.source === 'import' || g.startFen !== START_FEN;
 
 function scheduleSave() {
@@ -1013,10 +1055,10 @@ async function saveNow() {
   const record = withSummary(g, { accuracy: full ? S.analysis.accuracy : null, opening: S.analysis?.opening ?? null });
   try {
     const r = await fetch(`/api/games/${g.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) });
-    if (!r.ok) throw new Error((await r.json()).error || r.status);
+    if (!r.ok) throw await responseError(r);
     if (S.history.open) refreshHistory();
   } catch (err) {
-    showError(`No se pudo guardar la partida (${err.message}). Lo que hiciste sigue en pantalla; vuelve a intentarlo más tarde.`);
+    showError(t('app.errors.saveGame', { error: err.message }));
   }
 }
 
@@ -1038,24 +1080,46 @@ async function refreshHistory() {
 async function openSaved(id, { orientation = null } = {}) {
   try {
     const r = await fetch(`/api/games/${id}`);
-    if (!r.ok) throw new Error('no se encontró');
+    if (!r.ok) throw await responseError(r);
     const game = parseGame(await r.json());
     setGame(game, { ply: game.source === 'import' ? 0 : game.moves.length, orientation });
     toggleHistory(false);
   } catch (err) {
-    showError(`No se pudo abrir la partida (${err.message}).`);
+    showError(t('app.errors.openGame', { error: err.message }));
   }
+}
+
+// Player name stored in a history summary: null is the user. Summaries saved by 1.8.x (Spanish
+// only) wrote the user as the Spanish "you", a bot at full strength with the Spanish "max" label,
+// and their automatic titles in Spanish: those texts are read from the Spanish catalog.
+const legacy = key => t(key, {}, 'es');
+function historyPlayer(name) {
+  if (name == null || name === legacy('common.you')) return t('common.you');
+  for (const lang of LANGUAGES) {
+    const max = `(${t('chess.bot.max', {}, lang)})`;
+    if (name.endsWith(max)) return `${name.slice(0, -max.length)}(${t('chess.bot.max')})`;
+  }
+  return name;
+}
+
+// Title shown for a history entry: the user's own title, or one built from the players (also when
+// a 1.8.x summary stored its automatic title: "<white> vs <black>" or the Spanish "custom position")
+function historyTitle(e) {
+  const automatic = !e.title || e.title === `${e.white} vs ${e.black}` || e.title === legacy('chess.game.customPosition');
+  if (!automatic) return e.title;
+  if (e.source === 'custom' && !e.moves) return t('chess.game.customPosition');
+  return t('chess.game.versus', { white: historyPlayer(e.white), black: historyPlayer(e.black) });
 }
 
 async function deleteSaved(id) {
   const entry = S.history.list.find(e => e.id === id);
-  if (!confirm(`¿Borrar "${entry?.title || 'esta partida'}" del historial?`)) return;
+  if (!confirm(t('app.history.confirmDelete', { title: entry ? historyTitle(entry) : t('app.history.thisGame') }))) return;
   await fetch(`/api/games/${id}`, { method: 'DELETE' });
-  if (id === S.game.id) S.game = { ...S.game, id: createGame().id }; // la que está abierta queda como nueva
+  if (id === S.game.id) S.game = { ...S.game, id: createGame().id }; // the open one stays as a new game
   refreshHistory();
 }
 
-// Cambia el nombre de la partida abierta (vacío = nombre automático)
+// Renames the open game (empty = automatic name)
 function renameCurrent(text) {
   const title = text.trim() === defaultTitle(S.game) ? '' : text;
   if ((S.game.title || '') === title.trim()) return;
@@ -1064,38 +1128,40 @@ function renameCurrent(text) {
   saveNow();
 }
 
-// Cambia el nombre de una partida del historial sin abrirla
+// Renames a history game without opening it
 async function renameSaved(id, text) {
   if (id === S.game.id) return renameCurrent(text);
   try {
     const r = await fetch(`/api/games/${id}`);
-    if (!r.ok) throw new Error('no se encontró');
+    if (!r.ok) throw await responseError(r);
     const data = await r.json();
     const game = setTitle(parseGame(data), text.trim() === defaultTitle(parseGame(data)) ? '' : text);
     const record = withSummary(game, { accuracy: data.summary?.accuracy, opening: data.summary?.opening });
     const w = await fetch(`/api/games/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) });
-    if (!w.ok) throw new Error(w.status);
+    if (!w.ok) throw await responseError(w);
   } catch (err) {
-    showError(`No se pudo cambiar el nombre (${err.message}).`);
+    showError(t('app.errors.rename', { error: err.message }));
   }
   refreshHistory();
 }
 
-// Convierte el título de una entrada del historial en un campo de texto
+// Turns the title of a history entry into a text field
 function startHistoryRename(item) {
   const el = item.querySelector('.h-title');
   if (!el || el.querySelector('input')) return;
   const entry = S.history.list.find(e => e.id === item.dataset.id);
+  const shown = entry ? historyTitle(entry) : '';
   el.innerHTML = '<input class="h-rename" maxlength="120" spellcheck="false">';
   const input = el.querySelector('input');
-  input.value = entry?.title || '';
+  input.value = shown;
+  input.setAttribute('aria-label', t('app.history.renameLabel', { title: shown }));
   input.focus();
   input.select();
   let done = false;
   const finish = save => {
     if (done) return;
     done = true;
-    if (save && input.value.trim() && input.value !== entry?.title) renameSaved(item.dataset.id, input.value);
+    if (save && input.value.trim() && input.value !== shown) renameSaved(item.dataset.id, input.value);
     else renderHistory();
   };
   input.onkeydown = e => {
@@ -1107,33 +1173,32 @@ function startHistoryRename(item) {
   input.onclick = e => e.stopPropagation();
 }
 
-const SOURCE_LABEL = { bot: 'Contra bot', manual: 'Sin bots', custom: 'Tablero armado', import: 'Importada' };
-
 function renderHistory() {
   if (!S.history.open) return;
   const q = S.history.filter.trim().toLowerCase();
-  const items = S.history.list.filter(e => !q || [e.title, e.white, e.black, e.opening].some(t => t?.toLowerCase().includes(q)));
-  const date = t => new Date(t).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' });
-  const day = d => new Date(`${d}T12:00`).toLocaleDateString('es', { dateStyle: 'medium' });
+  const items = S.history.list.filter(e => !q || [historyTitle(e), historyPlayer(e.white), historyPlayer(e.black), e.opening].some(s => s?.toLowerCase().includes(q)));
   const missing = S.history.list.filter(needsAnalysis).length;
   $('btnAnalyzeMissing').classList.toggle('hidden', !missing || !!S.batch);
-  $('btnAnalyzeMissing').textContent = `★ Analizar las que faltan (${missing})`;
-  $('historyList').innerHTML = items.length ? items.map(e => `
+  $('btnAnalyzeMissing').textContent = t('app.history.analyzeMissing', { count: missing });
+  $('historyList').innerHTML = items.length ? items.map(e => {
+    const title = esc(historyTitle(e));
+    return `
     <div class="history-item ${e.id === S.game.id ? 'current' : ''}" data-id="${esc(e.id)}">
-      <div class="h-title"><button class="h-open" title="Abrir: ${esc(e.title)}">${esc(e.title)}</button></div>
+      <div class="h-title"><button class="h-open" title="${esc(t('app.history.open', { title: historyTitle(e) }))}">${title}</button></div>
       <div class="h-actions">
-        <button class="ghost" data-act="rename" title="Cambiar el nombre" aria-label="Cambiar el nombre de ${esc(e.title)}">✎</button>
-        <button class="ghost" data-act="delete" title="Borrar" aria-label="Borrar ${esc(e.title)}">🗑</button>
+        <button class="ghost" data-act="rename" title="${esc(t('app.history.rename'))}" aria-label="${esc(t('app.history.renameLabel', { title: historyTitle(e) }))}">✎</button>
+        <button class="ghost" data-act="delete" title="${esc(t('app.history.delete'))}" aria-label="${esc(t('app.history.deleteLabel', { title: historyTitle(e) }))}">🗑</button>
       </div>
       <div class="h-meta">
-        <span>${SOURCE_LABEL[e.source] || ''}</span>
-        <span>${e.moves ?? 0} ${e.moves === 1 ? 'jugada' : 'jugadas'}</span>
+        <span>${has(`app.history.source.${e.source}`) ? esc(t(`app.history.source.${e.source}`)) : ''}</span>
+        <span>${esc(t('app.history.moves', { count: e.moves ?? 0 }))}</span>
         ${e.result ? `<span>${esc(e.result)}</span>` : ''}
-        ${e.accuracy ? `<span class="h-acc">Precisión ${e.accuracy.w} / ${e.accuracy.b}</span>` : needsAnalysis(e) ? '<span class="h-pending">Sin analizar</span>' : ''}
-        <span>${e.played ? `Jugada el ${day(e.played)}` : date(e.updatedAt)}</span>
+        ${e.accuracy ? `<span class="h-acc">${esc(t('app.history.accuracy', { w: formatNumber(e.accuracy.w), b: formatNumber(e.accuracy.b) }))}</span>` : needsAnalysis(e) ? `<span class="h-pending">${esc(t('app.history.notAnalyzed'))}</span>` : ''}
+        <span>${esc(e.played ? t('app.history.playedOn', { date: dayText(e.played) }) : dateText(new Date(e.updatedAt), true))}</span>
       </div>
-    </div>`).join('')
-    : `<div class="history-empty">${q ? 'Ninguna partida coincide.' : 'Todavía no hay partidas guardadas. Se guardan solas al jugar, importar o analizar.'}</div>`;
+    </div>`;
+  }).join('')
+    : `<div class="history-empty">${esc(t(q ? 'app.history.noMatch' : 'app.history.empty'))}</div>`;
 }
 
 function toggleHistory(open = !S.history.open) {
@@ -1147,33 +1212,32 @@ function toggleHistory(open = !S.history.open) {
   if (open) { renderHistory(); refreshHistory(); $('historySearch').focus(); }
 }
 
-// ---------------------------------------------------------------- Panel "Nueva partida"
+// ---------------------------------------------------------------- "Play" panel
 function renderNewGame() {
   const custom = S.setup.customElo;
-  const extra = ['custom', `⚙️ Bot de Elo exacto (${custom})`];
+  const extra = ['custom', t('app.newGame.customOption', { elo: custom })];
   $('newSideW').innerHTML = sideOptions(S.setup.w, extra);
   $('newSideB').innerHTML = sideOptions(S.setup.b, extra);
   $('eloCustom').classList.toggle('hidden', S.setup.w !== 'custom' && S.setup.b !== 'custom');
-  const describe = (value, label) => {
-    if (value === 'human') return `<b>${label}:</b> tú.`;
+  const describe = (value, color) => {
+    const side = esc(t(color === 'w' ? 'common.white' : 'common.black'));
+    if (value === 'human') return t('app.newGame.describeYou', { side });
     const bot = value === 'custom' ? customBot(custom) : BOTS[+value.split(':')[1]];
-    return `<b>${label}:</b> ${bot.avatar} ${bot.name} (${eloLabel(bot.elo)}) — ${bot.desc}`;
+    return t('app.newGame.describeBot', { side, avatar: bot.avatar, name: esc(bot.name), elo: esc(eloLabel(bot.elo)), desc: esc(botDesc(bot)) });
   };
-  $('newBotInfo').innerHTML = `${describe(S.setup.w, 'Blancas')}<br>${describe(S.setup.b, 'Negras')}`;
+  $('newBotInfo').innerHTML = `${describe(S.setup.w, 'w')}<br>${describe(S.setup.b, 'b')}`;
   renderEditor();
 }
 
-// ---------------------------------------------------------------- Armar el tablero
-// En la pestaña "Nueva partida" el tablero se puede editar: poner piezas con un clic (pincel),
-// arrastrarlas desde la paleta, moverlas o quitarlas. Lo armado se recuerda al cambiar de pestaña.
+// ---------------------------------------------------------------- Setting up the board
+// In the "Play" tab the board can be edited: place pieces with a click (brush), drag them from the
+// palette, move them or remove them. The setup is remembered when switching tabs.
 const ROLES = ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn'];
-const ROLE_NAMES = { king: 'rey', queen: 'dama', rook: 'torre', bishop: 'alfil', knight: 'caballo', pawn: 'peón' };
-const FEMININE = new Set(['queen', 'rook']);
-// "dama negra", "caballo blanco"
-const pieceName = (role, color) => `${ROLE_NAMES[role]} ${color === 'white' ? 'blanc' : 'negr'}${FEMININE.has(role) ? 'a' : 'o'}`;
+// "white queen" / "dama blanca"
+const pieceName = (role, color) => t(`app.editor.pieces.${color}.${role}`);
 const KINGS_ONLY = '4k3/8/8/8/8/8/8/4K3';
 
-// Enroques que el usuario desmarcó entre los que la posición permite
+// Castling rights the user unticked among the ones the position allows
 const offRights = parts => new Set([...possibleCastling(parts.board)].filter(r => !parts.castling.includes(r)));
 
 function loadEditParts(parts) {
@@ -1187,11 +1251,11 @@ function enterEditMode() {
   const saved = S.setup.position;
   const parts = parseFenParts(START_FEN);
   S.edit = saved ? { ...saved, off: new Set(saved.off), brush: null } : { board: parts.board, turn: parts.turn, off: new Set(), brush: null };
-  S.bot.token++; // un bot de la partida abierta no mueve mientras armas el tablero
+  S.bot.token++; // a bot of the open game does not move while you set up the board
   S.bot.thinking = false;
   stopEngine();
   for (const [id, color] of [['paletteW', 'white'], ['paletteB', 'black']]) {
-    $(id).innerHTML = ROLES.map(role => `<piece class="${role} ${color}" data-role="${role}" data-color="${color}" title="${pieceName(role, color)}: clic para elegir, o arrastra al tablero"></piece>`).join('');
+    $(id).innerHTML = ROLES.map(role => `<piece class="${role} ${color}" data-role="${role}" data-color="${color}"></piece>`).join('');
   }
 }
 
@@ -1225,13 +1289,13 @@ function onEditChange() {
   renderEditor();
 }
 
-// Clic en una casilla con el pincel o la goma
+// A click on a square with the brush or the eraser
 function onSquareSelect(key) {
   const brush = S.edit?.brush;
   if (!brush) return;
   if (brush === 'eraser') cg.setPieces(new Map([[key, undefined]]));
   else {
-    // Volver a hacer clic con la misma pieza la quita (para corregir rápido)
+    // Clicking again with the same piece removes it (to correct quickly)
     const there = cg.state.pieces.get(key);
     const same = there && there.role === brush.role && there.color === brush.color;
     cg.setPieces(new Map([[key, same ? undefined : { role: brush.role, color: brush.color }]]));
@@ -1249,43 +1313,45 @@ function setBrush(brush) {
 function renderEditor() {
   if (!S.edit) return;
   const { brush } = S.edit;
-  document.querySelectorAll('.palette piece').forEach(p =>
-    p.classList.toggle('selected', !!brush?.role && p.dataset.role === brush.role && p.dataset.color === brush.color));
+  document.querySelectorAll('.palette piece').forEach(p => {
+    p.classList.toggle('selected', !!brush?.role && p.dataset.role === brush.role && p.dataset.color === brush.color);
+    p.title = t('app.editor.paletteTip', { piece: pieceName(p.dataset.role, p.dataset.color) });
+  });
   $('btnEraser').classList.toggle('active', brush === 'eraser');
   $('btnHand').classList.toggle('active', brush == null);
-  $('brushHint').innerHTML = brush === 'eraser' ? 'Goma: haz clic en las piezas que quieras quitar.'
-    : brush ? `Haz clic en las casillas para poner <b>${pieceName(brush.role, brush.color)}</b>. Clic de nuevo sobre una la quita.`
-      : 'Mover: arrastra las piezas del tablero. Elige una pieza de arriba para ponerla con clics.';
+  $('brushHint').innerHTML = brush === 'eraser' ? esc(t('app.editor.brushEraser'))
+    : brush ? t('app.editor.brushPiece', { piece: esc(pieceName(brush.role, brush.color)) })
+      : esc(t('app.editor.brushMove'));
 
   const possible = possibleCastling(S.edit.board);
-  const labels = { K: 'Blancas O-O', Q: 'Blancas O-O-O', k: 'Negras O-O', q: 'Negras O-O-O' };
-  $('editCastling').innerHTML = '<span>Enroques</span>' + [...'KQkq'].map(r => {
+  $('editCastling').innerHTML = `<span>${esc(t('app.editor.castling'))}</span>` + [...'KQkq'].map(r => {
     const ok = possible.includes(r);
-    return `<label title="${ok ? '' : 'El rey o la torre no están en su casilla inicial'}"><input type="checkbox" data-right="${r}" ${ok ? '' : 'disabled'} ${ok && !S.edit.off.has(r) ? 'checked' : ''}> ${labels[r]}</label>`;
+    return `<label title="${ok ? '' : esc(t('app.editor.castlingImpossible'))}"><input type="checkbox" data-right="${r}" ${ok ? '' : 'disabled'} ${ok && !S.edit.off.has(r) ? 'checked' : ''}> ${esc(t(`app.editor.castlingRight.${r === r.toUpperCase() ? 'w' : 'b'}${r.toUpperCase()}`))}</label>`;
   }).join('');
   $('editTurn').value = S.edit.turn;
 
   const budget = pieceBudget(S.edit.board);
   // Only worth showing once a side has pieces beyond a normal game's set
-  $('pieceBudget').innerHTML = [['w', 'Blancas'], ['b', 'Negras']].map(([c, name]) => {
+  $('pieceBudget').innerHTML = ['w', 'b'].map(c => {
     const { used, pawns } = budget[c];
     if (used - pawns <= 0) return '';
     const left = MAX_EXTRA - used;
-    const tip = 'Stockfish acepta hasta 8 piezas además de las de una partida normal (1 dama, 2 torres, 2 alfiles y 2 caballos); cada peón que quede en el tablero cuenta como una.';
+    const side = t(c === 'w' ? 'common.white' : 'common.black');
+    const tip = esc(t('app.editor.budgetTip'));
     return left >= 0
-      ? `<span title="${tip}">${name}: puedes añadir ${left} ${left === 1 ? 'pieza más' : 'piezas más'}</span>`
-      : `<span class="over" title="${tip}">${name}: sobran ${-left} ${left === -1 ? 'pieza' : 'piezas'}</span>`;
+      ? `<span title="${tip}">${esc(t('app.editor.canAdd', { side, count: left }))}</span>`
+      : `<span class="over" title="${tip}">${esc(t('app.editor.tooMany', { side, count: -left }))}</span>`;
   }).join('');
 
   const fen = editFen();
   if (document.activeElement !== $('editFen')) $('editFen').value = fen;
   const problems = positionProblems(fen);
   $('editProblems').classList.toggle('ok', !problems.length);
-  $('editProblems').innerHTML = problems.length ? problems.map(esc).join('<br>') : '✓ La posición se puede jugar.';
+  $('editProblems').innerHTML = problems.length ? problems.map(esc).join('<br>') : esc(t('app.editor.playable'));
   $('btnStart').disabled = problems.length > 0;
 }
 
-// ---------------------------------------------------------------- Render general
+// ---------------------------------------------------------------- General render
 function refresh() {
   updateBoard();
   renderTags();
@@ -1316,24 +1382,24 @@ function switchView(view) {
   if (view === 'new') renderNewGame();
   if (view === 'practice') enterPractice();
   if (wasEditing !== !!S.edit || wasPracticing !== (view === 'practice')) refresh();
-  if (view === 'game') maybeBotMove(); // retoma el bot si quedó esperando mientras armabas el tablero
+  if (view === 'game') maybeBotMove(); // the bot resumes if it was waiting while you set up the board
   scheduleLive();
 }
 
-// ---------------------------------------------------------------- Diálogo de importación
+// ---------------------------------------------------------------- Import dialog
 const importState = { src: 'chesscom' };
 
 function storageGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
-function storageSet(k, v) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } }
+function storageSet(k, v) { try { localStorage.setItem(k, v); } catch { /* no storage */ } }
 
-// ---------------------------------------------------------------- Practicar: ejercicios con tus errores
-// Salen de las partidas analizadas del historial (ver practica.js). Se resuelven moviendo en el
-// tablero: la jugada de Stockfish vale siempre; otra jugada la comprueba el motor, y si es igual de
-// buena también vale. En los mates el rival responde y hay que llegar hasta el mate.
-const exerciseCache = new Map(); // "id@updatedAt" → ejercicios de esa partida
+// ---------------------------------------------------------------- Practice: exercises from your mistakes
+// They come from the analyzed games in the history (see practice.js). They are solved by moving on
+// the board: Stockfish's move always counts; another move is checked by the engine, and if it is
+// just as good it counts too. In mates the opponent replies and you have to reach the mate.
+const exerciseCache = new Map(); // "id@updatedAt" → that game's exercises
 let practiceSaveTimer = null;
 
-// Bandos que llevabas tú en una partida guardada
+// Sides you played in a saved game
 function myColors(game) {
   if (game.mine) return [game.mine];
   for (const name of [storageGet('user-chesscom'), storageGet('user-lichess')]) {
@@ -1369,7 +1435,7 @@ async function loadExercises() {
             .map(x => ({ ...x, opponent: sideName(game, other(x.color)), when }));
         }
       } catch (err) {
-        console.error(`[practicar] ${e.id}: ${err.message}`);
+        console.error(`[practice] ${e.id}: ${err.message}`);
       }
       exerciseCache.set(key, list);
     }
@@ -1380,13 +1446,25 @@ async function loadExercises() {
 }
 
 async function enterPractice() {
-  S.bot.token++; // un bot de la partida abierta no mueve mientras practicas
+  S.bot.token++; // a bot of the open game does not move while you practice
   S.bot.thinking = false;
   await loadExercises();
   if (S.view !== 'practice') return;
   const P = S.practice;
   if (!P.cur || !P.list.some(ex => ex.id === P.cur.ex.id)) startExercise(pickNext(P.list, P.progress, { group: P.group }));
   else renderPractice();
+}
+
+// The exercises keep explanation sentences and names in the language they were built in: after a
+// language change they are built again and the current one is swapped for its new copy.
+async function relocalizePractice() {
+  exerciseCache.clear();
+  if (S.view !== 'practice' || !S.practice.list) return;
+  await loadExercises();
+  const cur = S.practice.cur;
+  const fresh = cur && S.practice.list.find(x => x.id === cur.ex.id);
+  if (fresh) cur.ex = fresh;
+  renderPractice();
 }
 
 function startExercise(ex) {
@@ -1419,7 +1497,7 @@ function applyPracticeBoard() {
   cg.setAutoShapes(cur.shapes);
 }
 
-// ¿Puede el motor comprobar jugadas ahora? (no si está analizando partidas o la partida abierta)
+// Can the engine check moves now? (not while it analyzes games or the open game)
 const engineFree = () => engine.ws.readyState === WebSocket.OPEN && !S.batch && !S.review?.running;
 
 function evalFen(fen, depth = 16) {
@@ -1429,6 +1507,9 @@ function evalFen(fen, depth = 16) {
     engine.analyze(fen, { multipv: 1, depth }, info => { if (!info.multipv || info.multipv === 1) last = info; }, () => { clearTimeout(timer); resolve(last); });
   });
 }
+
+// Practice feedback is kept as a render function, so a language change redraws it
+const feedback = (type, render) => ({ type, render });
 
 async function practiceMove(rec) {
   const cur = S.practice.cur;
@@ -1448,21 +1529,23 @@ async function practiceMove(rec) {
       return opponentReply(reply);
     }
   }
-  // Otra jugada: la comprueba Stockfish
+  // Another move: Stockfish checks it
   if (!engineFree()) {
-    return practiceWrong(`Esa no es la jugada que encontró Stockfish${S.batch ? ' (mientras analiza tus partidas no puede comprobar otras)' : ''}.`);
+    const busy = !!S.batch;
+    return practiceWrong(() => t(busy ? 'app.practice.notEngineMoveBusy' : 'app.practice.notEngineMove'));
   }
   cur.busy = true;
-  cur.feedback = { type: 'info', html: 'Comprobando tu jugada…' };
+  cur.feedback = feedback('info', () => esc(t('app.practice.checking')));
   updateBoard();
   renderPractice();
   const res = await evalFen(rec.fen);
   if (S.practice.cur !== cur) return;
   cur.busy = false;
-  const v = judge({ kind: cur.ex.kind, color: cur.ex.color, n: cur.n, target: cur.target, after: res?.score });
-  if (!v.ok) return practiceWrong(v.text);
+  const verdict = () => judge({ kind: cur.ex.kind, color: cur.ex.color, n: cur.n, target: cur.target, after: res?.score });
+  const v = verdict();
+  if (!v.ok) return practiceWrong(() => verdict().text);
   if (cur.ex.kind !== 'mate' || !res.pv?.[0]) return solvePractice();
-  // Sigue el mate por otro camino: desde aquí manda la línea del motor
+  // The mate goes on another way: from here the engine's line leads
   cur.pv = res.pv;
   cur.pvIdx = 1;
   cur.n = v.remaining;
@@ -1472,7 +1555,8 @@ async function practiceMove(rec) {
 async function opponentReply(uci) {
   const cur = S.practice.cur;
   cur.busy = true;
-  cur.feedback = { type: 'ok', html: `¡Bien! Ahora responde el rival… y te queda mate en ${cur.n}.` };
+  const n = cur.n;
+  cur.feedback = feedback('ok', () => esc(t('app.practice.goodReply', { n })));
   updateBoard();
   renderPractice();
   await sleep(700);
@@ -1483,16 +1567,17 @@ async function opponentReply(uci) {
   cur.fen = cur.stepFen = rec.fen;
   cur.last = cur.stepLast = [rec.from, rec.to];
   cur.moves.push(rec.san);
-  cur.feedback = { type: 'ok', html: `¡Bien! El rival jugó ${esc(rec.san)}. Sigue: mate en ${cur.n}.` };
+  cur.feedback = feedback('ok', () => esc(t('app.practice.opponentPlayed', { move: displaySan(rec.san), n })));
   updateBoard();
   renderPractice();
 }
 
+// text: function returning the reason, so it follows the language
 function practiceWrong(text) {
   const cur = S.practice.cur;
   cur.wrong++;
   cur.busy = true;
-  cur.feedback = { type: 'bad', html: `✗ ${esc(text)} Prueba otra vez.` };
+  cur.feedback = feedback('bad', () => esc(t('app.practice.wrong', { text: text() })));
   updateBoard();
   renderPractice();
   setTimeout(() => {
@@ -1506,22 +1591,24 @@ function practiceWrong(text) {
   }, 1300);
 }
 
-const playedNote = ex => `<p class="played-note">En la partida se jugó <strong>${esc(moveLabel(ex.fen, ex.playedSan))}</strong>${ex.bad ? `: ${esc(ex.bad)}` : "."}</p>`;
+const playedNote = ex => `<p class="played-note">${ex.bad
+  ? t('app.practice.playedWhy', { move: esc(moveLabel(ex.fen, ex.playedSan)), why: esc(displaySanInText(ex.bad)) })
+  : t('app.practice.played', { move: esc(moveLabel(ex.fen, ex.playedSan)) })}</p>`;
 
 function solvePractice() {
-  const cur = S.practice.cur, ex = cur.ex;
+  const cur = S.practice.cur;
   cur.done = true;
   cur.busy = false;
   const firstTry = cur.wrong === 0 && cur.hint < 2;
-  saveAttempt(ex.id, firstTry);
-  const sameAsBest = cur.moves[0] === ex.bestSan;
-  const why = ex.better ? `${esc(ex.bestSan)} ${esc(ex.better)}.` : '';
-  cur.feedback = {
-    type: 'ok',
-    html: `<strong>✓ ¡Correcto!</strong>${firstTry ? '' : ' Como no salió a la primera, volverá a aparecer para repasarlo.'}`
-      + (why ? `<p>${sameAsBest ? why : `Encontraste otra jugada que también sirve. Stockfish prefería ${why}`}</p>` : '')
-      + playedNote(ex),
-  };
+  saveAttempt(cur.ex.id, firstTry);
+  const sameAsBest = cur.moves[0] === cur.ex.bestSan;
+  cur.feedback = feedback('ok', () => {
+    const ex = cur.ex;
+    const why = ex.better ? esc(t('app.practice.why', { move: displaySan(ex.bestSan), text: displaySanInText(ex.better) })) : '';
+    return `<strong>${esc(t('app.practice.correct'))}</strong>${firstTry ? '' : ` ${esc(t('app.practice.comeBack'))}`}`
+      + (why ? `<p>${sameAsBest ? why : t('app.practice.otherMove', { why })}</p>` : '')
+      + playedNote(ex);
+  });
   updateBoard();
   renderPractice();
 }
@@ -1529,19 +1616,21 @@ function solvePractice() {
 function showPracticeSolution() {
   const cur = S.practice.cur;
   if (!cur || cur.done || cur.busy) return;
-  const ex = cur.ex;
   cur.done = true;
-  saveAttempt(ex.id, false);
+  saveAttempt(cur.ex.id, false);
   cur.fen = cur.stepFen;
   cur.last = cur.stepLast;
-  const move = cur.pv?.[cur.pvIdx] || ex.best;
+  const move = cur.pv?.[cur.pvIdx] || cur.ex.best;
   const rec = applyMove(cur.fen, move);
   cur.shapes = [{ orig: move.slice(0, 2), dest: move.slice(2, 4), brush: 'green' }];
-  const first = cur.fen === ex.fen;
-  cur.feedback = {
-    type: 'info',
-    html: `La solución era <strong>${esc(rec?.san || move)}</strong>${first && ex.better ? `: ${esc(ex.better)}` : ''}. Este ejercicio volverá a salir para que lo repases.` + playedNote(ex),
-  };
+  const first = cur.fen === cur.ex.fen;
+  cur.feedback = feedback('info', () => {
+    const ex = cur.ex;
+    const shown = esc(rec ? displaySan(rec.san) : move);
+    return (first && ex.better
+      ? t('app.practice.solutionWhy', { move: shown, why: esc(displaySanInText(ex.better)) })
+      : t('app.practice.solution', { move: shown })) + playedNote(ex);
+  });
   updateBoard();
   renderPractice();
 }
@@ -1553,9 +1642,10 @@ function practiceHint() {
   const move = cur.pv?.[cur.pvIdx];
   if (cur.hint >= 2 && move) {
     cur.shapes = [{ orig: move.slice(0, 2), brush: 'yellow' }];
-    cur.feedback = { type: 'info', html: `Mueve la pieza marcada en <strong>${move.slice(0, 2)}</strong>.` };
+    cur.feedback = feedback('info', () => t('app.practice.pieceHint', { square: move.slice(0, 2) }));
   } else {
-    cur.feedback = { type: 'info', html: esc(KINDS[cur.ex.kind].hint(cur.n)) };
+    const n = cur.n;
+    cur.feedback = feedback('info', () => esc(KINDS[cur.ex.kind].hint(n)));
   }
   updateBoard();
   renderPractice();
@@ -1567,8 +1657,8 @@ function saveAttempt(id, firstTry) {
   clearTimeout(practiceSaveTimer);
   practiceSaveTimer = setTimeout(() => {
     fetch('/api/practice', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ exercises: P.progress }) })
-      .then(r => { if (!r.ok) throw new Error(r.status); })
-      .catch(err => showError(`No se pudo guardar tu progreso en Practicar (${err.message}).`));
+      .then(async r => { if (!r.ok) throw await responseError(r); })
+      .catch(err => showError(t('app.practice.saveError', { error: err.message })));
   }, 300);
 }
 
@@ -1577,7 +1667,7 @@ async function openExerciseGame() {
   if (!ex) return;
   await openSaved(ex.gameId);
   if (S.game.id !== ex.gameId) return;
-  S.ply = ex.ply + 1; // la jugada que se hizo, con su comentario y la flecha de la mejor
+  S.ply = ex.ply + 1; // the move that was made, with its comment and the arrow of the best one
   S.variation = null;
   refresh();
 }
@@ -1588,46 +1678,49 @@ function renderPractice() {
   document.querySelectorAll('#practiceFilter button').forEach(b => b.classList.toggle('active', b.dataset.group === P.group));
   const show = (id, on) => $(id).classList.toggle('hidden', !on);
   if (!P.list) {
-    $('practiceStats').textContent = 'Buscando ejercicios en tus partidas…';
+    $('practiceStats').textContent = t('app.practice.searching');
+    delete $('practiceStats').dataset.total;
     show('practiceBox', false);
     return;
   }
   const c = countStatus(P.list.filter(ex => inGroup(ex, P.group)), P.progress);
+  $('practiceStats').dataset.total = c.total;
   $('practiceStats').innerHTML = c.total
-    ? `${c.total} ejercicios · <strong>${c.solved + c.mastered}</strong> resueltos · ${c.review} por repasar · ${c.new} sin intentar`
+    ? t('app.practice.stats', { count: c.total, solved: c.solved + c.mastered, review: c.review, new: c.new })
     : '';
   show('practiceBox', true);
   show('practiceButtons', !!cur);
   show('btnPracticeOpen', !!cur);
   if (!cur) {
     $('practiceSource').textContent = '';
-    $('practiceTask').innerHTML = P.list.length
-      ? 'No hay ejercicios de este tipo todavía. Elige otro tipo arriba.'
-      : 'Todavía no hay ejercicios. Salen de tus partidas analizadas: en la pestaña <strong>Partida</strong>, importa tus partidas o juega contra un bot y pulsa <strong>★ Analizar</strong>.';
+    $('practiceTask').innerHTML = t(P.list.length ? 'app.practice.noneOfType' : 'app.practice.noneYet');
     $('practiceFeedback').innerHTML = '';
     return;
   }
   const ex = cur.ex;
-  const day = new Date(`${ex.when}T12:00`).toLocaleDateString('es', { dateStyle: 'medium' });
-  $('practiceSource').textContent = `De tu partida contra ${ex.opponent} · ${day} · jugada ${ex.moveNumber}`;
+  const src = $('practiceSource');
+  src.textContent = t('app.practice.source', { opponent: ex.opponent, date: dayText(ex.when), n: ex.moveNumber });
+  Object.assign(src.dataset, { exercise: ex.id });
+  $('practiceTask').dataset.step = cur.done ? 'done' : cur.stepFen === ex.fen ? 'first' : 'continue';
   $('practiceTask').innerHTML = cur.done ? ''
-    : `Juegas con <strong>${ex.color === 'w' ? 'blancas' : 'negras'}</strong>. ${cur.stepFen === ex.fen ? 'Encuentra la mejor jugada.' : `Sigue hasta dar mate (mate en ${cur.n}).`}`;
+    : `${t(`app.practice.youPlay.${ex.color}`)} ${esc(cur.stepFen === ex.fen ? t('app.practice.findBest') : t('app.practice.continueMate', { n: cur.n }))}`;
   const fb = cur.feedback;
   $('practiceFeedback').className = `practice-feedback ${fb?.type || ''}`;
-  $('practiceFeedback').innerHTML = fb?.html || '';
+  $('practiceFeedback').dataset.state = cur.done ? 'done' : fb?.type || '';
+  $('practiceFeedback').innerHTML = fb ? fb.render() : '';
   $('btnPracticeHint').disabled = cur.done || cur.busy || cur.hint >= 2;
   $('btnPracticeSolution').disabled = cur.done || cur.busy;
-  $('btnPracticeNext').textContent = cur.done ? 'Siguiente ▶' : 'Saltar ▶';
+  $('btnPracticeNext').textContent = t(cur.done ? 'app.practice.next' : 'app.practice.skip');
 }
 
-// ---------------------------------------------------------------- Importar y analizar muchas partidas
+// ---------------------------------------------------------------- Importing and analyzing many games
 const putGame = record => fetch(`/api/games/${record.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) })
-  .then(async r => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); });
+  .then(async r => { if (!r.ok) throw await responseError(r); });
 
-// Partidas del historial que conviene analizar: importadas o terminadas, sin análisis completo
+// History games worth analyzing: imported or finished, without a complete analysis
 const needsAnalysis = e => !e.accuracy && e.moves > 0 && (e.source === 'import' || !!e.result);
 
-// Guarda en el historial todas las partidas de un texto PGN (sin repetir las que ya estaban)
+// Saves into the history every game of a PGN text (without repeating the ones already there)
 async function importMany(text, { analyze }) {
   const pgns = splitPgn(text);
   const games = [];
@@ -1635,16 +1728,16 @@ async function importMany(text, { analyze }) {
   for (const pgn of pgns) {
     try { games.push(gameFromPgn(pgn)); } catch { bad++; }
   }
-  // Del dueño del archivo (el que juega en todas) se guarda su color, para verlas desde su lado
+  // For the file's owner (who plays in all of them) their color is saved, to see them from their side
   const owner = ownerOf(games);
-  // En el historial quedan ordenadas por la fecha en que se jugaron (la más reciente arriba)
+  // In the history they are sorted by the date they were played (the most recent on top)
   const when = g => `${playedDate(g) || ''} ${g.headers.EndTime || g.headers.UTCTime || ''}`;
   const ordered = games.map((g, i) => ({ g, i })).sort((a, b) => when(a.g).localeCompare(when(b.g)) || a.i - b.i);
   const known = new Set((await fetchHistory()).flatMap(e => [e.key, e.link]).filter(Boolean));
   const base = Date.now() - ordered.length;
   const added = [];
   let repeated = 0;
-  toast(`Importando ${games.length} partidas…`, 60000);
+  toast(t('app.import.importing', { count: games.length }), 60000);
   try {
     for (const [rank, { g }] of ordered.entries()) {
       const key = importKey(g);
@@ -1656,21 +1749,21 @@ async function importMany(text, { analyze }) {
       added.push(game.id);
     }
   } catch (err) {
-    toast(`No se pudieron guardar todas las partidas: ${err.message}`, 6000);
+    toast(t('app.import.saveSomeError', { error: err.message }), 6000);
   }
-  const parts = [`Se importaron ${added.length} ${added.length === 1 ? 'partida' : 'partidas'}`];
-  if (repeated) parts.push(`${repeated} ya ${repeated === 1 ? 'estaba' : 'estaban'} en tu historial`);
-  if (bad) parts.push(`${bad} no se ${bad === 1 ? 'pudo' : 'pudieron'} leer`);
+  const parts = [t('app.import.imported', { count: added.length })];
+  if (repeated) parts.push(t('app.import.repeated', { count: repeated }));
+  if (bad) parts.push(t('app.import.unreadable', { count: bad }));
   toast(parts.join(' · '), 6000);
   toggleHistory(true);
   if (analyze && added.length) analyzeAll(added);
 }
 
-// Analiza varias partidas del historial, una tras otra, sin tener que abrirlas
+// Analyzes several history games, one after another, without opening them
 async function analyzeAll(ids) {
   if (S.batch || !ids.length) return;
   stopReview();
-  engine.stop(); // libera el motor del análisis en vivo
+  engine.stop(); // frees the engine from the live analysis
   const batch = { ids, index: 0, finished: 0, total: ids.length, depth: +$('reviewDepth').value, stopped: false, cancel: null, current: null };
   S.batch = batch;
   S.live = {};
@@ -1681,15 +1774,15 @@ async function analyzeAll(ids) {
     try {
       await analyzeSaved(ids[batch.index], batch);
     } catch (err) {
-      console.error(`[analizar todas] ${ids[batch.index]}: ${err.message}`);
+      console.error(`[analyze all] ${ids[batch.index]}: ${err.message}`);
     }
     if (S.history.open) refreshHistory();
   }
   S.batch = null;
   renderBatch();
   toast(batch.stopped
-    ? `Análisis detenido: ${batch.finished} de ${batch.total} partidas listas. Para seguir, pulsa "Analizar las que faltan" en el historial.`
-    : `Listo: ${batch.finished} ${batch.finished === 1 ? 'partida analizada' : 'partidas analizadas'}.`, 7000);
+    ? t('app.batch.stopped', { done: batch.finished, total: batch.total })
+    : t('app.batch.finished', { count: batch.finished }), 7000);
   if (S.history.open) refreshHistory();
   S.live = {};
   refresh();
@@ -1697,10 +1790,10 @@ async function analyzeAll(ids) {
 
 async function analyzeSaved(id, batch) {
   const r = await fetch(`/api/games/${id}`);
-  if (!r.ok) return; // la borraron mientras tanto
+  if (!r.ok) return; // it was deleted meanwhile
   let game = parseGame(await r.json());
   const pending = pendingAnalysis(game, batch.depth);
-  batch.current = { title: game.title || defaultTitle(game), done: 0, total: pending.length };
+  batch.current = { game, done: 0, total: pending.length };
   renderBatch();
   if (pending.length) {
     const entries = await new Promise(resolve => {
@@ -1715,7 +1808,7 @@ async function analyzeSaved(id, batch) {
     batch.cancel = null;
     if (!entries.length) return;
     if (S.game.id === id) {
-      // Está abierta: el análisis se suma a la que se ve y se guarda desde ahí
+      // It is open: the analysis is added to the one on screen and saved from there
       S.game = recordAnalysis(S.game, entries, batch.depth);
       recomputeAnalysis();
       refresh();
@@ -1723,7 +1816,7 @@ async function analyzeSaved(id, batch) {
       if (isFullyAnalyzed(S.game)) batch.finished++;
       return;
     }
-    // Sin cambiar la fecha: el historial no se reordena por analizar
+    // Without changing the date: analyzing does not reorder the history
     game = recordAnalysis(game, entries, batch.depth, game.updatedAt);
   }
   const results = analysisResults(game);
@@ -1748,8 +1841,8 @@ function renderBatch() {
   const c = b.current;
   const part = c?.total ? c.done / c.total : 0;
   el.querySelector('.bar').style.width = `${((b.index + part) / b.total) * 100}%`;
-  el.querySelector('.batch-text').textContent = `Analizando tus partidas: ${Math.min(b.index + 1, b.total)} de ${b.total}`
-    + (c ? ` · ${c.title}${c.total ? ` (${c.done}/${c.total})` : ''}` : '');
+  el.querySelector('.batch-text').textContent = t('app.batch.progress', { n: Math.min(b.index + 1, b.total), total: b.total })
+    + (c ? ` · ${c.game.title || defaultTitle(c.game)}${c.total ? ` (${c.done}/${c.total})` : ''}` : '');
 }
 
 function openImport() {
@@ -1766,6 +1859,7 @@ function selectImportTab(src) {
   if (src !== 'pgn') {
     $('userInput').value = storageGet(`user-${src}`) || '';
     $('gameList').innerHTML = '';
+    importState.games = null;
     $('userInput').focus();
   } else {
     renderPgnCount();
@@ -1773,32 +1867,49 @@ function selectImportTab(src) {
   }
 }
 
+const loadingRow = text => `<div class="loading">${esc(text)}</div>`;
+
 async function searchGames(user) {
   const src = importState.src;
   storageSet(`user-${src}`, user);
   const list = $('gameList');
-  list.innerHTML = '<div class="loading">Buscando partidas…</div>';
+  importState.games = null;
+  importState.user = user;
+  importState.error = null;
+  list.innerHTML = loadingRow(t('app.import.searching'));
   try {
     const r = await fetch(`/api/${src}/${encodeURIComponent(user)}`);
-    const data = await r.json();
-    if (!r.ok) throw new Error(data.error || 'Error');
-    if (!data.length) { list.innerHTML = '<div class="loading">No se encontraron partidas.</div>'; return; }
+    let data = null;
+    try { data = await r.json(); } catch { /* not JSON */ }
+    if (!r.ok) throw new Error(serverText(data, r.status));
     importState.games = data;
-    const lower = user.toLowerCase();
-    const speeds = { bullet: 'Bala', blitz: 'Blitz', rapid: 'Rápida', daily: 'Diaria', classical: 'Clásica', correspondence: 'Correspondencia', ultraBullet: 'UltraBala' };
-    list.innerHTML = data.map((g, i) => {
-      const me = g.white.name.toLowerCase() === lower ? g.white : g.black.name.toLowerCase() === lower ? g.black : null;
-      const res = !me ? '' : me.result === 'win' ? 'win' : ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient', 'draw'].includes(me.result) ? 'draw' : 'loss';
-      const resText = { win: 'Victoria', loss: 'Derrota', draw: 'Tablas' }[res] || '';
-      return `<button type="button" class="game-item ${res}" data-game="${i}">
-        <div class="players">♔ ${esc(g.white.name)} <span class="r">(${g.white.rating ?? '?'})</span> vs ♚ ${esc(g.black.name)} <span class="r">(${g.black.rating ?? '?'})</span></div>
-        <div class="res">${resText}</div>
-        <div class="meta">${speeds[g.speed] || g.speed} · ${new Date(g.date).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' })}</div>
-      </div>`;
-    }).join('');
   } catch (err) {
-    list.innerHTML = `<div class="loading">⚠ ${esc(err.message)}</div>`;
+    importState.error = err.message;
   }
+  renderGameList();
+}
+
+// The list of found games (redrawn on a language change)
+function renderGameList() {
+  const list = $('gameList'), data = importState.games;
+  if (importState.error) { list.innerHTML = loadingRow(`⚠ ${importState.error}`); return; }
+  if (!data) return;
+  if (!data.length) { list.innerHTML = loadingRow(t('app.import.noneFound')); return; }
+  const lower = importState.user.toLowerCase();
+  const DRAWS = ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient', 'draw'];
+  list.innerHTML = data.map((g, i) => {
+    const me = g.white.name.toLowerCase() === lower ? g.white : g.black.name.toLowerCase() === lower ? g.black : null;
+    const res = !me ? '' : me.result === 'win' ? 'win' : DRAWS.includes(me.result) ? 'draw' : 'loss';
+    const speed = has(`app.import.speed.${g.speed}`) ? t(`app.import.speed.${g.speed}`) : g.speed;
+    return `<button type="button" class="game-item ${res}" data-game="${i}">
+      <div class="players">${t('chess.game.versus', {
+        white: `♔ ${esc(g.white.name)} <span class="r">(${esc(g.white.rating ?? '?')})</span>`,
+        black: `♚ ${esc(g.black.name)} <span class="r">(${esc(g.black.rating ?? '?')})</span>`,
+      })}</div>
+      <div class="res">${res ? esc(t(`app.import.result.${res}`)) : ''}</div>
+      <div class="meta">${esc(speed)} · ${esc(dateText(new Date(g.date), true))}</div>
+    </button>`;
+  }).join('');
 }
 
 async function loadImported(i) {
@@ -1807,48 +1918,53 @@ async function loadImported(i) {
   const orientation = g.black.name.toLowerCase() === user ? 'black' : 'white';
   $('importDialog').close();
   try {
-    // El enlace de la partida identifica si ya está en el historial
+    // The game's link tells whether it is already in the history
     const pgn = /\[Link "/.test(g.pgn) || !g.url ? g.pgn : `[Link "${g.url}"]\n${g.pgn}`;
     if (await importPgn(pgn, { orientation })) startReview();
   } catch (err) {
-    showError(`No se pudo leer la partida (${err.message}).`);
+    showError(t('app.errors.readGame', { error: err.message }));
   }
 }
 
-// Cuántas partidas tiene lo pegado: con varias, los botones dicen que se importan todas
+// How many games were pasted: with several, the buttons say all of them are imported
 function renderPgnCount() {
   const text = $('pgnInput').value.trim();
   const n = text && !validateFen(text).ok ? splitPgn(text).length : 0;
-  $('pgnCount').textContent = n > 1 ? `Hay ${n} partidas: se guardan todas en tu historial. Analizarlas todas tarda (más o menos un minuto por partida); mientras tanto puedes seguir usando la app y detenerlo cuando quieras.` : '';
-  $('btnLoadPgn').textContent = n > 1 ? `Importar las ${n} y analizarlas` : 'Cargar y revisar';
-  $('btnLoadPgnOnly').textContent = n > 1 ? 'Solo importarlas' : 'Solo cargar';
+  $('pgnCount').textContent = n > 1 ? t('app.import.count', { count: n }) : '';
+  $('btnLoadPgn').textContent = n > 1 ? t('app.import.importAll', { count: n }) : t('app.import.loadReview');
+  $('btnLoadPgnOnly').textContent = n > 1 ? t('app.import.importOnly') : t('app.import.loadOnly');
+  if (!$('pgnFileName').dataset.file) $('pgnFileName').textContent = t('app.import.orPaste');
 }
 
 async function loadPgnFile(file) {
   if (!file) return;
   try {
     $('pgnInput').value = await file.text();
-    renderPgnCount();
+    $('pgnFileName').dataset.file = file.name;
     $('pgnFileName').textContent = file.name;
+    renderPgnCount();
   } catch (err) {
-    showError(`No se pudo leer el archivo (${err.message}). Comprueba que sea un archivo .pgn de texto.`);
+    showError(t('app.errors.readFile', { error: err.message }));
   }
 }
 
-function pgnError(text) {
-  $('pgnError').textContent = text || '';
-  $('pgnError').classList.toggle('hidden', !text);
+// The error under the PGN box is kept as a key, so a language change redraws it
+let pgnErrorKey = null;
+function pgnError(key) {
+  pgnErrorKey = key || null;
+  $('pgnError').textContent = key ? t(key) : '';
+  $('pgnError').classList.toggle('hidden', !key);
 }
 
 async function loadPgnFromDialog(review) {
   const text = $('pgnInput').value.trim();
-  pgnError('');
-  if (!text) return pgnError('Pega primero el PGN o el FEN, o abre un archivo .pgn.');
+  pgnError(null);
+  if (!text) return pgnError('app.import.pasteFirst');
   // Check it before closing, so a mistake can be fixed right there
   if (!validateFen(text).ok) {
     const bad = splitPgn(text).findIndex(p => { try { gameFromPgn(p); return false; } catch { return true; } });
     const n = splitPgn(text).length;
-    if (n <= 1 && bad === 0) return pgnError('Esto no es un PGN ni un FEN válido. Copia la partida completa: el PGN empieza con líneas como [Event "…"] y sigue con las jugadas (1. e4 e5…).');
+    if (n <= 1 && bad === 0) return pgnError('app.import.invalid');
   }
   if (!validateFen(text).ok && splitPgn(text).length > 1) {
     $('importDialog').close();
@@ -1864,11 +1980,11 @@ async function loadPgnFromDialog(review) {
     if (await importPgn(text) && review) startReview();
   } catch {
     $('importDialog').showModal();
-    pgnError('Esto no es un PGN ni un FEN válido. Copia la partida completa: el PGN empieza con líneas como [Event "…"] y sigue con las jugadas (1. e4 e5…).');
+    pgnError('app.import.invalid');
   }
 }
 
-// ---------------------------------------------------------------- Eventos
+// ---------------------------------------------------------------- Events
 document.querySelectorAll('.topbar .tabs button').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
 $('btnFirst').onclick = () => navigate('first');
 $('btnPrev').onclick = () => navigate('prev');
@@ -1897,7 +2013,7 @@ $('gameTitle').onkeydown = e => {
 };
 $('gameTitle').onfocus = e => e.target.select();
 $('btnCopyPgn').onclick = async () => {
-  try { await navigator.clipboard.writeText(buildPgn()); toast('PGN copiado'); } catch { showError('No se pudo copiar el PGN al portapapeles.'); }
+  try { await navigator.clipboard.writeText(buildPgn()); toast(t('app.moves.copied')); } catch { showError(t('app.moves.copyError')); }
 };
 
 $('moveList').addEventListener('click', e => {
@@ -1914,18 +2030,18 @@ $('graph').addEventListener('click', e => {
   if (n) gotoPly(Math.round((e.offsetX / e.currentTarget.clientWidth) * n));
 });
 
-// Partida: lados y botones de juego
+// Game: sides and play buttons
 $('sideW').onchange = e => changeSide('w', e.target.value);
 $('sideB').onchange = e => changeSide('b', e.target.value);
 $('btnHint').onclick = () => {
-  if (S.batch) return toast('El motor está analizando tus partidas del historial. Espera a que termine o pulsa "Detener" abajo.', 5000);
+  if (S.batch) return BATCH_BUSY();
   S.bot.hint = true; S.live = {}; refresh();
 };
 $('btnUndo').onclick = undoMove;
-$('btnResign').onclick = () => { if (confirm('¿Seguro que quieres rendirte?')) resign(); };
+$('btnResign').onclick = () => { if (confirm(t('app.players.confirmResign'))) resign(); };
 $('btnPause').onclick = () => { S.bot.paused = !S.bot.paused; if (S.bot.paused) { S.bot.token++; S.bot.thinking = false; } refresh(); maybeBotMove(); };
 
-// Nueva partida
+// Play: who plays each side
 $('newSideW').onchange = e => { S.setup.w = e.target.value; renderNewGame(); };
 $('newSideB').onchange = e => { S.setup.b = e.target.value; renderNewGame(); };
 $('btnSwapSides').onclick = () => { [S.setup.w, S.setup.b] = [S.setup.b, S.setup.w]; renderNewGame(); };
@@ -1933,7 +2049,7 @@ $('btnRandomSides').onclick = () => { if (Math.random() < 0.5) [S.setup.w, S.set
 $('eloSlider').oninput = e => { S.setup.customElo = +e.target.value; $('eloValue').textContent = S.setup.customElo; renderNewGame(); };
 $('btnStart').onclick = startNewGame;
 
-// Armar el tablero: clic en la paleta elige la pieza (pincel); arrastrar la pone donde la sueltes
+// Setting up the board: a click on the palette chooses the piece (brush); dragging puts it where you drop it
 for (const id of ['paletteW', 'paletteB']) {
   const start = e => {
     const p = e.target.closest('piece');
@@ -1958,7 +2074,7 @@ $('btnEditClear').onclick = () => loadEditParts({ board: KINGS_ONLY, turn: S.edi
 $('btnEditFromGame').onclick = () => {
   const node = S.variation ? current() : { fen: mainFen(S.ply) };
   loadEditParts(parseFenParts(node.fen));
-  toast('Posición copiada de la partida');
+  toast(t('app.editor.copied'));
 };
 $('editTurn').onchange = e => { S.edit.turn = e.target.value; refresh(); renderEditor(); };
 $('editCastling').addEventListener('change', e => {
@@ -1969,13 +2085,13 @@ $('editCastling').addEventListener('change', e => {
 });
 $('btnFenApply').onclick = () => {
   const parts = parseFenParts($('editFen').value);
-  if (!parts) return toast('Ese FEN no se puede leer');
+  if (!parts) return toast(t('app.editor.badFen'));
   $('editFen').blur();
   loadEditParts(parts);
 };
 $('editFen').onkeydown = e => { if (e.key === 'Enter') $('btnFenApply').click(); };
 
-// Historial
+// History
 $('btnHistory').onclick = () => toggleHistory();
 $('historyClose').onclick = () => toggleHistory(false);
 $('historyBackdrop').onclick = () => toggleHistory(false);
@@ -1990,14 +2106,14 @@ $('historyList').addEventListener('click', e => {
   else openSaved(item.dataset.id);
 });
 
-// Importación
+// Import
 $('importTabs').addEventListener('click', e => { const b = e.target.closest('[data-src]'); if (b) selectImportTab(b.dataset.src); });
 $('importClose').onclick = () => $('importDialog').close();
 $('userForm').onsubmit = e => { e.preventDefault(); const u = $('userInput').value.trim(); if (u) searchGames(u); };
 $('gameList').addEventListener('click', e => { const g = e.target.closest('[data-game]'); if (g) loadImported(+g.dataset.game); });
 $('btnLoadPgn').onclick = () => loadPgnFromDialog(true);
 $('btnLoadPgnOnly').onclick = () => loadPgnFromDialog(false);
-$('pgnInput').addEventListener('input', () => { renderPgnCount(); pgnError(''); });
+$('pgnInput').addEventListener('input', () => { renderPgnCount(); pgnError(null); });
 $('btnPgnFile').onclick = () => $('pgnFile').click();
 $('pgnFile').onchange = e => { loadPgnFile(e.target.files[0]); e.target.value = ''; };
 $('btnBatchStop').onclick = stopBatch;
@@ -2021,6 +2137,13 @@ onLanguageChange(() => {
   renderHistory();
   if (S.view === 'new') renderNewGame();
   renderPractice();
+  relocalizePractice();
+  renderBatch();
+  renderGameList();
+  renderPgnCount();
+  if (pgnErrorKey) pgnError(pgnErrorKey);
+  renderStatus();
+  renderUpdate(lastUpdate);
 });
 $('btnPracticeHint').onclick = practiceHint;
 $('btnPracticeSolution').onclick = showPracticeSolution;
@@ -2034,10 +2157,10 @@ $('practiceFilter').addEventListener('click', e => {
 });
 $('btnAnalyzeMissing').onclick = () => analyzeAll(S.history.list.filter(needsAnalysis).map(e => e.id));
 
-// Teclado y rueda del ratón
+// Keyboard and mouse wheel
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && S.history.open && !$('importDialog').open && !e.target.matches('.h-rename')) { e.preventDefault(); return toggleHistory(false); }
-  if (e.target.matches('input, textarea, select') || $('importDialog').open) return;
+  if (e.target.matches('input, textarea, select') || $('importDialog').open || $('settingsDialog').open) return;
   if (e.key === 'Escape' && S.edit?.brush) return setBrush(null);
   const keys = { ArrowLeft: 'prev', ArrowRight: 'next', ArrowUp: 'first', ArrowDown: 'last' };
   if (keys[e.key] && S.view === 'game') { e.preventDefault(); navigate(keys[e.key]); }
@@ -2050,25 +2173,29 @@ document.querySelector('.board-wrap').addEventListener('wheel', e => {
   navigate(e.deltaY > 0 ? 'next' : 'prev');
 }, { passive: false });
 window.addEventListener('resize', () => renderGraph());
-// Que no se pierda lo último al cerrar la ventana
+// So the last changes are not lost when the window closes
 window.addEventListener('beforeunload', () => {
   if (!saveTimer || !worthSaving(S.game)) return;
   const record = withSummary(S.game, { accuracy: isFullyAnalyzed(S.game) && S.analysis ? S.analysis.accuracy : null, opening: S.analysis?.opening ?? null });
   fetch(`/api/games/${S.game.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record), keepalive: true });
 });
 
-// Estado del motor y de los recursos del PC
+// Engine and PC resources status
 let resources = null;
 
 function renderStatus() {
   const el = $('engineStatus');
   const ok = engine.ws.readyState === WebSocket.OPEN;
   el.classList.toggle('ok', ok);
-  if (!ok) { el.lastElementChild.textContent = 'Sin conexión con el servidor…'; return; }
+  if (!ok) { el.lastElementChild.textContent = t('app.status.noConnection'); return; }
   const r = resources;
   el.lastElementChild.textContent = r
-    ? `${status?.engine ?? 'Stockfish'} · ${r.own ? `usando ${r.own}` : 'en reposo'} · disponibles ${r.threads}/${r.ncpu} hilos · otros programas ${r.otherPct}%`
-    : 'Conectado';
+    ? t('app.status.resources', {
+      engine: status?.engine ?? 'Stockfish',
+      use: r.own ? t('app.status.using', { n: formatNumber(r.own, Number.isInteger(r.own) ? 0 : 1) }) : t('app.status.idle'),
+      threads: r.threads, ncpu: r.ncpu, pct: percent(r.otherPct / 100),
+    })
+    : t('app.status.connected');
 }
 
 engine.onStatus = ok => {
@@ -2085,12 +2212,13 @@ engine.onStatus = ok => {
 engine.onResources = r => { resources = r; renderStatus(); };
 $('maxCpu').onchange = e => { storageSet('maxCpu', e.target.value); engine.setMaxCpu(+e.target.value); };
 
-// ---------------------------------------------------------------- App de escritorio: actualización y ayuda
-// La actualización se descarga sola en segundo plano; cuando está lista aparece un botón verde
-// junto a los botones de la ventana, y solo al pulsarlo se instala y la app se vuelve a abrir.
-const desktop = window.desktop; // lo expone electron/preload.cjs; no existe en el navegador
+// ---------------------------------------------------------------- Desktop app: updates and help
+// The update downloads by itself in the background; when it is ready a green button appears next
+// to the window buttons, and only when it is pressed is it installed and the app reopens.
+const desktop = window.desktop; // exposed by electron/preload.cjs; it does not exist in the browser
+let lastUpdate = null;
 
-// Ancho de los botones de Windows (minimizar, maximizar, cerrar), para no tapar nada con ellos
+// Width of the Windows buttons (minimize, maximize, close), so nothing is covered by them
 function fitTitlebar() {
   const wco = navigator.windowControlsOverlay;
   const r = wco?.visible ? wco.getTitlebarAreaRect() : null;
@@ -2098,33 +2226,29 @@ function fitTitlebar() {
 }
 
 function renderUpdate(u) {
+  lastUpdate = u;
   const btn = $('btnUpdate');
   const ready = u?.state === 'ready';
   btn.classList.toggle('hidden', !ready);
-  if (ready) btn.title = `Hay una versión nueva (${u.version}) lista para instalar. Haz clic para actualizar: la app se cierra y se vuelve a abrir sola.`;
+  if (ready) btn.title = t('app.update.readyTip', { version: u.version });
 }
 
 async function installUpdate() {
   const btn = $('btnUpdate');
   btn.disabled = true;
-  toast('Instalando la actualización… La app se cerrará y se volverá a abrir sola.', 15000);
-  await saveNow(); // que no se pierda la partida abierta
+  toast(t('app.update.installing'), 15000);
+  await saveNow(); // so the open game is not lost
   if (!(await desktop.installUpdate())) {
     btn.disabled = false;
-    showError('No se pudo instalar la actualización. Se volverá a intentar al cerrar la app.');
+    showError(t('app.update.installError'));
   }
 }
 
 async function checkUpdatesNow() {
-  toast('Buscando actualizaciones…', 15000);
+  toast(t('app.update.checking'), 15000);
   const u = await desktop.checkUpdates();
-  const msg = {
-    ready: `La versión ${u.version} ya está descargada: pulsa el botón verde de arriba a la derecha para instalarla.`,
-    downloading: `Hay una versión nueva (${u.version}). Se está descargando; cuando esté lista aparecerá un botón verde arriba a la derecha.`,
-    none: `Tienes la última versión${status?.version ? ` (${status.version})` : ''}.`,
-    error: 'No se pudo buscar actualizaciones. Revisa tu conexión a internet e inténtalo más tarde.',
-  }[u.state] || 'Las actualizaciones solo funcionan en la app instalada.';
-  toast(msg, 6000);
+  const key = u.state === 'none' && !status?.version ? 'none' : u.state === 'none' ? 'noneVersion' : u.state;
+  toast(has(`app.update.state.${key}`) ? t(`app.update.state.${key}`, { version: u.version ?? status?.version }) : t('app.update.unavailable'), 6000);
 }
 
 function toggleHelp(open = $('helpMenu').classList.contains('hidden')) {

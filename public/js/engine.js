@@ -1,10 +1,10 @@
-// Cliente WebSocket para hablar con el servidor local que controla Stockfish.
+// WebSocket client that talks to the local server controlling Stockfish.
 export class EngineClient {
   constructor() {
     this.queue = [];
     this.handlers = new Map();
     this.nextId = 1;
-    this.liveId = null; // análisis o revisión en curso (solo uno a la vez)
+    this.liveId = null; // analysis or game review in progress (only one at a time)
     this.onStatus = null;
     this.connect();
   }
@@ -41,7 +41,7 @@ export class EngineClient {
     return id;
   }
 
-  /** Análisis en vivo. depth = null para infinito. */
+  /** Live analysis. depth = null for infinite. */
   analyze(fen, { multipv = 1, depth = null } = {}, onInfo, onBest) {
     const id = this.takeLive(msg => {
       if (msg.type === 'info') onInfo?.(msg.info);
@@ -55,7 +55,7 @@ export class EngineClient {
     return id;
   }
 
-  /** Revisión de partida: evalúa cada FEN de la lista. */
+  /** Game review: evaluates each FEN in the list. */
   review(fens, depth, onResult, onDone) {
     const id = this.takeLive(msg => {
       if (msg.type === 'review') onResult(msg);
@@ -82,7 +82,8 @@ export class EngineClient {
       const id = this.nextId++;
       this.handlers.set(id, msg => {
         this.handlers.delete(id);
-        if (msg.type === 'error') reject(new Error(msg.error));
+        // Server errors carry a code (shown with t(`server.${code}`)) and a detail for the log
+        if (msg.type === 'error') reject(Object.assign(new Error(msg.detail || msg.error), { code: msg.error }));
         else resolve(msg.move);
       });
       this.send({ type: 'botmove', id, fen, elo });

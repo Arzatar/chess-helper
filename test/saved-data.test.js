@@ -1,5 +1,5 @@
 // Data saved by older versions keeps working: version 1 game files (Spanish end reasons) and the
-// old folder/file names of the data folder (partidas -> games, practica.json -> practice.json).
+// old folder/file names of the data folder (`partidas` -> games, `practica.json` -> practice.json).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readdir, rm, writeFile, readFile } from 'node:fs/promises';

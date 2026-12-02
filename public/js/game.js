@@ -1,40 +1,41 @@
-// Modelo de una Partida: posición inicial, jugadas, quién lleva cada lado (Tú o un bot), cambios
-// de bot a mitad de partida, resultado y análisis guardado por posición. Sin interfaz, para poder
-// probarlo. Todas las funciones devuelven una partida nueva (no modifican la recibida) y
-// conservan su `id`: guardar varias veces la misma partida nunca crea otra.
+// Game model: starting position, moves, who plays each side (you or a bot), bot changes in the
+// middle of the game, result and analysis saved per position. No UI, so it can be tested. Every
+// function returns a new game (the one received is not modified) and keeps its `id`: saving the
+// same game several times never creates another one.
 import { Chess } from 'chess.js';
+import { t } from './i18n.js';
 
 export const START_FEN = new Chess().fen();
 export const VERSION = 2; // 2: result reasons are codes (1: Spanish text); version 1 files are still read
 export const HUMAN = Object.freeze({ type: 'human' });
 export const botSide = bot => ({ type: 'bot', bot: { name: bot.name, elo: bot.elo, avatar: bot.avatar } });
 
-// Origen de la partida: las importadas (chess.com, Lichess, PGN) nunca se sobrescriben
+// Where the game comes from: imported ones (chess.com, Lichess, PGN) are never overwritten
 export const SOURCES = ['manual', 'bot', 'custom', 'import'];
 
-/** Identificador único, válido como nombre de archivo (letras minúsculas, números y guiones). */
+/** Unique id, valid as a file name (lowercase letters, digits and hyphens). */
 export function newId(now = Date.now()) {
   return `${now.toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/** Clave de una posición (sin contadores de jugadas): la misma posición comparte análisis. */
+/** Key of a position (without move counters): the same position shares its analysis. */
 export const positionKey = fen => fen.split(' ').slice(0, 4).join(' ');
 
 const toMove = uci => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
 const touch = (game, changes, now = Date.now()) => ({ ...game, ...changes, updatedAt: now });
 
 /**
- * Crea una partida. `moves` (opcional) es una lista de jugadas en notación UCI ("e2e4").
- * `clocks` (opcional, partidas importadas): segundos que le quedaban a quien movió tras cada
- * jugada; se guardan en cada jugada como `clock`.
- * Lanza un error si la posición inicial o alguna jugada no son válidas.
+ * Creates a game. `moves` (optional) is a list of moves in UCI notation ("e2e4").
+ * `clocks` (optional, imported games): seconds left to the player who moved after each move;
+ * stored in each move as `clock`.
+ * Throws if the starting position or any move is not valid.
  */
 export function createGame({
   startFen = START_FEN, sides = { w: HUMAN, b: HUMAN }, source = 'manual', headers = {},
   moves = [], clocks = [], id = newId(), now = Date.now(),
 } = {}) {
-  new Chess(startFen); // valida la posición
-  if (!SOURCES.includes(source)) throw new Error(`Origen desconocido: ${source}`);
+  new Chess(startFen); // validates the position
+  if (!SOURCES.includes(source)) throw new Error(`Unknown game source: ${source}`);
   let game = {
     version: VERSION, id, createdAt: now, updatedAt: now, source, title: null,
     startFen, moves: [], headers: { ...headers }, sides: { w: sides.w, b: sides.b }, sideChanges: [],
@@ -47,13 +48,13 @@ export function createGame({
   return game;
 }
 
-/** Segundos de reloj tras cada jugada (null donde no hay). Lista vacía si la partida no tiene reloj. */
+/** Clock seconds after each move (null where there is none). Empty list if the game has no clock. */
 export const gameClocks = game => (game.moves.some(m => m.clock != null) ? game.moves.map(m => m.clock ?? null) : []);
 
-// Reproducir las jugadas es lo más costoso: se guarda el resultado por lista de jugadas
+// Replaying the moves is the most expensive part: the result is cached per moves list
 const replayCache = new WeakMap();
 
-/** Jugadas con todo lo que necesita la interfaz: { san, uci, from, to, color, fen } (fen = después). */
+/** Moves with everything the UI needs: { san, uci, from, to, color, fen } (fen = after the move). */
 export function replay(game) {
   const cached = replayCache.get(game.moves);
   if (cached) return cached;
@@ -66,39 +67,39 @@ export function replay(game) {
   return out;
 }
 
-/** FEN de la posición tras `ply` jugadas (0 = posición inicial). */
+/** FEN of the position after `ply` moves (0 = starting position). */
 export const fenAt = (game, ply) => (ply === 0 ? game.startFen : replay(game)[ply - 1].fen);
 
-/** Todas las posiciones de la partida, de la inicial a la última. */
+/** Every position of the game, from the first to the last. */
 export const positions = game => [game.startFen, ...replay(game).map(m => m.fen)];
 
 export const turnAt = (game, ply = game.moves.length) => fenAt(game, ply).split(' ')[1];
 
-/** ¿Se puede reemplazar la continuación al jugar otra cosa desde una posición anterior? */
+/** Can the continuation be replaced by playing something else from an earlier position? */
 export const canOverwrite = game => game.source !== 'import';
 
 /**
- * Juega `uci` en la posición tras `atPly` jugadas (por defecto, al final).
- * Si había otra continuación, la reemplaza (salvo en partidas importadas, que lanzan un error:
- * ahí la interfaz debe abrir una variante). Repetir la jugada que ya estaba no cambia nada.
+ * Plays `uci` in the position after `atPly` moves (by default, at the end).
+ * If there was another continuation, it is replaced (except in imported games, which throw: there
+ * the UI must open a variation). Repeating the move that was already there changes nothing.
  */
 export function addMove(game, uci, { atPly = game.moves.length, now = Date.now() } = {}) {
-  if (atPly < 0 || atPly > game.moves.length) throw new Error(`No existe la posición ${atPly}`);
+  if (atPly < 0 || atPly > game.moves.length) throw new Error(`No position ${atPly} in this game`);
   if (game.moves[atPly]?.uci === uci) return game;
   if (atPly < game.moves.length && !canOverwrite(game)) {
-    throw new Error('Las partidas importadas no se sobrescriben: juega la variante aparte');
+    throw new Error('Imported games are not overwritten: play the variation separately');
   }
   const chess = new Chess(fenAt(game, atPly));
   let m;
   try { m = chess.move(toMove(uci)); } catch { m = null; }
-  if (!m) throw new Error(`Jugada ilegal: ${uci}`);
+  if (!m) throw new Error(`Illegal move: ${uci}`);
   const moves = [...game.moves.slice(0, atPly), { san: m.san, uci: m.from + m.to + (m.promotion || '') }];
-  // Si se cortó la partida, ya no vale el resultado ni los cambios de bot posteriores
+  // If the game was cut, the result and the later bot changes no longer apply
   const sideChanges = game.sideChanges.filter(c => c.ply <= atPly);
   return touch(game, { moves, result: atPly < game.moves.length ? null : game.result, sideChanges }, now);
 }
 
-/** Deshace las últimas `n` jugadas. */
+/** Undoes the last `n` moves. */
 export function undoMoves(game, n = 1, now = Date.now()) {
   const keep = Math.max(0, game.moves.length - n);
   if (keep === game.moves.length) return game;
@@ -111,7 +112,7 @@ export function undoMoves(game, n = 1, now = Date.now()) {
 
 const sameSide = (x, y) => x.type === y.type && (x.type === 'human' || (x.bot.name === y.bot.name && x.bot.elo === y.bot.elo));
 
-/** Cambia quién lleva un lado desde la jugada actual (queda registrado en la misma partida). */
+/** Changes who plays a side from the current move on (recorded in the same game). */
 export function setSide(game, color, side, now = Date.now()) {
   if (sameSide(game.sides[color], side)) return game;
   return touch(game, {
@@ -120,7 +121,7 @@ export function setSide(game, color, side, now = Date.now()) {
   }, now);
 }
 
-/** result: '1-0' | '0-1' | '1/2-1/2' | null; reason: texto para mostrar ("Jaque mate", "Te rendiste"...). */
+/** result: '1-0' | '0-1' | '1/2-1/2' | null; reason: an END_REASONS code ('checkmate', 'resigned'…). */
 export const setResult = (game, result, reason = null, now = Date.now()) => touch(game, { result: result ? { result, reason } : null }, now);
 
 /** Why a game ended, stored as a code that each UI language translates. */
@@ -149,14 +150,14 @@ const LEGACY_REASONS = {
 export const legacyReason = reason => (typeof reason === 'string' && LEGACY_REASONS[reason.split(' — ')[0]]) || reason || null;
 export const setTitle = (game, title, now = Date.now()) => touch(game, { title: title?.trim() || null }, now);
 
-// ------------------------------------------------------------------ Análisis guardado por posición
+// ------------------------------------------------------------------ Analysis saved per position
 
 const trimResult = r => ({
   score: r.score ?? null, best: r.best ?? null, pv: (r.pv || []).slice(0, 12),
   second: r.second ?? null, secondMove: r.secondMove ?? null,
 });
 
-/** Guarda el análisis de varias posiciones: [{ fen, result }] a la profundidad `depth`. */
+/** Saves the analysis of several positions: [{ fen, result }] at depth `depth`. */
 export function recordAnalysis(game, entries, depth, now = Date.now()) {
   const stored = { ...game.analysis.positions };
   for (const { fen, result } of entries) {
@@ -166,40 +167,51 @@ export function recordAnalysis(game, entries, depth, now = Date.now()) {
   return touch(game, { analysis: { ...game.analysis, positions: stored } }, now);
 }
 
-/** Posiciones que faltan analizar (o que se analizaron a menos profundidad): [{ index, fen }]. */
+/** Positions not analyzed yet (or analyzed at a lower depth): [{ index, fen }]. */
 export function pendingAnalysis(game, depth) {
   const seen = new Set();
   return positions(game).map((fen, index) => ({ index, fen })).filter(({ fen }) => {
     const key = positionKey(fen);
-    if (seen.has(key)) return false; // una posición repetida se analiza una sola vez
+    if (seen.has(key)) return false; // a repeated position is analyzed only once
     seen.add(key);
     return (game.analysis.positions[key]?.depth ?? -1) < depth;
   });
 }
 
-/** Resultados alineados con las posiciones de la partida (undefined donde falta), para analyzeGame. */
+/** Results aligned with the game's positions (undefined where missing), for analyzeGame. */
 export const analysisResults = game => positions(game).map(fen => game.analysis.positions[positionKey(fen)]);
 
-/** ¿Está analizada toda la partida (a cualquier profundidad)? */
+/** Is the whole game analyzed (at any depth)? */
 export const isFullyAnalyzed = game => analysisResults(game).every(Boolean);
 
-// ------------------------------------------------------------------ Nombres y resumen para el historial
+// ------------------------------------------------------------------ Names and summary for the history
 
-export function sideName(game, color) {
+/**
+ * Name of the player of a side, not localized: a bot is "Bruno (1000)" or "Stockfish (max)", an
+ * imported player is the PGN header name; null when the side is you (the UI writes "You").
+ */
+export function playerName(game, color) {
   const header = game.headers[color === 'w' ? 'White' : 'Black'];
   const side = game.sides[color];
-  if (side.type === 'bot') return `${side.bot.name} (${side.bot.elo === 'max' ? 'máx' : side.bot.elo})`;
+  if (side.type === 'bot') return `${side.bot.name} (${side.bot.elo})`;
   if (header && header !== '?') return header;
-  return 'Tú';
+  return null;
 }
 
-/** Enlace de origen de una partida importada (chess.com: Link; Lichess: Site), para no importarla dos veces. */
+/** Name of the player of a side as shown in the interface language ("You", "Stockfish (máx)"…). */
+export function sideName(game, color) {
+  const side = game.sides[color];
+  if (side.type === 'bot') return `${side.bot.name} (${side.bot.elo === 'max' ? t('chess.bot.max') : side.bot.elo})`;
+  return playerName(game, color) ?? t('common.you');
+}
+
+/** Source link of an imported game (chess.com: Link; Lichess: Site), so it is not imported twice. */
 export function sourceLink(game) {
   const link = game.headers.Link || game.headers.Site;
   return typeof link === 'string' && /^https?:\/\//.test(link) ? link.replace(/[?#].*$/, '') : null;
 }
 
-// Hash corto de un texto (para reconocer una partida importada que no trae enlace)
+// Short hash of a text (to recognize an imported game that has no link)
 function hash(str) {
   let a = 0x811c9dc5, b = 0x9747b28c;
   for (let i = 0; i < str.length; i++) {
@@ -211,8 +223,8 @@ function hash(str) {
 }
 
 /**
- * Clave que identifica una partida importada, para no guardarla dos veces: su enlace o, si no
- * tiene (archivos descargados de chess.com), jugadores, fecha y jugadas. null si no es importada.
+ * Key that identifies an imported game, so it is not saved twice: its link or, if it has none
+ * (files downloaded from chess.com), players, date and moves. null if it is not imported.
  */
 export function importKey(game) {
   if (game.source !== 'import') return null;
@@ -222,29 +234,33 @@ export function importKey(game) {
   return `pgn:${hash([h.White, h.Black, h.Date || h.UTCDate, h.EndDate, h.EndTime || h.UTCTime, h.Result, game.startFen, game.moves.map(m => m.uci).join(' ')].join('|'))}`;
 }
 
-/** Fecha en que se jugó una partida importada ("2024-03-08"), si el PGN la trae. */
+/** Date an imported game was played ("2024-03-08"), if the PGN has it. */
 export function playedDate(game) {
   const d = game.headers.Date || game.headers.UTCDate;
   const m = typeof d === 'string' && d.match(/^(\d{4})\.(\d{2})\.(\d{2})$/);
   return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
 }
 
+/** Title shown when the game has none of its own, in the interface language: "You vs Bruno (1000)". */
 export function defaultTitle(game) {
-  if (game.source === 'custom' && !game.moves.length) return 'Posición personalizada';
-  return `${sideName(game, 'w')} vs ${sideName(game, 'b')}`;
+  if (game.source === 'custom' && !game.moves.length) return t('chess.game.customPosition');
+  return t('chess.game.versus', { white: sideName(game, 'w'), black: sideName(game, 'b') });
 }
 
 /**
- * Resumen que muestra el panel de historial. accuracy: { w, b } de la revisión, si la hay.
- * Se guarda dentro de la partida para que listar el historial no tenga que reprocesar nada.
+ * Summary shown by the history panel. accuracy: { w, b } from the analysis, if there is one.
+ * It is stored inside the game so listing the history does not have to process anything again.
+ * It holds no interface text, so it reads the same in every language:
+ * - title: the game's own title, or null (the UI shows defaultTitle);
+ * - white / black: playerName() ("Bruno (1000)", "Stockfish (max)", "Hikaru"), or null for you.
  */
 export function withSummary(game, { accuracy = null, opening = null } = {}) {
   return {
     ...game,
     summary: {
-      title: game.title || defaultTitle(game),
-      white: sideName(game, 'w'),
-      black: sideName(game, 'b'),
+      title: game.title || null,
+      white: playerName(game, 'w'),
+      black: playerName(game, 'b'),
       source: game.source,
       moves: game.moves.length,
       result: game.result?.result ?? null,
@@ -259,12 +275,12 @@ export function withSummary(game, { accuracy = null, opening = null } = {}) {
   };
 }
 
-/** Lee una partida guardada, comprobando que esté completa y que sus jugadas sean legales. */
+/** Reads a saved game, checking that it is complete and its moves are legal. */
 export function parseGame(data) {
-  if (!data || typeof data !== 'object') throw new Error('Partida vacía');
-  if (data.version !== VERSION && data.version !== 1) throw new Error(`Versión de partida desconocida: ${data.version}`);
-  if (typeof data.id !== 'string' || !data.id) throw new Error('Partida sin id');
-  if (!Array.isArray(data.moves)) throw new Error('Partida sin jugadas');
+  if (!data || typeof data !== 'object') throw new Error('Empty game data');
+  if (data.version !== VERSION && data.version !== 1) throw new Error(`Unknown game version: ${data.version}`);
+  if (typeof data.id !== 'string' || !data.id) throw new Error('Game without id');
+  if (!Array.isArray(data.moves)) throw new Error('Game without moves');
   const game = {
     ...data,
     version: VERSION,
@@ -273,6 +289,6 @@ export function parseGame(data) {
     sideChanges: data.sideChanges || [],
     analysis: { positions: data.analysis?.positions || {} },
   };
-  replay(game); // lanza un error si alguna jugada es ilegal
+  replay(game); // throws if any move is illegal
   return game;
 }

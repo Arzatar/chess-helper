@@ -1,14 +1,14 @@
-// Actualización automática con electron-updater desde GitHub Releases, como Discord: busca al abrir
-// y cada hora y descarga sola en segundo plano. Cuando está lista, la interfaz muestra una flecha
-// verde junto a los botones de la ventana para instalarla al momento; si no se pulsa, se instala en
-// silencio al cerrar la app (sin ventanas), así al volver a abrirla ya está al día. Nunca se fuerza
-// un reinicio ni se pregunta con diálogos (estándar: ../guia-diseno-apps, regla 7).
+// Automatic updates with electron-updater from GitHub Releases, like Discord: it checks on start
+// and every hour and downloads in the background by itself. When ready, the interface shows a green
+// arrow next to the window buttons to install it at once; if it is not clicked, it installs silently
+// when the app closes (no windows), so the next start is already up to date. A restart is never
+// forced and no dialogs ask anything (standard: ../guia-diseno-apps, rule 7).
 import { app, ipcMain } from 'electron';
 import { log } from './logger.js';
 
 let autoUpdater = null;
 let getWindow = () => null;
-// Estado que ve la interfaz: idle | checking | downloading | ready | none | error
+// State the interface sees: idle | checking | downloading | ready | none | error
 let status = { state: 'idle', version: null, percent: 0 };
 
 function setStatus(changes) {
@@ -22,23 +22,23 @@ export async function initUpdater(windowGetter) {
   ipcMain.handle('update:check', () => checkForUpdates());
   ipcMain.handle('update:install', () => installUpdate());
 
-  // Prueba en desarrollo: CHESS_HELPER_FAKE_UPDATE=1.2.3 simula una versión ya descargada
+  // Development test: CHESS_HELPER_FAKE_UPDATE=1.2.3 fakes a version already downloaded
   const fake = process.env.CHESS_HELPER_FAKE_UPDATE;
   if (!app.isPackaged) {
-    log('[actualizador] modo desarrollo: no se buscan actualizaciones');
+    log('[updater] development mode: not checking for updates');
     if (fake) setTimeout(() => setStatus({ state: 'ready', version: fake, percent: 100 }), 2000);
     return;
   }
-  // Se carga recién aquí (después de app.whenReady): al importarlo antes, electron-updater
-  // consulta app.getVersion() demasiado pronto y falla (lección de Lyricslay)
+  // Loaded only here (after app.whenReady): imported earlier, electron-updater asks for
+  // app.getVersion() too soon and fails (lesson learned in Lyricslay)
   ({ autoUpdater } = (await import('electron-updater')).default);
-  autoUpdater.autoDownload = true;          // descarga en segundo plano apenas la encuentra
-  autoUpdater.autoInstallOnAppQuit = true;  // si no se pulsó la flecha, en silencio al cerrar
-  autoUpdater.disableWebInstaller = true;   // se publica el instalador completo, no uno "web"
+  autoUpdater.autoDownload = true;          // downloads in the background as soon as it finds one
+  autoUpdater.autoInstallOnAppQuit = true;  // if the arrow was not clicked, silently on quit
+  autoUpdater.disableWebInstaller = true;   // the full installer is published, not a "web" one
   autoUpdater.logger = {
-    info: m => log('[actualizador]', m),
-    warn: m => log('[actualizador:aviso]', m),
-    error: m => log('[actualizador:error]', m),
+    info: m => log('[updater]', m),
+    warn: m => log('[updater:warn]', m),
+    error: m => log('[updater:error]', m),
     debug: () => {},
   };
 
@@ -48,22 +48,22 @@ export async function initUpdater(windowGetter) {
   autoUpdater.on('download-progress', p => setStatus({ state: 'downloading', percent: Math.round(p.percent) }));
   autoUpdater.on('update-downloaded', info => setStatus({ state: 'ready', version: info.version, percent: 100 }));
   autoUpdater.on('error', err => {
-    log('[actualizador:error]', err?.stack || String(err));
+    log('[updater:error]', err?.stack || String(err));
     if (status.state !== 'ready') setStatus({ state: 'error' });
   });
 
-  // Un poco después de abrir, para no competir con el arranque; y cada hora si queda abierta
+  // A little after opening, so it does not compete with the start; and every hour while open
   setTimeout(() => checkForUpdates(), 5_000);
   setInterval(() => checkForUpdates(), 60 * 60 * 1000);
 }
 
-/** Busca ahora. Devuelve el estado al terminar (para responderle al usuario si lo pidió él). */
+/** Checks now. Returns the state when done (to answer the user if they asked). */
 export async function checkForUpdates() {
   if (!autoUpdater || status.state === 'ready' || status.state === 'downloading') return status;
   try {
     await autoUpdater.checkForUpdates();
   } catch (err) {
-    log('[actualizador:error]', err?.stack || String(err));
+    log('[updater:error]', err?.stack || String(err));
     setStatus({ state: 'error' });
   }
   return status;
@@ -71,9 +71,9 @@ export async function checkForUpdates() {
 
 function installUpdate() {
   if (status.state !== 'ready') return false;
-  log(`[actualizador] el usuario pidió instalar la versión ${status.version}`);
-  if (!autoUpdater) return false; // prueba en desarrollo: no hay nada que instalar
-  // Silenciosa y reabriendo la app al terminar: cerrar, actualizar y volver
+  log(`[updater] the user asked to install version ${status.version}`);
+  if (!autoUpdater) return false; // development test: nothing to install
+  // Silent, and reopening the app when done: close, update and come back
   setImmediate(() => autoUpdater.quitAndInstall(true, true));
   return true;
 }

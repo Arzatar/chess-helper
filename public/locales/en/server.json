@@ -1,1 +1,21 @@
-{}
+{
+  "user-not-found": "User not found on {site}. Check the spelling (without @) and that you chose the right site.",
+  "site-error": "{site} is not answering right now. Try again in a few minutes.",
+  "network": "Could not connect to {site}. Check your internet connection and try again.",
+  "invalid-id": "Invalid game id.",
+  "incomplete-game": "Incomplete game: it could not be saved.",
+  "id-mismatch": "The id does not match.",
+  "not-found": "That game does not exist. It may have been deleted.",
+  "invalid-data": "Invalid data.",
+  "save-failed": "Could not save. Check that the disk is not full and try again.",
+  "internal": "Something went wrong in the app. If it happens again, open the log folder from ? (Help).",
+  "engine-error": "The engine could not finish that analysis. Try again.",
+  "engine-crashed": "Stockfish closed unexpectedly (code {exitCode}).",
+  "engine-missing": "Stockfish was not found at {path}. Reinstall the app (when developing: run npm run setup).",
+  "port-in-use": "Port {port} is already in use: the app is probably open in another window.",
+  "electron": {
+    "fatalTitle": "Chess Helper could not continue",
+    "startFailed": "Could not start the analysis engine: {detail}",
+    "logLocation": "The log is at:\n{dir}"
+  }
+}

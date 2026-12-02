@@ -1,15 +1,15 @@
-// Puente entre la ventana de escritorio y la interfaz: lo único que la página puede pedirle a la
-// app (actualizaciones y ayuda). En el navegador (npm run web) no existe y esos botones no aparecen.
+// Bridge between the desktop window and the interface: the only things the page can ask the app
+// for (updates and help). In the browser (npm run web) it does not exist and those buttons are hidden.
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('desktop', {
-  /** Estado de la actualización ahora: { state, version, percent }. */
+  /** Update state now: { state, version, percent }. */
   updateState: () => ipcRenderer.invoke('update:state'),
-  /** cb(estado) cada vez que cambia: 'checking' | 'downloading' | 'ready' | 'none' | 'error' | 'idle'. */
+  /** cb(state) on every change: 'checking' | 'downloading' | 'ready' | 'none' | 'error' | 'idle'. */
   onUpdate: cb => ipcRenderer.on('update:state', (_e, s) => cb(s)),
-  /** Busca una versión nueva ahora (desde Ayuda). */
+  /** Checks for a new version now (from Help). */
   checkUpdates: () => ipcRenderer.invoke('update:check'),
-  /** Cierra, instala la versión descargada y vuelve a abrir la app. */
+  /** Closes, installs the downloaded version and reopens the app. */
   installUpdate: () => ipcRenderer.invoke('update:install'),
   openLogs: () => ipcRenderer.invoke('app:open-logs'),
   openProject: () => ipcRenderer.invoke('app:open-project'),

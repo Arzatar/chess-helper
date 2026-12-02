@@ -1,9 +1,10 @@
-// "Practicar": exercises from your own mistakes in analyzed games (seeded from the fixtures).
+// Practice: exercises from your own mistakes in analyzed games (seeded from the fixtures).
 import { analyzeGame } from '../../public/js/eval.js';
-import { replay, analysisResults, playedDate, sideName } from '../../public/js/game.js';
+import { replay, analysisResults, playedDate, playerName } from '../../public/js/game.js';
 import { exercisesFrom, dedupe } from '../../public/js/practice.js';
+import { displaySan } from '../../public/js/notation.js';
 
-export default async ({ app, page, ok, sleep, seed, text }) => {
+export default async ({ app, page, ok, sleep, seed, text, lang, tr, pattern }) => {
   // Two analyzed games, one played with each color
   const games = [await seed('p1', { mine: 'w', now: 1000 }), await seed('p3', { mine: 'b', now: 2000 })];
   // The same exercises the app computes, to know each one's solution
@@ -11,16 +12,18 @@ export default async ({ app, page, ok, sleep, seed, text }) => {
     const moves = replay(g), results = analysisResults(g);
     const info = analyzeGame({ startFen: g.startFen, moves, ratings: { w: +g.headers.WhiteElo, b: +g.headers.BlackElo } }, results, null).info;
     return exercisesFrom({ gameId: g.id, startFen: g.startFen, moves, results, info, colors: [g.mine] })
-      .map(x => ({ ...x, opponent: sideName(g, x.color === 'w' ? 'b' : 'w'), when: playedDate(g) }));
+      .map(x => ({ ...x, opponent: playerName(g, x.color === 'w' ? 'b' : 'w'), when: playedDate(g) }));
   }));
+  const source = pattern('app.practice.source', { opponent: '(.+)', n: '(\\d+)' });
 
   await page.goto(app.base, { waitUntil: 'networkidle0' });
   await sleep(800);
   const current = async () => {
-    const m = (await text('#practiceSource')).match(/contra (.+) · .+ · jugada (\d+)/);
+    const m = (await text('#practiceSource')).match(source);
     const color = await page.$eval('.cg-wrap', e => (e.classList.contains('orientation-black') ? 'b' : 'w'));
     return m && all.find(x => x.opponent === m[1] && x.moveNumber === +m[2] && x.color === color);
   };
+  const feedback = () => text('#practiceFeedback');
   async function click(sq, color) {
     const box = await (await page.$('cg-board')).boundingBox();
     const size = box.width / 8;
@@ -30,15 +33,18 @@ export default async ({ app, page, ok, sleep, seed, text }) => {
     await sleep(150);
   }
   const play = async (uci, color) => { await click(uci.slice(0, 2), color); await click(uci.slice(2, 4), color); };
+  const correct = tr('app.practice.correct');
+  // "Good! Your opponent played … Keep going: mate in …" (the page waits for it with this pattern)
+  const keepGoing = pattern('app.practice.opponentPlayed').source;
   async function solve(ex) {
     for (let i = 0; i < ex.pv.length; i += 2) {
       await play(ex.pv[i], ex.color);
       await sleep(500);
-      if (/Correcto/.test(await text('#practiceFeedback'))) return true;
-      await page.waitForFunction(() => /Sigue: mate/.test(document.querySelector('#practiceFeedback').textContent), { timeout: 10000 }).catch(() => {});
+      if ((await feedback()).includes(correct)) return true;
+      await page.waitForFunction(src => new RegExp(src).test(document.querySelector('#practiceFeedback').innerText), { timeout: 10000 }, keepGoing).catch(() => {});
     }
     await sleep(1500);
-    return /Correcto/.test(await text('#practiceFeedback'));
+    return (await feedback()).includes(correct);
   }
 
   // Open an analyzed game at a mistake first: its arrows must not follow into Practice
@@ -49,8 +55,9 @@ export default async ({ app, page, ok, sleep, seed, text }) => {
   const shapeCount = () => page.evaluate(() => [...document.querySelectorAll('svg.cg-shapes g *, svg.cg-custom-svgs g *')].filter(e => !e.closest('defs')).length);
   ok(await shapeCount() > 0, 'the analyzed game shows arrows/badges');
   await page.click('[data-view="practice"]');
-  await page.waitForFunction(() => /^\d+ ejercicios/.test(document.querySelector('#practiceStats').textContent), { timeout: 60000 });
-  ok((await text('#practiceStats')).startsWith(`${all.length} ejercicios`), `counts the exercises (${all.length})`);
+  await page.waitForFunction(() => document.querySelector('#practiceStats').dataset.total, { timeout: 60000 });
+  ok(+(await page.$eval('#practiceStats', e => e.dataset.total)) === all.length, `counts the exercises (${all.length})`);
+  ok(pattern('app.practice.stats', { count: all.length }, { anchored: true }).test(await text('#practiceStats')), 'and says so in words');
   const ex = await current();
   ok(!!ex, `recognizes the exercise on screen (${ex?.id}, ${ex?.kind})`);
   await sleep(800);
@@ -58,20 +65,22 @@ export default async ({ app, page, ok, sleep, seed, text }) => {
 
   // Hints
   await page.click('#btnPracticeHint'); await sleep(200);
-  ok((await text('#practiceFeedback')).length > 10, 'first hint: what to look for');
+  ok((await feedback()).length > 10, 'first hint: what to look for');
   await page.click('#btnPracticeHint'); await sleep(200);
-  ok(new RegExp(`pieza marcada en ${ex.best.slice(0, 2)}`).test(await text('#practiceFeedback')), 'second hint: which piece to move');
+  ok(await feedback() === tr('app.practice.pieceHint', { square: ex.best.slice(0, 2) }), 'second hint: which piece to move');
 
   // The move played in the game is wrong; the task text doesn't change meanwhile
   await play(ex.played, ex.color);
   await page.waitForFunction(() => document.querySelector('#practiceFeedback').classList.contains('bad'), { timeout: 30000 }).catch(() => {});
-  ok(/✗ .*Prueba otra vez/.test(await text('#practiceFeedback')), 'the move from the game is rejected');
-  ok(/Encuentra la mejor jugada/.test(await text('#practiceTask')), 'the task text stays the same while the wrong move is shown');
+  ok(pattern('app.practice.wrong', { text: '.+' }).test(await feedback()), 'the move from the game is rejected');
+  ok((await text('#practiceTask')).endsWith(tr('app.practice.findBest')), 'the task text stays the same while the wrong move is shown');
   await sleep(1800);
 
   // Solve it, then the next one at the first try
   ok(await solve(ex), `solved with ${ex.bestSan}`);
-  ok(/volverá a aparecer/.test(await text('#practiceFeedback')), 'after a mistake it will come back');
+  const shownBest = displaySan(ex.bestSan, { lang });
+  ok(!ex.better || (await feedback()).includes(shownBest), `the explanation shows the move with this language's letters (${shownBest})`);
+  ok((await feedback()).includes(tr('app.practice.comeBack')), 'after a mistake it will come back');
   await page.click('#btnPracticeNext'); await sleep(500);
   const ex2 = await current();
   ok(ex2 && ex2.id !== ex.id, 'next shows another exercise');
@@ -82,5 +91,6 @@ export default async ({ app, page, ok, sleep, seed, text }) => {
   await page.click('#btnPracticeNext'); await sleep(500);
   ok((await current())?.id === ex.id, 'the failed exercise comes back first');
   await page.click('#btnPracticeSolution'); await sleep(300);
-  ok(/La solución era/.test(await text('#practiceFeedback')), 'show solution');
+  const shown = await feedback();
+  ok(pattern('app.practice.solution').test(shown) || pattern('app.practice.solutionWhy').test(shown), 'show solution');
 };

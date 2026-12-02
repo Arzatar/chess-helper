@@ -4,7 +4,7 @@ Desktop app (Electron + Stockfish) to analyze chess games, play against bots and
 
 ## Language
 
-The project is English: code, identifiers, file and folder names, comments, docs, tests and commit messages. The UI is English by default with a Spanish option (being migrated: see docs/redesign-plan.md, Phase 1 — until then the UI and much of the code are still Spanish).
+The project is English: code, identifiers, file and folder names, comments, docs, tests and commit messages. The UI is English by default with Spanish in Settings; every visible text lives in the catalogs public/locales/{en,es}/*.json and is read with t() from public/js/i18n.js (test/english-code.test.js fails on Spanish left in the code; test/i18n.test.js checks both catalogs match). Numbers go through public/js/format.js and moves shown to the user through public/js/notation.js.
 
 ## Design
 

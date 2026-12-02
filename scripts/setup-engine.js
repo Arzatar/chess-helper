@@ -1,4 +1,4 @@
-// Descarga la última versión oficial de Stockfish (GitHub) en ./engine/stockfish.exe
+// Downloads the latest official Stockfish release (GitHub) to ./engine/stockfish.exe
 import { createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,8 +9,8 @@ const engineDir = join(root, 'engine');
 const target = join(engineDir, 'stockfish.exe');
 const force = process.argv.includes('--force');
 
-// Enlaces directos a la última versión (no usan la API de GitHub, que limita las consultas).
-// Orden de preferencia: el binario "universal" detecta la CPU en tiempo de ejecución.
+// Direct links to the latest release (they do not use the GitHub API, which rate-limits requests).
+// In order of preference: the "universal" binary detects the CPU at run time.
 const BASE = 'https://github.com/official-stockfish/Stockfish/releases/latest/download/';
 const PREFERRED = [
   'stockfish-windows-x86-64-universal.zip',
@@ -20,17 +20,17 @@ const PREFERRED = [
 const RETRIES = 3;
 
 if (existsSync(target) && !force) {
-  console.log('Stockfish ya está instalado en', target, '(usa --force para reinstalar)');
+  console.log('Stockfish is already installed at', target, '(use --force to reinstall)');
   process.exit(0);
 }
 
 const mb = n => (n / 1024 / 1024).toFixed(1);
 
-// Descarga mostrando porcentaje, MB y velocidad. En una consola actualiza una sola línea;
-// si la salida va a un archivo o tubería (registro), escribe una línea cada ~10%.
+// Downloads showing percentage, MB and speed. In a console it updates a single line;
+// if the output goes to a file or pipe (a log), it writes one line every ~10%.
 async function download(url, dest) {
   const res = await fetch(url, { headers: { 'User-Agent': 'chess-helper' } });
-  if (!res.ok) throw Object.assign(new Error(`el servidor respondió ${res.status}`), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(`the server answered ${res.status}`), { status: res.status });
   const total = +res.headers.get('content-length') || 0;
   const out = createWriteStream(dest);
   const tty = process.stdout.isTTY;
@@ -53,7 +53,7 @@ async function download(url, dest) {
   }
   await new Promise((resolve, reject) => out.end(err => (err ? reject(err) : resolve())));
   report(true);
-  if (total && got !== total) throw new Error(`descarga incompleta (${mb(got)} de ${mb(total)} MB)`);
+  if (total && got !== total) throw new Error(`incomplete download (${mb(got)} of ${mb(total)} MB)`);
 }
 
 const tmpDir = join(engineDir, 'tmp');
@@ -65,24 +65,24 @@ for (const name of PREFERRED) {
   const dest = join(tmpDir, name);
   for (let attempt = 1; attempt <= RETRIES; attempt++) {
     try {
-      console.log(`Descargando Stockfish (${name})${attempt > 1 ? `, intento ${attempt} de ${RETRIES}` : ''}...`);
+      console.log(`Downloading Stockfish (${name})${attempt > 1 ? `, attempt ${attempt} of ${RETRIES}` : ''}...`);
       await download(BASE + name, dest);
       zipPath = dest;
       break;
     } catch (err) {
-      if (err.status === 404) break; // ese binario no existe en esta versión: probar el siguiente
-      console.error(`La descarga falló: ${err.message}`);
+      if (err.status === 404) break; // that binary does not exist in this release: try the next one
+      console.error(`The download failed: ${err.message}`);
       if (attempt < RETRIES) await new Promise(r => setTimeout(r, 3000));
     }
   }
   if (zipPath) break;
 }
 if (!zipPath) {
-  console.error('No se pudo descargar Stockfish. Revisa tu conexión a internet e inténtalo de nuevo.');
+  console.error('Could not download Stockfish. Check your internet connection and try again.');
   process.exit(1);
 }
 
-// tar.exe viene incluido en Windows 10+ y sabe extraer .zip (ruta completa para no usar el de Git Bash)
+// tar.exe comes with Windows 10+ and can extract .zip files (full path so Git Bash's tar is not used)
 const winTar = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
 execFileSync(existsSync(winTar) ? winTar : 'tar', ['-xf', zipPath, '-C', tmpDir]);
 
@@ -99,11 +99,11 @@ function findFile(dir, pattern) {
   return null;
 }
 const exe = findFile(tmpDir, /^stockfish.*\.exe$/i);
-if (!exe) throw new Error('No se encontró el .exe dentro del zip');
+if (!exe) throw new Error('No .exe found inside the zip');
 rmSync(target, { force: true });
 renameSync(exe, target);
-// Stockfish es GPL-3.0: su licencia viaja junto al ejecutable (también dentro del instalador)
+// Stockfish is GPL-3.0: its license ships next to the executable (also inside the installer)
 const license = findFile(tmpDir, /^copying/i);
 if (license) renameSync(license, join(engineDir, 'LICENSE-Stockfish.txt'));
 rmSync(tmpDir, { recursive: true, force: true });
-console.log('Stockfish instalado en', target);
+console.log('Stockfish installed at', target);

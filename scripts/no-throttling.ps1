@@ -1,9 +1,9 @@
-﻿# Pide a Windows que NO aplique la regulación de energía (EcoQoS) a los procesos indicados.
-# Sin esto, Windows 11 confina los procesos en segundo plano a los núcleos de eficiencia (E-cores)
-# aunque los núcleos de rendimiento estén libres. No requiere permisos de administrador.
-# Uso:
-#   sin-regulacion.ps1 <pid>[,<pid>...]   aplica a esos procesos y termina
-#   sin-regulacion.ps1 -Stdin             queda esperando un pid por línea (lo usa el servidor)
+﻿# Asks Windows NOT to apply power throttling (EcoQoS) to the given processes.
+# Without this, Windows 11 confines background processes to the efficiency cores (E-cores)
+# even when the performance cores are free. No administrator rights needed.
+# Usage:
+#   no-throttling.ps1 <pid>[,<pid>...]   applies to those processes and exits
+#   no-throttling.ps1 -Stdin             waits for one pid per line (used by the server)
 param([string]$IdList, [switch]$Stdin)
 
 Add-Type -TypeDefinition @'
@@ -24,7 +24,7 @@ public static class PowerThrottling {
   public static bool Disable(int pid) {
     IntPtr h = OpenProcess(PROCESS_SET_INFORMATION, false, pid);
     if (h == IntPtr.Zero) return false;
-    // ControlMask = lo que controlamos; StateMask = 0 → "no regular la velocidad"
+    // ControlMask = what we control; StateMask = 0 -> "do not throttle the speed"
     var s = new PROCESS_POWER_THROTTLING_STATE { Version = 1, ControlMask = EXECUTION_SPEED, StateMask = 0 };
     bool ok = SetProcessInformation(h, ProcessPowerThrottling, ref s, (uint)Marshal.SizeOf(s));
     CloseHandle(h);
@@ -34,7 +34,7 @@ public static class PowerThrottling {
 '@
 
 if ($Stdin) {
-  Write-Output 'listo'
+  Write-Output 'ready'
   while ($null -ne ($line = [Console]::In.ReadLine())) {
     if ($line -match '^\d+$') { [void][PowerThrottling]::Disable([int]$line) }
   }

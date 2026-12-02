@@ -1,1 +1,52 @@
-{}
+{
+  "piece": {
+    "the": { "p": "el peón", "n": "el caballo", "b": "el alfil", "r": "la torre", "q": "la dama", "k": "el rey" },
+    "a": { "p": "un peón", "n": "un caballo", "b": "un alfil", "r": "una torre", "q": "la dama", "k": "un rey" },
+    "up": { "p": "un peón", "n": "un caballo", "b": "un alfil", "r": "una torre", "q": "la dama" },
+    "many": { "p": "{count} peones", "n": "{count} caballos", "b": "{count} alfiles", "r": "{count} torres", "q": "{count} damas" },
+    "it": { "p": "lo", "n": "lo", "b": "lo", "r": "la", "q": "la" },
+    "threatened": { "p": "amenazado", "n": "amenazado", "b": "amenazado", "r": "amenazada", "q": "amenazada" },
+    "on": "{piece} de {square}"
+  },
+  "number": { "2": "dos", "3": "tres", "4": "cuatro", "5": "cinco", "6": "seis", "7": "siete", "8": "ocho" },
+  "list": "{rest} y {last}",
+  "trade": "{plus} a cambio de {minus}",
+  "king": { "w": "el rey blanco", "b": "el rey negro" },
+  "eval": { "mateFor": "mate a tu favor", "mateAgainst": "mate en contra" },
+  "bad": {
+    "stalemate": "Ahogas a {king}: no está en jaque pero no tiene ninguna jugada legal, así que la partida termina en tablas{winning}. Antes de mover, revisa que el rey rival siga teniendo alguna casilla libre.",
+    "insufficient": "Después de esta jugada ningún bando tiene piezas para dar mate: la partida termina en tablas{winning}.",
+    "hadMate": ", y tenías mate en {n}",
+    "wasWinning": ", y ibas ganando ({eval})",
+    "mateFaster": "Ya recibías mate, pero esta jugada lo acelera: mate en {n}{line}.",
+    "allowsMate": "Permite mate en {n}{line}.",
+    "missesMate": "Dejas escapar un mate en {n}.",
+    "promotion": "Permites que el rival corone un peón: {line}.",
+    "causeOnly": "{cause}: {line}.",
+    "causeAndLoss": "{cause} y pierdes {material}: {line}.",
+    "loss": "Pierdes {material}: {line}.",
+    "lossLater": "Unas jugadas después pierdes {material}: {line}.",
+    "missed": "No aprovechas el error del rival: tu posición pasa de {from} a {to}.",
+    "worse": "No pierdes material de inmediato, pero tu posición empeora: de {from} a {to}."
+  },
+  "cause": {
+    "capturable": "Pones {piece} donde {it} puede capturar {attacker}",
+    "threat": "No atiendes la amenaza sobre {piece}",
+    "undefended": "Dejas {piece} sin defensa",
+    "fork": "Permites un ataque doble de {piece} en {square} contra {targets}"
+  },
+  "good": {
+    "mate": "da mate en {n}{line}",
+    "capture": "captura {piece}",
+    "captureUndefended": "captura {piece}, que estaba sin defensa,",
+    "captureUp": "{capture} y queda con {gain} de ventaja: {line}",
+    "captureWins": "{capture} y gana {material}: {line}",
+    "fork": "ataca a la vez {targets}{check}",
+    "forkWins": "ataca a la vez {targets}{check} y gana {material}: {line}",
+    "withCheck": " (con jaque)",
+    "wins": "gana {material}: {line}",
+    "saves": "pone a salvo {piece}, que estaba {threatened}",
+    "resists": "resiste más: el mate llega en {n} en vez de {m}",
+    "avoidsMate": "evita el mate (tu posición queda en {eval})"
+  }
+}

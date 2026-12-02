@@ -54,7 +54,7 @@ select {
   padding: 6px 8px;
 }
 
-/* ---------- Barra superior ---------- */
+/* ---------- Top bar ---------- */
 .topbar {
   height: 52px;
   display: flex;
@@ -107,7 +107,7 @@ select {
 .board-controls { display: flex; gap: 6px; padding-left: 30px; }
 .board-controls button { flex: 1; font-size: 16px; padding: 6px; }
 
-/* ---------- Barra de evaluación ---------- */
+/* ---------- Evaluation bar ---------- */
 .evalbar {
   position: relative;
   width: 22px;
@@ -135,13 +135,13 @@ select {
 }
 .evalbar.invisible { visibility: hidden; }
 
-/* ---------- Tablero (coordenadas dentro de las casillas) ---------- */
+/* ---------- Board (coordinates inside the squares) ---------- */
 .cg-wrap coords { font-size: 12px; font-weight: 700; opacity: 1; }
 .cg-wrap coords.ranks { left: 2px; top: 2px; width: 12px; height: 100%; }
 .cg-wrap coords.ranks coord { transform: none; }
 .cg-wrap coords.files { left: 0; bottom: 1px; top: auto; height: 14px; width: 100%; text-align: right; }
 .cg-wrap coords.files coord { padding-right: 3px; }
-/* Blancas con contorno negro: se leen igual sobre casillas claras y oscuras */
+/* White coordinates with a black outline: readable on light and dark squares alike */
 .cg-wrap coords coord,
 .cg-wrap coords.ranks coord:nth-child(n),
 .cg-wrap coords.files coord:nth-child(n) {
@@ -155,7 +155,7 @@ cg-board square.last-move { background-color: rgba(155, 199, 0, .41); }
 cg-board square.selected { background-color: rgba(20, 85, 30, .5); }
 cg-board square.check { background: radial-gradient(ellipse at center, rgba(255, 0, 0, 1) 0%, rgba(231, 0, 0, 1) 25%, rgba(169, 0, 0, 0) 89%, rgba(158, 0, 0, 0) 100%); }
 
-/* Selector de coronación */
+/* Promotion picker */
 .promo {
   position: absolute; inset: 0;
   background: rgba(0, 0, 0, .55);
@@ -175,7 +175,7 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 }
 .promo .choices.cg-wrap piece:hover { background-color: var(--accent); }
 
-/* ---------- Panel lateral ---------- */
+/* ---------- Side panel ---------- */
 .panel {
   display: flex;
   flex-direction: column;
@@ -191,7 +191,7 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 .btn-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .btn-row #btnNew { margin-left: auto; }
 
-/* Motor */
+/* Engine */
 .engine-card { padding: 0; }
 .card-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .engine-title { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
@@ -235,12 +235,12 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 .pv-moves .num { color: var(--muted); margin-left: 3px; }
 .pv-empty { padding: 10px 12px; color: var(--muted); }
 
-/* Progreso de revisión */
+/* Analysis progress */
 .progress { margin-top: 10px; position: relative; height: 22px; background: var(--bg-2); border-radius: 11px; overflow: hidden; }
 .progress .bar { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #5d8f33, var(--accent)); transition: width .2s; }
 .progress span { position: relative; display: block; text-align: center; line-height: 22px; font-size: 12px; font-weight: 600; }
 
-/* Resumen */
+/* Summary */
 #summaryCard .opening { display: flex; align-items: center; justify-content: center; gap: 6px; color: #cfcac3; font-size: 13px; margin-bottom: 10px; }
 .summary-players { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px 10px; align-items: center; }
 .summary-players .who { font-weight: 600; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -261,7 +261,7 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
   line-height: 0;
 }
 
-/* Comentario de jugada */
+/* Move comment */
 .comment { display: flex; flex-direction: column; gap: 6px; }
 .comment .title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
 .comment .title .badge { width: 22px; height: 22px; }
@@ -273,11 +273,11 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 .comment .why.bad { border-left-color: #fa412d; }
 .comment .why.better, .comment .why.good { border-left-color: #81b64c; }
 
-/* Gráfica */
+/* Graph */
 .graph-card { padding: 0; overflow: hidden; }
 #graph { display: block; width: 100%; height: 100px; min-height: 100px; cursor: pointer; }
 
-/* Lista de jugadas */
+/* Move list */
 .moves-card { padding: 0; flex: 1 0 auto; display: flex; flex-direction: column; }
 .moves-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--line); font-weight: 600; }
 .move-list {
@@ -346,7 +346,7 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 .result-text { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
 .result .btn-row { justify-content: center; }
 
-/* ---------- Diálogo de importación ---------- */
+/* ---------- Import dialog ---------- */
 dialog {
   width: min(640px, calc(100vw - 32px));
   max-height: min(720px, calc(100vh - 60px));
@@ -405,7 +405,7 @@ button.game-item { width: 100%; text-align: left; border: none; border-left: 4px
   box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
 }
 
-/* ---------- Pantallas angostas ---------- */
+/* ---------- Narrow windows ---------- */
 @media (max-width: 1000px) {
   :root { --board: min(calc(100vw - 70px), 640px); }
   body { overflow: auto; }
@@ -415,7 +415,7 @@ button.game-item { width: 100%; text-align: left; border: none; border-left: 4px
   .engine-status span:last-child { display: none; }
 }
 
-/* ---------- Historial (panel desplegable a la izquierda) ---------- */
+/* ---------- History (panel that slides in from the left) ---------- */
 .history-toggle { font-weight: 600; color: var(--text); }
 .history {
   position: fixed;
@@ -467,7 +467,7 @@ button.game-item { width: 100%; text-align: left; border: none; border-left: 4px
 .history-item .h-actions button:hover { color: var(--text); background: #3a3632; }
 .history-empty { color: var(--muted); padding: 12px 4px; }
 
-/* ---------- Jugadores de la partida ---------- */
+/* ---------- Players of the game ---------- */
 .players-card { display: flex; flex-direction: column; gap: 6px; }
 .side-row { display: flex; align-items: center; gap: 8px; }
 .side-row .side-label { width: 54px; color: var(--muted); }
@@ -478,7 +478,7 @@ button.game-item { width: 100%; text-align: left; border: none; border-left: 4px
 .players-card .play-status { margin: 4px 0 0; }
 .moves-actions { display: flex; gap: 2px; }
 
-/* ---------- Nueva partida ---------- */
+/* ---------- Play: who plays each side ---------- */
 .setup-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 .setup-side { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
 .setup-side select { font-weight: 400; }
@@ -486,7 +486,7 @@ button.game-item { width: 100%; text-align: left; border: none; border-left: 4px
 .bot-info { margin-top: 10px; color: var(--muted); font-size: 13px; line-height: 1.5; min-height: 20px; }
 .bot-info b { color: var(--text); }
 
-/* ---------- Nueva partida: armar el tablero ---------- */
+/* ---------- Play: setting up the board ---------- */
 .setup-step h2 { display: flex; align-items: center; gap: 8px; }
 .step {
   display: inline-grid; place-items: center;
@@ -543,10 +543,10 @@ details.more summary:hover { color: var(--text); }
 .problems { color: #ff8a7a; font-size: 13px; line-height: 1.5; min-height: 18px; }
 .problems.ok { color: var(--accent-2); }
 
-/* Mientras se arma el tablero no hay jugadores ni navegación de la partida */
+/* While the board is being set up there are no players and no game navigation */
 body.editing .player-tag, body.editing #btnFirst, body.editing #btnPrev, body.editing #btnNext, body.editing #btnLast { visibility: hidden; }
 
-/* Nombre de la partida, editable en el sitio */
+/* Game name, editable in place */
 .title-edit { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; cursor: text; }
 .title-edit input {
   flex: 1; min-width: 0;
@@ -563,7 +563,7 @@ body.editing .player-tag, body.editing #btnFirst, body.editing #btnPrev, body.ed
   color: var(--text); font: inherit; padding: 2px 6px;
 }
 
-/* ---------- Relojes (partidas importadas con tiempo) ---------- */
+/* ---------- Clocks (imported games with times) ---------- */
 .player-tag .tag-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .player-tag .acc { margin-left: 0; }
 .player-tag .clock {
@@ -594,7 +594,7 @@ body.editing .player-tag, body.editing #btnFirst, body.editing #btnPrev, body.ed
 .summary-table .time-row.first td { border-top: 1px solid var(--line); padding-top: 8px; }
 .summary-table .time-row .bad { color: var(--error-text); font-weight: 700; }
 
-/* ---------- Varias partidas: archivo PGN y análisis de todas ---------- */
+/* ---------- Several games: PGN file and analyzing them all ---------- */
 .file-row { display: flex; align-items: center; gap: 10px; }
 .file-row .file-name { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pgn-count { margin: 0; color: var(--accent-2); font-size: 13px; }
@@ -620,7 +620,7 @@ body.editing .player-tag, body.editing #btnFirst, body.editing #btnPrev, body.ed
 .batch-bar .bar { height: 100%; width: 0; background: linear-gradient(90deg, #5d8f33, var(--accent)); transition: width .3s; }
 .batch-bar .batch-text { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ---------- Practicar ---------- */
+/* ---------- Practice ---------- */
 body.practicing .player-tag, body.practicing .board-controls, body.practicing .evalbar { visibility: hidden; }
 .practice-head h2 { margin-bottom: 4px; }
 .practice-stats { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
@@ -643,15 +643,15 @@ body.practicing .player-tag, body.practicing .board-controls, body.practicing .e
 .link-button { background: none; border: none; padding: 0; color: var(--accent-2); text-decoration: underline; cursor: pointer; align-self: flex-start; font-size: 13px; }
 .link-button:hover { color: var(--text); background: none; }
 
-/* ---------- App de escritorio: la barra de la app hace de barra de título ---------- */
+/* ---------- Desktop app: the app's top bar is the title bar ---------- */
 .title-actions { display: none; align-items: center; }
 body.desktop .title-actions { display: flex; }
 .help-menu { display: none; }
 body.desktop .help-menu { display: block; margin-left: -14px; }
 body.desktop .topbar {
-  -webkit-app-region: drag;   /* arrastrar la ventana desde la barra (doble clic: maximizar) */
+  -webkit-app-region: drag;   /* drag the window from the bar (double click: maximize) */
   user-select: none;
-  padding-right: calc(var(--controls-w, 138px) + 8px); /* espacio para minimizar, maximizar y cerrar */
+  padding-right: calc(var(--controls-w, 138px) + 8px); /* room for minimize, maximize and close */
 }
 body.desktop .topbar button, body.desktop .topbar select, body.desktop .topbar input,
 body.desktop .topbar .engine-status, body.desktop .topbar .menu { -webkit-app-region: no-drag; }
@@ -668,7 +668,7 @@ body.desktop .topbar .engine-status, body.desktop .topbar .menu { -webkit-app-re
 .help-menu .menu.hidden { display: none; }
 .help-menu .menu button { background: none; border: none; text-align: left; padding: 8px 10px; border-radius: 6px; }
 .help-menu .menu button:hover { background: #3a3632; }
-/* Como en Discord: solo la flecha verde, sin recuadro; aparece únicamente cuando hay una versión lista */
+/* As in Discord: only the green arrow, no box; it appears only when a version is ready */
 .update-btn {
   width: 36px; height: 36px; padding: 0; border-radius: 6px;
   display: grid; place-items: center;

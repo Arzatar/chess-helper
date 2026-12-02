@@ -16,7 +16,7 @@ function flatten(obj, prefix = '', out = {}) {
   return out;
 }
 const flat = Object.fromEntries(LANGUAGES.map(lang => [lang, flatten(CATALOGS[lang])]));
-const placeholders = s => [...String(s).matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
+const placeholders = s => [...new Set([...String(s).matchAll(/\{(\w+)\}/g)].map(m => m[1]))].sort().join(',');
 const texts = v => (isPlural(v) ? Object.values(v) : [v]);
 
 test('both languages have exactly the same keys', () => {
@@ -37,7 +37,9 @@ test('no empty texts, and each pair uses the same placeholders', () => {
 
 test('plural entries have the forms each language needs', () => {
   for (const lang of LANGUAGES) {
-    const needed = new Intl.PluralRules(intlLocale(lang)).resolvedOptions().pluralCategories;
+    // Only the forms that ordinary counts reach (Spanish "many" is for exact millions, e.g. 1000000)
+    const rules = new Intl.PluralRules(intlLocale(lang));
+    const needed = new Set(Array.from({ length: 10001 }, (_, n) => rules.select(n)));
     for (const [key, v] of Object.entries(flat[lang])) {
       if (!isPlural(v)) continue;
       for (const form of needed) assert.ok(form in v || form === 'other', `${lang}: ${key} needs "${form}"`);

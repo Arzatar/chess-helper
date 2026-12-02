@@ -1,6 +1,6 @@
-// Regenera test/fixtures/expected.json con lo que da HOY la revisión (categorías por jugada,
-// precisión y apertura) para las partidas de referencia. Solo se corre a propósito, cuando un
-// cambio en la revisión es intencional y ya se validó (por ejemplo, contra chess.com):
+// Regenerates test/fixtures/expected.json with what the review gives TODAY (category per move,
+// accuracy and opening) for the reference games. Run it only on purpose, when a change to the
+// review is intentional and already validated (for example, against chess.com):
 //   node test/update-expected.mjs
 import { writeFileSync } from 'node:fs';
 import { analyzeGame } from '../public/js/eval.js';
@@ -18,4 +18,4 @@ for (const id of REFERENCE_GAMES) {
   };
 }
 writeFileSync(new URL('./fixtures/expected.json', import.meta.url), JSON.stringify(expected, null, 1) + '\n');
-console.log('esperados actualizados para', REFERENCE_GAMES.join(', '));
+console.log('expected values updated for', REFERENCE_GAMES.join(', '));

@@ -1,1 +1,52 @@
-{}
+{
+  "piece": {
+    "the": { "p": "the pawn", "n": "the knight", "b": "the bishop", "r": "the rook", "q": "the queen", "k": "the king" },
+    "a": { "p": "a pawn", "n": "a knight", "b": "a bishop", "r": "a rook", "q": "the queen", "k": "the king" },
+    "up": { "p": "a pawn", "n": "a knight", "b": "a bishop", "r": "a rook", "q": "a queen" },
+    "many": { "p": "{count} pawns", "n": "{count} knights", "b": "{count} bishops", "r": "{count} rooks", "q": "{count} queens" },
+    "it": { "p": "it", "n": "it", "b": "it", "r": "it", "q": "it" },
+    "threatened": { "p": "threatened", "n": "threatened", "b": "threatened", "r": "threatened", "q": "threatened" },
+    "on": "{piece} on {square}"
+  },
+  "number": { "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight" },
+  "list": "{rest} and {last}",
+  "trade": "{plus} for {minus}",
+  "king": { "w": "White's king", "b": "Black's king" },
+  "eval": { "mateFor": "mate for you", "mateAgainst": "mate against you" },
+  "bad": {
+    "stalemate": "You stalemate {king}: it is not in check but has no legal moves, so the game ends in a draw{winning}. Before moving, check that your opponent's king still has a free square.",
+    "insufficient": "After this move neither side has enough pieces to give mate: the game ends in a draw{winning}.",
+    "hadMate": ", and you had mate in {n}",
+    "wasWinning": ", and you were winning ({eval})",
+    "mateFaster": "You were already getting mated, but this move speeds it up: mate in {n}{line}.",
+    "allowsMate": "This allows mate in {n}{line}.",
+    "missesMate": "You miss a mate in {n}.",
+    "promotion": "You let your opponent promote a pawn: {line}.",
+    "causeOnly": "{cause}: {line}.",
+    "causeAndLoss": "{cause}, and you lose {material}: {line}.",
+    "loss": "You lose {material}: {line}.",
+    "lossLater": "A few moves later you lose {material}: {line}.",
+    "missed": "You don't take advantage of your opponent's mistake: your position goes from {from} to {to}.",
+    "worse": "You don't lose material right away, but your position gets worse: from {from} to {to}."
+  },
+  "cause": {
+    "capturable": "You put {piece} where {attacker} can capture {it}",
+    "threat": "You ignore the threat to {piece}",
+    "undefended": "You leave {piece} undefended",
+    "fork": "You allow {piece} on {square} to fork {targets}"
+  },
+  "good": {
+    "mate": "mates in {n}{line}",
+    "capture": "captures {piece}",
+    "captureUndefended": "captures {piece}, which was undefended,",
+    "captureUp": "{capture} and comes out {gain} up: {line}",
+    "captureWins": "{capture} and wins {material}: {line}",
+    "fork": "forks {targets}{check}",
+    "forkWins": "forks {targets}{check} and wins {material}: {line}",
+    "withCheck": " (with check)",
+    "wins": "wins {material}: {line}",
+    "saves": "saves {piece}, which was {threatened}",
+    "resists": "holds out longer: mate in {n} instead of mate in {m}",
+    "avoidsMate": "avoids mate (your position is then {eval})"
+  }
+}

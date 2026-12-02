@@ -1,39 +1,42 @@
-// "Practica tus errores": ejercicios sacados de tus partidas analizadas. Sin interfaz, para poder
-// probarlo. Un ejercicio es una posición en la que te tocaba mover, había algo concreto (un mate,
-// material para ganar, una pieza que salvar, un mate que evitar) y se jugó otra cosa.
+// "Practice your mistakes": exercises taken from your analyzed games. No UI, so it can be tested.
+// An exercise is a position where it was your turn, there was something concrete to find (a mate,
+// material to win, a piece to save, a mate to stop) and something else was played.
 import { Chess } from 'chess.js';
 import { winPct } from './eval.js';
 import { explainMove } from './explain.js';
 import { advantageWords, formatEvalFor } from './format.js';
+import { t } from './i18n.js';
 
 const mates = (score, color) => score?.mate != null && score.win === color;
 const mateIn = score => Math.abs(score.mate);
 const other = c => (c === 'w' ? 'b' : 'w');
-/** Probabilidad de ganar (0–100) desde el lado de `color`. */
+/** Win probability (0–100) from `color`'s side. */
 const winFor = (score, color) => (color === 'w' ? winPct(score) : 100 - winPct(score));
 
-export const MAX_MATE = 5; // mates más largos no se piden como ejercicio
-export const MIN_WIN = 15; // probabilidad de ganar mínima (con la mejor jugada) para que valga la pena como ejercicio
+export const MAX_MATE = 5; // longer mates are not asked as exercises
+export const MIN_WIN = 15; // minimum win probability (with the best move) for an exercise to be worth it
 
-/** Tipos de ejercicio: nombre, grupo del filtro y la primera pista. */
+/** Exercise kinds: filter group and the first hint (in the interface language). */
 export const KINDS = {
-  mate: { group: 'mate', hint: n => `Hay mate en ${n}. Empieza por las jugadas que dan jaque.` },
-  material: { group: 'material', hint: () => 'Puedes ganar material: busca una pieza del rival sin defensa o una captura que salga bien.' },
-  fork: { group: 'material', hint: () => 'Hay un ataque doble: una pieza tuya puede atacar dos cosas a la vez.' },
-  save: { group: 'defend', hint: () => 'Una de tus piezas está amenazada: ponla a salvo.' },
-  defend: { group: 'defend', hint: () => 'El rival te amenaza con mate: encuentra la defensa.' },
+  mate: { group: 'mate', hint: n => t('practice.hint.mate', { n }) },
+  material: { group: 'material', hint: () => t('practice.hint.material') },
+  fork: { group: 'material', hint: () => t('practice.hint.fork') },
+  save: { group: 'defend', hint: () => t('practice.hint.save') },
+  defend: { group: 'defend', hint: () => t('practice.hint.defend') },
 };
 export const GROUPS = ['all', 'mate', 'material', 'defend'];
 
-/** Tipo del ejercicio según lo que hacía la mejor jugada (null si no hay nada concreto que buscar). */
-export function kindOf(better, beforeScore, color) {
+// What the best move achieved (explain.js's `betterKind`, the same in every language) → exercise
+// kind. 'mate' comes from the score instead; 'resist' (only delays a mate) is not an exercise.
+const BETTER_KINDS = { fork: 'fork', material: 'material', save: 'save', defend: 'defend' };
+
+/**
+ * Exercise kind from what the best move did (null if there is nothing concrete to look for).
+ * betterKind: 'mate' | 'fork' | 'material' | 'save' | 'defend' | 'resist' | null (explain.js).
+ */
+export function kindOf(betterKind, beforeScore, color) {
   if (mates(beforeScore, color)) return mateIn(beforeScore) <= MAX_MATE ? 'mate' : null;
-  if (!better) return null;
-  if (/^ataca a la vez/.test(better)) return 'fork';
-  if (/^(captura|gana)\b/.test(better)) return 'material';
-  if (/^pone a salvo/.test(better)) return 'save';
-  if (/^evita el mate/.test(better)) return 'defend';
-  return null;
+  return BETTER_KINDS[betterKind] ?? null;
 }
 
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -44,8 +47,8 @@ function balance(chess, color) {
 }
 
 /**
- * Material que gana `color` siguiendo la línea `pv` en las primeras `plies` jugadas (contando
- * solo cuando el rival ya respondió, para no contar una captura que se devuelve).
+ * Material that `color` wins following the line `pv` in its first `plies` moves (counting only
+ * once the opponent has replied, so a capture that is given back does not count).
  */
 export function quickGain(fen, pv, color, plies = 4) {
   const c = new Chess(fen);
@@ -59,9 +62,10 @@ export function quickGain(fen, pv, color, plies = 4) {
 }
 
 /**
- * Ejercicios de una partida analizada.
- * moves: jugadas como las da replay() ({ san, uci, color, fen }); results: análisis por posición;
- * info: clasificación de analyzeGame; colors: los bandos que llevabas tú.
+ * Exercises from an analyzed game.
+ * moves: moves as replay() gives them ({ san, uci, color, fen }); results: analysis per position;
+ * info: classification from analyzeGame; colors: the sides you played.
+ * `bad` and `better` are explain.js texts in the current interface language.
  */
 export function exercisesFrom({ gameId, startFen, moves, results, info, colors }) {
   const out = [];
@@ -72,11 +76,11 @@ export function exercisesFrom({ gameId, startFen, moves, results, info, colors }
     if (!['miss', 'mistake', 'blunder'].includes(cls) || !before?.best || !after || before.best === m.uci) return;
     const fen = i === 0 ? startFen : moves[i - 1].fen;
     const why = explainMove({ fenBefore: fen, uci: m.uci, color: m.color, cls, before, after });
-    const kind = kindOf(why.better, before.score, m.color);
+    const kind = kindOf(why.betterKind, before.score, m.color);
     if (!kind) return;
-    // Si ya estabas perdido haga lo que hagas, no hay nada útil que practicar
+    // If you were already lost whatever you played, there is nothing useful to practice
     if (kind !== 'mate' && winFor(before.score, m.color) < MIN_WIN) return;
-    // Ganar material tiene que verse en pocas jugadas; si no, es demasiado rebuscado como ejercicio
+    // Winning material has to show within a few moves; otherwise it is too far-fetched as an exercise
     if ((kind === 'material' || kind === 'fork') && quickGain(fen, before.pv?.length ? before.pv : [before.best], m.color) < 2) return;
     const c = new Chess(fen);
     let bestSan;
@@ -92,7 +96,7 @@ export function exercisesFrom({ gameId, startFen, moves, results, info, colors }
   return out;
 }
 
-/** Quita los repetidos (la misma posición con la misma solución en varias partidas). */
+/** Removes duplicates (the same position with the same solution in several games). */
 export function dedupe(list) {
   const seen = new Set();
   return list.filter(ex => {
@@ -104,51 +108,61 @@ export function dedupe(list) {
 }
 
 /**
- * ¿Sirve la jugada? Se juzga con la evaluación de Stockfish tras ella (`after`).
- * kind 'mate': tiene que seguir habiendo mate, en `n − 1` o menos. Otros: la ventaja no puede
- * quedar más de `tolerance` puntos de probabilidad por debajo de la que dejaba la mejor (`target`).
- * Devuelve { ok, remaining (mates), text (por qué no sirve) }.
+ * Is the move good enough? It is judged with Stockfish's evaluation after it (`after`).
+ * kind 'mate': there must still be a mate, in `n − 1` or fewer. Others: the advantage cannot end
+ * up more than `tolerance` probability points below the one the best move left (`target`).
+ * Returns { ok, remaining (mates), text (why it does not work, in the interface language) }.
  */
 export function judge({ kind, color, n = null, target, after, tolerance = 6 }) {
-  if (!after) return { ok: false, text: 'No se pudo comprobar la jugada.' };
+  if (!after) return { ok: false, text: t('practice.judge.unchecked') };
   if (kind === 'mate') {
     if (mates(after, color)) {
       const remaining = mateIn(after);
       if (remaining <= n - 1) return { ok: true, remaining };
-      return { ok: false, text: `Sigue habiendo mate, pero tarda más (en ${remaining + 1} en vez de ${n}). Hay uno más rápido.` };
+      return { ok: false, text: t('practice.judge.slowerMate', { moves: remaining + 1, n }) };
     }
-    return { ok: false, text: winFor(after, color) >= 70 ? 'Con esa jugada sigues ganando, pero ya no hay mate.' : `Con esa jugada ya no hay mate (${advantageWords(after, color)}).` };
+    return {
+      ok: false,
+      text: winFor(after, color) >= 70 ? t('practice.judge.noMateStillWinning')
+        : t('practice.judge.noMate', { advantage: advantageWords(after, color) }),
+    };
   }
   if (mates(after, color)) return { ok: true };
-  if (mates(after, other(color)) && !mates(target, other(color))) return { ok: false, text: 'Con esa jugada el rival te puede dar mate.' };
+  if (mates(after, other(color)) && !mates(target, other(color))) return { ok: false, text: t('practice.judge.allowsMate') };
   const have = winFor(after, color), want = winFor(target, color);
   if (have >= want - tolerance) return { ok: true };
-  return { ok: false, text: `Con esa jugada: ${advantageWords(after, color)} (${scoreText(after, color)}). Con la mejor: ${advantageWords(target, color)} (${scoreText(target, color)}).` };
+  return {
+    ok: false,
+    text: t('practice.judge.worse', {
+      played: advantageWords(after, color), playedScore: scoreText(after, color),
+      best: advantageWords(target, color), bestScore: scoreText(target, color),
+    }),
+  };
 }
 
-/** Evaluación desde tu lado, para mostrar: "+2,4", "−0,8", "mate a tu favor", "mate en contra". */
+/** Evaluation from your side, for display: "+2.4", "−0.8", "mate for you", "mate against you". */
 export function scoreText(score, color) {
   if (!score) return '?';
-  if (score.mate != null) return score.win === color ? 'mate a tu favor' : 'mate en contra';
+  if (score.mate != null) return t(score.win === color ? 'practice.score.mateFor' : 'practice.score.mateAgainst');
   return formatEvalFor(score, color);
 }
 
-// ------------------------------------------------------------------ Progreso y repaso
+// ------------------------------------------------------------------ Progress and review
 
-/** Estado de un ejercicio: 'new' | 'review' (fallado la última vez) | 'solved' | 'mastered' (2 seguidas a la primera). */
+/** Status of an exercise: 'new' | 'review' (failed last time) | 'solved' | 'mastered' (2 in a row at the first try). */
 export function statusOf(p) {
   if (!p) return 'new';
   if (!p.streak) return 'review';
   return p.streak >= 2 ? 'mastered' : 'solved';
 }
 
-/** Registra un intento. firstTry: lo resolvió sin fallar ni ver la solución. */
+/** Records an attempt. firstTry: solved without a wrong move and without seeing the solution. */
 export function recordAttempt(progress, id, firstTry, now = Date.now()) {
   const p = progress[id] || { tries: 0, streak: 0 };
   return { ...progress, [id]: { tries: p.tries + 1, streak: firstTry ? p.streak + 1 : 0, last: now } };
 }
 
-/** Cuántos hay de cada estado: { total, new, review, solved, mastered }. */
+/** How many there are of each status: { total, new, review, solved, mastered }. */
 export function countStatus(list, progress) {
   const c = { total: list.length, new: 0, review: 0, solved: 0, mastered: 0 };
   for (const ex of list) c[statusOf(progress[ex.id])]++;
@@ -158,8 +172,8 @@ export function countStatus(list, progress) {
 export const inGroup = (ex, group) => group === 'all' || KINDS[ex.kind]?.group === group;
 
 /**
- * Siguiente ejercicio: primero los fallados (el más antiguo primero), luego los nuevos (al azar),
- * luego los resueltos y al final los dominados (los que hace más tiempo que no salen).
+ * Next exercise: first the failed ones (oldest first), then the new ones (at random), then the
+ * solved ones and finally the mastered ones (those not seen for the longest time).
  */
 export function pickNext(list, progress, { group = 'all', exclude = null, random = Math.random } = {}) {
   let pool = list.filter(ex => inGroup(ex, group));

@@ -1,6 +1,7 @@
-// App de escritorio: arranca el servidor local (motores + interfaz) dentro de la app y lo muestra
-// en una ventana propia. Se actualiza sola desde GitHub Releases.
+// Desktop app: starts the local server (engines + interface) inside the app and shows it in its
+// own window. It updates itself from GitHub Releases.
 import { app, BrowserWindow, Menu, dialog, ipcMain, shell } from 'electron';
+import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { initLog, log } from './logger.js';
@@ -8,18 +9,18 @@ import { initUpdater } from './updater.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const REPO_URL = 'https://github.com/Arzatar/chess-helper';
-// Prueba automática: CHESS_HELPER_SMOKE=<archivo.png> carga la ventana sin mostrarla, guarda una
-// captura y cierra la app (sirve para comprobar una versión empaquetada sin abrir ventanas)
+// Automatic test: CHESS_HELPER_SMOKE=<file.png> loads the window without showing it, saves a
+// screenshot and closes the app (to check a packaged build without opening windows)
 const SMOKE = process.env.CHESS_HELPER_SMOKE;
 let win = null;
 let srv = null;
 let logDir = null;
 
-// Pruebas: CHESS_HELPER_USER_DATA=<carpeta> usa otra carpeta de datos (y otra instancia), así se
-// puede probar sin tocar el historial ni cerrar la app instalada que esté abierta
+// Tests: CHESS_HELPER_USER_DATA=<folder> uses another data folder (and another instance), so the
+// app can be tried without touching the history or closing the installed app if it is open
 if (process.env.CHESS_HELPER_USER_DATA) app.setPath('userData', process.env.CHESS_HELPER_USER_DATA);
 
-// Una sola instancia: abrirla de nuevo solo trae al frente la que ya está abierta
+// A single instance: opening it again only brings the open one to the front
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
@@ -34,9 +35,31 @@ if (!app.requestSingleInstanceLock()) {
 process.on('uncaughtException', err => log('[error] uncaughtException:', err?.stack || String(err)));
 process.on('unhandledRejection', err => log('[error] unhandledRejection:', err?.stack || String(err)));
 
-function fatal(message) {
-  log('[error] fatal:', message);
-  dialog.showErrorBox('Chess Helper no pudo continuar', `${message}\n\nEl registro está en:\n${logDir}`);
+// Texts for native dialogs, in the interface language: the server saves it in settings.json
+// ({ language: 'en' | 'es' }) in the data folder, and the texts are in the page's catalogs.
+function serverTexts() {
+  const read = file => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; } };
+  const lang = read(join(app.getPath('userData'), 'settings.json'))?.language;
+  const catalog = l => read(join(here, '..', 'public', 'locales', l, 'server.json'));
+  return (/^[a-z]{2}$/.test(lang || '') && catalog(lang)) || catalog('en') || {};
+}
+const fill = (text, values) => text.replace(/\{(\w+)\}/g, (m, name) => (values?.[name] !== undefined ? String(values[name]) : m));
+
+/** User-facing text of a server error: its code's catalog entry (e.g. 'engine-crashed') or its message. */
+function errorText(texts, err) {
+  const entry = err?.code && texts[err.code];
+  return typeof entry === 'string' ? fill(entry, err) : (err?.message || String(err));
+}
+
+/** Shows the error in a native box and closes the app. `wrap` is an electron.* key around the text. */
+function fatal(err, wrap = null) {
+  log('[error] fatal:', err?.stack || err?.message || String(err));
+  const texts = serverTexts();
+  const el = texts.electron || {};
+  let message = errorText(texts, err);
+  if (wrap && el[wrap]) message = fill(el[wrap], { detail: message });
+  const where = el.logLocation ? fill(el.logLocation, { dir: logDir }) : logDir;
+  dialog.showErrorBox(el.fatalTitle || 'Chess Helper', `${message}\n\n${where}`);
   app.exit(1);
 }
 
@@ -44,7 +67,7 @@ async function start() {
   logDir = initLog(app.getPath('userData'));
   log(`Chess Helper ${app.getVersion()} · Electron ${process.versions.electron} · ${process.platform} ${process.arch}`);
 
-  // En la app instalada, Stockfish viaja como recurso aparte (fuera del .asar, para poder ejecutarlo)
+  // In the installed app, Stockfish ships as a separate resource (outside the .asar, so it can run)
   const enginePath = app.isPackaged
     ? join(process.resourcesPath, 'engine', 'stockfish.exe')
     : join(here, '..', 'engine', 'stockfish.exe');
@@ -52,10 +75,10 @@ async function start() {
     const { startServer } = await import('../server/server.js');
     srv = await startServer({ port: 3777, portFallback: true, enginePath, dataDir: app.getPath('userData'), onFatal: fatal });
   } catch (err) {
-    return fatal(`No se pudo iniciar el motor de análisis: ${err.message}`);
+    return fatal(err, 'startFailed');
   }
 
-  // Sin el menú clásico de Windows: la barra de la app hace de barra de título (ver createWindow)
+  // No classic Windows menu: the app's bar works as the title bar (see createWindow)
   Menu.setApplicationMenu(null);
   ipcMain.handle('app:open-logs', () => shell.openPath(logDir));
   ipcMain.handle('app:open-project', () => shell.openExternal(REPO_URL));
@@ -73,13 +96,13 @@ function createWindow() {
     backgroundColor: '#161512',
     title: 'Chess Helper',
     icon: join(here, '..', 'assets', 'icon.png'),
-    // Barra de título propia (como Discord): la barra de la app ocupa todo el ancho y Windows solo
-    // dibuja sus botones de minimizar, maximizar y cerrar (con los diseños de Ajustar de Windows 11)
+    // Own title bar (like Discord): the app's bar takes the whole width and Windows only draws its
+    // minimize, maximize and close buttons (with the Windows 11 Snap Layouts)
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#1f1d1a', symbolColor: '#e6e3df', height: 52 },
     webPreferences: { contextIsolation: true, sandbox: true, preload: join(here, 'preload.cjs') },
   });
-  // Los atajos que antes daba el menú
+  // The shortcuts the menu used to give
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type !== 'keyDown') return;
     const ctrl = input.control || input.meta;
@@ -98,10 +121,10 @@ function createWindow() {
   });
   if (SMOKE) {
     win.webContents.once('did-finish-load', async () => {
-      await new Promise(r => setTimeout(r, 4000)); // deja que se conecte al motor y analice
+      await new Promise(r => setTimeout(r, 4000)); // lets it connect to the engine and analyze
       const { writeFileSync } = await import('node:fs');
       writeFileSync(SMOKE, (await win.webContents.capturePage()).toPNG());
-      log('[prueba] captura guardada en', SMOKE);
+      log('[smoke] screenshot saved to', SMOKE);
       app.quit();
     });
   } else {
@@ -110,7 +133,7 @@ function createWindow() {
       win.show();
     });
   }
-  // Los enlaces externos (chess.com, Lichess, GitHub) se abren en el navegador, no en la app
+  // External links (chess.com, Lichess, GitHub) open in the browser, not in the app
   win.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);
     return { action: 'deny' };
@@ -121,11 +144,11 @@ function createWindow() {
       shell.openExternal(url);
     }
   });
-  win.webContents.on('render-process-gone', (_e, details) => log('[error] la ventana se cerró:', JSON.stringify(details)));
+  win.webContents.on('render-process-gone', (_e, details) => log('[error] the window process is gone:', JSON.stringify(details)));
   win.on('closed', () => { win = null; });
   win.loadURL(srv.url);
 }
 
 app.on('window-all-closed', () => app.quit());
-// Cierra los motores antes de salir (también al instalar una actualización)
+// Closes the engines before quitting (also when installing an update)
 app.on('before-quit', () => srv?.stop());

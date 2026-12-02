@@ -1,6 +1,6 @@
-// Genera public/data/openings.json a partir de la base de aperturas de Lichess
-// (https://github.com/lichess-org/chess-openings, dominio público / CC0).
-// Solo hace falta ejecutarlo para actualizar la base: el archivo generado viaja con la app.
+// Builds public/data/openings.json from Lichess's openings database
+// (https://github.com/lichess-org/chess-openings, public domain / CC0).
+// It only needs to run to update the database: the generated file ships with the app.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,11 +9,11 @@ import { Chess } from 'chess.js';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = 'https://raw.githubusercontent.com/lichess-org/chess-openings/master/';
 
-// Clave de posición: tablero, turno, enroques y captura al paso (sin contadores de jugadas)
+// Position key: board, side to move, castling and en passant (without the move counters)
 const key = fen => fen.split(' ').slice(0, 4).join(' ');
 
 const names = [];
-const book = {}; // clave -> índice del nombre, o -1 si es una posición intermedia sin nombre propio
+const book = {}; // key -> name index, or -1 for an intermediate position without a name of its own
 for (const file of ['a', 'b', 'c', 'd', 'e']) {
   const res = await fetch(BASE + file + '.tsv');
   if (!res.ok) throw new Error(`${file}.tsv: ${res.status}`);
@@ -34,4 +34,4 @@ for (const file of ['a', 'b', 'c', 'd', 'e']) {
 mkdirSync(join(root, 'public', 'data'), { recursive: true });
 const out = join(root, 'public', 'data', 'openings.json');
 writeFileSync(out, JSON.stringify({ source: 'lichess-org/chess-openings (CC0)', names, book }));
-console.log(`${names.length} aperturas, ${Object.keys(book).length} posiciones → ${out}`);
+console.log(`${names.length} openings, ${Object.keys(book).length} positions → ${out}`);

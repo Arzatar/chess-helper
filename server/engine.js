@@ -1,4 +1,4 @@
-// Envoltorio del protocolo UCI para un proceso de Stockfish.
+// UCI protocol wrapper around a Stockfish process.
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { createInterface } from 'node:readline';
@@ -7,7 +7,7 @@ import { disableThrottling } from './power.js';
 
 export const PRIORITY = {
   belowNormal: os.constants.priority.PRIORITY_BELOW_NORMAL,
-  low: os.constants.priority.PRIORITY_LOW, // "inactivo" en Windows: solo usa CPU sobrante
+  low: os.constants.priority.PRIORITY_LOW, // "idle" on Windows: only uses spare CPU
 };
 
 export class Engine extends EventEmitter {
@@ -15,9 +15,9 @@ export class Engine extends EventEmitter {
     super();
     this.path = path;
     this.priority = priority;
-    this.options = options; // opciones UCI iniciales, ej. { Threads: 8, Hash: 1024 }
-    this.current = {};      // valores actuales de setoption (para no repetirlos)
-    this.uciOptions = {};   // opciones que anuncia el motor (min/max/default)
+    this.options = options; // initial UCI options, e.g. { Threads: 8, Hash: 1024 }
+    this.current = {};      // current setoption values (so they are not sent twice)
+    this.uciOptions = {};   // options the engine announces (min/max/default)
     this.name = 'Stockfish';
     this.chain = Promise.resolve();
     this.seq = 0;
@@ -26,22 +26,22 @@ export class Engine extends EventEmitter {
 
   async start() {
     this.proc = spawn(this.path, [], { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
-    this.proc.stdin.on('error', () => {}); // escribir a un motor ya cerrado no debe tumbar el servidor
+    this.proc.stdin.on('error', () => {}); // writing to an engine that already closed must not bring the server down
     this.proc.on('error', err => {
-      // Típico cuando un antivirus bloquea o borra stockfish.exe
-      console.error(`No se pudo ejecutar Stockfish (${this.path}): ${err.message}`);
+      // Typical when an antivirus blocks or deletes stockfish.exe
+      console.error(`Could not run Stockfish (${this.path}): ${err.message}`);
       process.exit(1);
     });
     this.proc.on('exit', code => {
       this.dead = true;
       this.searching = false;
-      // Desbloquea a quien estuviera esperando una respuesta de este motor
+      // Unblocks whoever was waiting for an answer from this engine
       for (const line of ['uciok', 'readyok', 'bestmove (none)']) this.emit('line', line);
       this.emit('exit', code);
     });
-    // Prioridad baja: los juegos y demás programas del PC siempre van primero
-    try { os.setPriority(this.proc.pid, this.priority); } catch { /* sin permiso: seguimos igual */ }
-    disableThrottling(this.proc.pid); // que Windows no lo confine a los núcleos de eficiencia
+    // Low priority: games and the PC's other programs always come first
+    try { os.setPriority(this.proc.pid, this.priority); } catch { /* no permission: carry on */ }
+    disableThrottling(this.proc.pid); // so Windows does not confine it to the efficiency cores
     createInterface({ input: this.proc.stdout }).on('line', line => this.emit('line', line));
 
     await this.waitFor('uciok', () => this.send('uci'), line => {
@@ -63,7 +63,7 @@ export class Engine extends EventEmitter {
     this.send(`setoption name ${name} value ${value}`);
   }
 
-  // Envía un comando y resuelve cuando aparece una línea que empieza con `token`.
+  // Sends a command and resolves when a line starting with `token` appears.
   waitFor(token, sendFn, onLine) {
     return new Promise(resolve => {
       const handler = line => {
@@ -86,21 +86,21 @@ export class Engine extends EventEmitter {
     if (this.searching) this.send('stop');
   }
 
-  /** Hilos que este motor tiene trabajando ahora mismo. */
+  /** Threads this engine has working right now. */
   get activeThreads() {
     return this.searching ? (this.current.Threads || 1) : 0;
   }
 
-  /** Tiempo acumulado de búsqueda × hilos (ms), para medir cuánta CPU usó realmente en un intervalo. */
+  /** Accumulated search time × threads (ms), to measure how much CPU it really used in an interval. */
   get busyThreadMs() {
     return (this.doneThreadMs || 0) + (this.searching ? (Date.now() - this.searchStart) * this.searchThreads : 0);
   }
 
   /**
-   * Busca en una posición. Las búsquedas se serializan; pedir una nueva detiene la anterior
-   * y descarta las que quedaron en cola sin empezar.
+   * Searches a position. Searches are serialized; asking for a new one stops the current one
+   * and drops the queued ones that have not started.
    * opts: { fen, go: 'depth 20' | 'movetime 1000' | 'infinite', multipv, options, onInfo }
-   * Resuelve con { bestmove, ponder, lines } o null si fue reemplazada antes de empezar.
+   * Resolves with { bestmove, ponder, lines }, or null if it was replaced before starting.
    */
   search(opts) {
     const seq = ++this.seq;
@@ -137,14 +137,14 @@ export class Engine extends EventEmitter {
   }
 
   quit() {
-    try { this.send('quit'); } catch { /* ya cerrado */ }
+    try { this.send('quit'); } catch { /* already closed */ }
   }
 }
 
-// Convierte una línea "info ..." en un objeto. La puntuación se devuelve desde el punto de
-// vista de las blancas: { cp } o { mate }, y `win` ('w'|'b') cuando hay mate.
+// Turns an "info ..." line into an object. The score is given from White's point of view:
+// { cp } or { mate }, plus `win` ('w'|'b') when there is a mate.
 export function parseInfo(line, turn) {
-  // En posiciones terminales Stockfish manda "info depth 0 score mate 0" sin pv
+  // In terminal positions Stockfish sends "info depth 0 score mate 0" without a pv
   if (!line.startsWith('info ') || !line.includes(' score ')) return null;
   if (line.includes(' lowerbound') || line.includes(' upperbound')) return null;
   const tok = line.split(' ');
@@ -163,7 +163,7 @@ export function parseInfo(line, turn) {
         const sign = turn === 'w' ? 1 : -1;
         if (kind === 'cp') info.score = { cp: val * sign };
         else {
-          // mate 0 = el bando que mueve ya está mateado
+          // mate 0 = the side to move is already mated
           const stmWins = val > 0;
           info.score = { mate: val * sign, win: stmWins ? turn : (turn === 'w' ? 'b' : 'w') };
         }

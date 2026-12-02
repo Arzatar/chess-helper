@@ -18,5 +18,64 @@
       "you": "vas ganando",
       "opponent": "vas perdiendo"
     }
+  },
+  "class": {
+    "brilliant": { "label": "Brillante", "verb": "es brillante" },
+    "great": { "label": "Genial", "verb": "es genial (la única buena)" },
+    "best": { "label": "Mejor", "verb": "es la mejor jugada" },
+    "excellent": { "label": "Excelente", "verb": "es excelente" },
+    "good": { "label": "Bien", "verb": "está bien" },
+    "book": { "label": "Libro", "verb": "es teoría de apertura" },
+    "inaccuracy": { "label": "Imprecisión", "verb": "es una imprecisión" },
+    "mistake": { "label": "Error", "verb": "es un error" },
+    "miss": { "label": "Omisión", "verb": "es una omisión" },
+    "blunder": { "label": "Error grave", "verb": "es un error grave" }
+  },
+  "bot": {
+    "max": "máx"
+  },
+  "game": {
+    "customPosition": "Posición personalizada",
+    "versus": "{white} vs {black}"
+  },
+  "clock": {
+    "seconds": "{seconds} s",
+    "pressure": {
+      "low": "poco tiempo",
+      "critical": "apuro de tiempo"
+    }
+  },
+  "pieceCount": {
+    "q": { "one": "{count} dama", "other": "{count} damas" },
+    "r": { "one": "{count} torre", "other": "{count} torres" },
+    "b": { "one": "{count} alfil", "other": "{count} alfiles" },
+    "n": { "one": "{count} caballo", "other": "{count} caballos" },
+    "p": { "one": "{count} peón", "other": "{count} peones" }
+  },
+  "position": {
+    "missingKing": {
+      "w": "Falta el rey blanco.",
+      "b": "Falta el rey negro."
+    },
+    "extraKing": {
+      "w": "Hay más de un rey blanco.",
+      "b": "Hay más de un rey negro."
+    },
+    "pawnsOnEdge": "Hay peones en la primera o la última fila.",
+    "tooManyPawns": {
+      "w": "Las blancas tienen {count} peones; el máximo es 8.",
+      "b": "Las negras tienen {count} peones; el máximo es 8."
+    },
+    "tooManyPieces": {
+      "w": "Las blancas tienen demasiadas piezas para Stockfish ({pieces}): usan {used} de 8 piezas extra. Stockfish solo acepta lo que podría salir coronando peones: además de 1 dama, 2 torres, 2 alfiles y 2 caballos, cada bando puede tener hasta 8 piezas más, y cada peón en el tablero resta una (por ejemplo, rey y 9 damas).",
+      "b": "Las negras tienen demasiadas piezas para Stockfish ({pieces}): usan {used} de 8 piezas extra. Stockfish solo acepta lo que podría salir coronando peones: además de 1 dama, 2 torres, 2 alfiles y 2 caballos, cada bando puede tener hasta 8 piezas más, y cada peón en el tablero resta una (por ejemplo, rey y 9 damas)."
+    },
+    "checkNotToMove": {
+      "w": "El rey negro está en jaque, pero le toca mover a las blancas.",
+      "b": "El rey blanco está en jaque, pero le toca mover a las negras."
+    },
+    "checkmate": "La posición ya es jaque mate.",
+    "gameOver": "La posición ya está terminada (ahogado o tablas).",
+    "invalid": "Posición no válida: {error}"
   }
 }

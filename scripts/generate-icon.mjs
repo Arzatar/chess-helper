@@ -1,6 +1,6 @@
-// Genera assets/icon.png (512×512): el caballo ♞ en verde sobre un cuadrado oscuro redondeado.
-// Usa el propio Electron para dibujar el símbolo con una fuente del sistema.
-// Uso: npx electron scripts/generate-icon.mjs
+// Generates assets/icon.png (512×512): the knight ♞ in green on a dark rounded square.
+// Uses Electron itself to draw the symbol with a system font.
+// Usage: npx electron scripts/generate-icon.mjs
 import { app, BrowserWindow } from 'electron';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -25,6 +25,6 @@ app.whenReady().then(async () => {
   const image = await win.webContents.capturePage();
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, image.resize({ width: SIZE, height: SIZE }).toPNG());
-  console.log('icono guardado en', out);
+  console.log('icon saved to', out);
   app.quit();
 });

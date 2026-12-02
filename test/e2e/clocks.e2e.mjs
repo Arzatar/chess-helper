@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { Chess } from 'chess.js';
 
-export default async ({ app, page, ok, sleep, text }) => {
+export default async ({ app, page, ok, sleep, text, lang, tr, pattern, decimalSep }) => {
   // Reference game p0 with made-up 3+2 clocks; White runs out of time at the end
   const src = new Chess();
   src.loadPgn(await readFile(new URL('../fixtures/p0.pgn', import.meta.url), 'utf8'));
@@ -17,7 +17,8 @@ export default async ({ app, page, ok, sleep, text }) => {
     const h = Math.floor(clock[color] / 3600), m = Math.floor(clock[color] / 60) % 60, s = (clock[color] % 60).toFixed(1).padStart(4, '0');
     movetext += `${color === 'w' ? `${i / 2 + 1}. ` : `${(i + 1) / 2}... `}${san} {[%clk ${h}:${String(m).padStart(2, '0')}:${s}]} `;
   });
-  const pgn = `[Event "Live Chess"]\n[Site "Chess.com"]\n[White "Blancas"]\n[Black "Negras"]\n[WhiteElo "602"]\n[BlackElo "1100"]\n[Result "1-0"]\n[TimeControl "180+2"]\n\n${movetext}1-0`;
+  const pgn = `[Event "Live Chess"]\n[Site "Chess.com"]\n[White "WhitePlayer"]\n[Black "BlackPlayer"]\n[WhiteElo "602"]\n[BlackElo "1100"]\n[Result "1-0"]\n[TimeControl "180+2"]\n\n${movetext}1-0`;
+  const dec = `\\${decimalSep(lang)}`;
 
   await page.goto(app.base, { waitUntil: 'networkidle0' });
   await sleep(800);
@@ -33,23 +34,25 @@ export default async ({ app, page, ok, sleep, text }) => {
   ok((await page.$$('#moveList .times')).length === Math.ceil(moves.length / 2), 'one time cell per row');
   ok(/3:00/.test(await text('#tagTop')) && /3:00/.test(await text('#tagBottom')), 'both clocks show 3:00 at the start');
 
-  await page.waitForFunction(() => document.querySelector('#btnReview').textContent.includes('Analizada'), { timeout: 400000 });
+  await page.waitForFunction(() => document.querySelector('#btnReview').dataset.state === 'done', { timeout: 400000 });
   await sleep(500);
+  ok(await text('#btnReview') === tr('app.review.analyzed'), 'the analyze button says the game is analyzed');
   ok((await page.$$eval('#moveList .t.w.low, #moveList .t.w.critical', els => els.length)) > 0, 'low-time moves are marked');
   await page.keyboard.press('ArrowDown');
   await sleep(400);
   const bottom = await text('#tagBottom');
-  ok(/0:0\d[.,]\d/.test(bottom), `White's clock shows tenths at the end ("${bottom}")`);
+  ok(new RegExp(`0:0\\d${dec}\\d`).test(bottom), `White's clock shows tenths at the end ("${bottom}")`);
   ok(await page.$eval('#tagBottom .clock', e => e.classList.contains('critical')), "White's clock turns red");
 
   await page.$eval('#moveList [data-ply="63"]', e => e.click());
   await sleep(400);
-  ok(/⏱ Jugada con (poco tiempo|apuro de tiempo): la pensó con 0:1\d/.test(await text('#commentCard')), 'the comment warns about time pressure');
+  ok(await page.$('#commentCard .clock-note.low, #commentCard .clock-note.critical') !== null
+    && pattern('app.clock.pressureNote', { clock: '0:1\\d' }).test(await text('#commentCard')), 'the comment warns about time pressure');
   await page.$eval('#moveList [data-ply="10"]', e => e.click());
   await sleep(300);
-  ok(/⏱ Usó [\d.,]+ s · le quedaban 2:\d\d/.test(await text('#commentCard')), 'a normal move says how long it took');
-  const summary = await text('#summaryCard');
-  ok(/Tiempo medio por jugada/.test(summary) && /Jugadas con poco tiempo/.test(summary) && /Errores con poco tiempo/.test(summary), 'the summary has the time rows');
+  ok(pattern('app.clock.note', { spent: `[\\d${dec}]+ s`, clock: '2:\\d\\d' }).test(await text('#commentCard')), 'a normal move says how long it took');
+  const rows = await page.$$eval('#summaryCard tr[data-row] .name', els => els.map(e => e.textContent.trim()));
+  ok(rows.join('|') === [tr('app.summary.avgTime'), tr('app.summary.lowTimeMoves'), tr('app.summary.lowTimeErrors')].join('|'), 'the summary has the time rows');
 
   const saved = (await app.history.list())[0];
   const full = await app.history.get(saved.id);

@@ -1,13 +1,13 @@
-// Importar partidas desde texto PGN: separar un archivo con muchas partidas, convertir cada una
-// en una Partida y saber de quién es el archivo (el jugador que aparece en todas). Sin interfaz,
-// para poder probarlo.
+// Importing games from PGN text: splitting a file with many games, turning each one into a game
+// (game.js) and finding out whose file it is (the player who appears in all of them). No UI, so it
+// can be tested.
 import { Chess } from 'chess.js';
 import { createGame } from './game.js';
 import { readClocks } from './clock.js';
 
 const HEADER = /^\s*\[\w+\s+"/;
 
-/** Separa un texto PGN en partidas (una por elemento). Un texto sin encabezados es una sola partida. */
+/** Splits a PGN text into games (one per element). A text without headers is a single game. */
 export function splitPgn(text) {
   const games = [];
   let lines = [], hasMoves = false;
@@ -19,7 +19,7 @@ export function splitPgn(text) {
   };
   for (const line of String(text).replace(/\r/g, '').split('\n')) {
     const isHeader = HEADER.test(line);
-    if (isHeader && hasMoves) flush(); // un encabezado después de jugadas empieza otra partida
+    if (isHeader && hasMoves) flush(); // a header after moves starts another game
     if (!isHeader && line.trim()) hasMoves = true;
     lines.push(line);
   }
@@ -27,10 +27,10 @@ export function splitPgn(text) {
   return games;
 }
 
-/** Cuántas partidas hay en el texto (sin leerlas). */
+/** How many games the text has (without reading them). */
 export const countGames = text => splitPgn(text).length;
 
-/** PGN de una partida → Partida importada (con relojes, si los tiene). Lanza un error si no es válido. */
+/** PGN of one game → imported game (with clocks, if it has them). Throws if it is not valid. */
 export function gameFromPgn(pgn, { now = Date.now() } = {}) {
   const c = new Chess();
   c.loadPgn(pgn.trim());
@@ -46,8 +46,8 @@ export function gameFromPgn(pgn, { now = Date.now() } = {}) {
 }
 
 /**
- * Dueño de un grupo de partidas: el jugador que aparece en más de la mitad (en un archivo
- * descargado de chess.com, el titular de la cuenta). null si no hay uno claro.
+ * Owner of a group of games: the player who appears in more than half of them (in a file
+ * downloaded from chess.com, the account holder). null if there is no clear one.
  */
 export function ownerOf(games) {
   if (games.length < 2) return null;
@@ -61,7 +61,7 @@ export function ownerOf(games) {
   return n > games.length / 2 ? best : null;
 }
 
-/** Color con el que juega `name` en la partida ('w' | 'b'), o null. */
+/** Color `name` plays in the game ('w' | 'b'), or null. */
 export function colorOf(game, name) {
   if (!name) return null;
   const lower = name.toLowerCase();

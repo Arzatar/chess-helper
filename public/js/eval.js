@@ -1,72 +1,81 @@
-// Utilidades de evaluación: probabilidad de ganar, clasificación de jugadas y precisión.
-// Las puntuaciones vienen siempre desde el punto de vista de las blancas: { cp } o { mate, win }.
-// Las reglas imitan la revisión de chess.com (cuyo algoritmo no es público); se calibraron con
-// partidas revisadas en chess.com.
+// Evaluation utilities: win probability, move classification and accuracy.
+// Scores are always from White's point of view: { cp } or { mate, win }.
+// The rules imitate chess.com's game review (whose algorithm is not public); they were calibrated
+// with games reviewed on chess.com.
 import { formatEval } from './format.js';
+import { t } from './i18n.js';
 import { Chess } from 'chess.js';
 
-const WIN_K = 0.00368208;  // curva centipeones → probabilidad de ganar (la de Lichess)
+const WIN_K = 0.00368208;  // centipawns → win probability curve (Lichess's)
 
-// Parámetros ajustables. Las categorías se calibraron con 5 revisiones de chess.com (conteos por
-// categoría); la precisión, con 300 precisiones oficiales de chess.com (150 partidas, Elo ~300 a ~3000),
-// validada con un 30 % de partidas que no se usaron para ajustar (error promedio ~3,5 puntos). Las pérdidas están en puntos de probabilidad de ganar (0–100) del bando que movió.
+// Tunable parameters. The categories were calibrated with 5 chess.com reviews (counts per
+// category); accuracy, with 300 official chess.com accuracies (150 games, Elo ~300 to ~3000),
+// validated on 30 % of the games that were not used for fitting (mean error ~3.5 points).
+// Losses are in win-probability points (0–100) of the side that moved.
 export const TUNING = {
-  bestTol: 0,        // con pérdida menor a esto cuenta como "Mejor" aunque no sea la jugada exacta del motor (0 = desactivado)
-  secondCp: 20,      // si la jugada es la 2ª opción del motor y vale a lo sumo esto menos (centipeones), es "Mejor" (-1 = no)
-  secondMate: 1,     // ídem con mates: la 2ª opción da mate en a lo sumo esta cantidad de jugadas más
-  excellent: 2,      // pérdida < excellent → Excelente
-  good: 5,           // < good → Bien
-  inaccuracy: 10,    // < inaccuracy → Imprecisión
-  mistake: 20,       // < mistake → Error; desde ahí, Error grave
-  greatGap: 7,       // ventaja mínima de la mejor jugada sobre la segunda para "Genial"
-  // Precisión: chess.com castiga también las jugadas flojas con ventaja grande, por eso usa una
-  // curva mucho más plana que la de las categorías y casi sin tope de evaluación.
-  accDecay: 0.15,    // qué tan rápido baja la precisión de una jugada según su pérdida (Lichess: 0.0435)
-  accCapCp: 8000,    // tope de evaluación para la precisión (en centipeones; los mates cuentan como el tope)
-  accWinK: 0.0025,   // curva de probabilidad usada solo para la precisión (la de Lichess es 0.00368)
-  accAgg: 'mean',    // 'mean' (promedio simple) o 'lichess' (ponderada + armónica)
-  // Comprime las evaluaciones grandes (cp' = S·ln(1+|cp|/S)) antes de la curva: perder un peón
-  // estando +9 casi no cuenta, pero caer de +5 a +1,5 sí (0 = sin compresión)
+  bestTol: 0,        // a loss below this counts as "Best" even if it is not the engine's exact move (0 = off)
+  secondCp: 20,      // if the move is the engine's 2nd choice and is worth at most this much less (centipawns), it is "Best" (-1 = no)
+  secondMate: 1,     // same with mates: the 2nd choice mates in at most this many more moves
+  excellent: 2,      // loss < excellent → Excellent
+  good: 5,           // < good → Good
+  inaccuracy: 10,    // < inaccuracy → Inaccuracy
+  mistake: 20,       // < mistake → Mistake; from there on, Blunder
+  greatGap: 7,       // minimum lead of the best move over the second for "Great"
+  // Accuracy: chess.com also punishes weak moves with a big advantage, so it uses a much flatter
+  // curve than the categories, with almost no evaluation cap.
+  accDecay: 0.15,    // how fast a move's accuracy drops with its loss (Lichess: 0.0435)
+  accCapCp: 8000,    // evaluation cap for accuracy (in centipawns; mates count as the cap)
+  accWinK: 0.0025,   // probability curve used only for accuracy (Lichess's is 0.00368)
+  accAgg: 'mean',    // 'mean' (simple average) or 'lichess' (weighted + harmonic)
+  // Compresses large evaluations (cp' = S·ln(1+|cp|/S)) before the curve: losing a pawn at +9
+  // barely counts, but dropping from +5 to +1.5 does (0 = no compression)
   accCompress: 800,
-  accDecayElo: 0.2,  // ajuste por nivel (chess.com exige más a los Elo bajos): la caída se multiplica por e^(accDecayElo·(1500−Elo)/1000) si se conoce el Elo
+  accDecayElo: 0.2,  // per-level adjustment (chess.com is stricter with low Elo): the decay is multiplied by e^(accDecayElo·(1500−Elo)/1000) when the Elo is known
 };
 
-// Probabilidad de ganar de las blancas (0–100).
+// White's win probability (0–100).
 export function winPct(score) {
   if (!score) return 50;
   if (score.mate != null) return score.win === 'w' ? 100 : 0;
   return 50 + 50 * (2 / (1 + Math.exp(-WIN_K * score.cp)) - 1);
 }
 
-/** Evaluation as text from White's side ("+0,22", "−1,5", "M3"); see format.js. */
+/** Evaluation as text from White's side ("+0.22", "−1.5", "M3"); see format.js. */
 export function formatScore(score, decimals = 2) {
   return formatEval(score, decimals);
 }
 
-// Los íconos de cada categoría están en icons.js
+// Move categories. `label` ("Blunder") and `verb` ("is a blunder", written after the move:
+// "7… Qxe6 is a blunder") are read from the catalogs in the current interface language each time
+// they are used. The icons of each category are in icons.js.
+const category = (cls, color) => ({
+  color,
+  get label() { return t(`chess.class.${cls}.label`); },
+  get verb() { return t(`chess.class.${cls}.verb`); },
+});
 export const CLASSES = {
-  brilliant:  { label: 'Brillante',   color: '#26c2a3', verb: 'es brillante' },
-  great:      { label: 'Genial',      color: '#5c8bb0', verb: 'es genial (la única buena)' },
-  best:       { label: 'Mejor',       color: '#81b64c', verb: 'es la mejor jugada' },
-  excellent:  { label: 'Excelente',   color: '#96bc4b', verb: 'es excelente' },
-  good:       { label: 'Bien',        color: '#96af8b', verb: 'está bien' },
-  book:       { label: 'Libro',       color: '#a88865', verb: 'es teoría de apertura' },
-  inaccuracy: { label: 'Imprecisión', color: '#f7c631', verb: 'es una imprecisión' },
-  mistake:    { label: 'Error',       color: '#ffa459', verb: 'es un error' },
-  miss:       { label: 'Omisión',     color: '#ff7769', verb: 'es una omisión' },
-  blunder:    { label: 'Error grave', color: '#fa412d', verb: 'es un error grave' },
+  brilliant:  category('brilliant', '#26c2a3'),
+  great:      category('great', '#5c8bb0'),
+  best:       category('best', '#81b64c'),
+  excellent:  category('excellent', '#96bc4b'),
+  good:       category('good', '#96af8b'),
+  book:       category('book', '#a88865'),
+  inaccuracy: category('inaccuracy', '#f7c631'),
+  mistake:    category('mistake', '#ffa459'),
+  miss:       category('miss', '#ff7769'),
+  blunder:    category('blunder', '#fa412d'),
 };
 export const CLASS_ORDER = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 const SEVERITY = ['inaccuracy', 'mistake', 'blunder'];
 const atLeast = (cls, min) => (SEVERITY.indexOf(cls) >= SEVERITY.indexOf(min) ? cls : min);
 
-// ------------------------------------------------------------------ Libro de aperturas
+// ------------------------------------------------------------------ Opening book
 const START_KEY = posKey(new Chess().fen());
 export function posKey(fen) {
   return fen.split(' ').slice(0, 4).join(' ');
 }
 
-// ------------------------------------------------------------------ Material (para sacrificios)
+// ------------------------------------------------------------------ Material (for sacrifices)
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 function material(chess, color) {
   let sum = 0;
@@ -74,8 +83,8 @@ function material(chess, color) {
   return sum;
 }
 
-// ¿La jugada entrega material que el rival puede ganar y no se recupera enseguida?
-// Sigue la mejor línea del rival desde la posición resultante.
+// Does the move give up material that the opponent can win and that is not won back right away?
+// Follows the opponent's best line from the resulting position.
 function isSacrifice(fenBefore, fenAfter, pv, color) {
   const m0 = material(new Chess(fenBefore), color);
   const c = new Chess(fenAfter);
@@ -84,16 +93,16 @@ function isSacrifice(fenBefore, fenAfter, pv, color) {
     try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch { break; }
     seen.push(material(c, color) - m0);
   }
-  // tras la respuesta del rival y la nuestra (y dos jugadas después) seguimos con menos material
+  // after the opponent's reply and ours (and two moves later) we still have less material
   return seen.length >= 2 && seen[1] <= -2 && (seen.length < 4 || seen[3] <= -2);
 }
 
-// ------------------------------------------------------------------ Análisis de la partida
+// ------------------------------------------------------------------ Game analysis
 const moverWin = (score, color) => (color === 'w' ? winPct(score) : 100 - winPct(score));
-const mates = (score, color) => score?.mate != null && score.win === color; // `color` da mate
+const mates = (score, color) => score?.mate != null && score.win === color; // `color` delivers mate
 const mateDist = score => Math.abs(score.mate);
 
-// ¿La segunda opción del motor vale prácticamente lo mismo que la primera?
+// Is the engine's second choice worth practically the same as the first?
 function nearlyBest(best, second, color, T) {
   if (T.secondCp < 0 || !best || !second) return false;
   if (mates(best, color) && mates(second, color)) return mateDist(second) - mateDist(best) <= T.secondMate;
@@ -107,11 +116,11 @@ function moveAccuracy(loss, decay) {
 }
 
 /**
- * Clasifica todas las jugadas que ya tienen evaluación antes y después.
+ * Classifies every move that already has an evaluation before and after it.
  * game: { startFen, moves: [{ san, uci, to, fen, color }], ratings?: { w, b } }
- * results[i]: evaluación de la posición i (0 = inicial): { score, best, pv, second }
- * book: { names, book } de /data/openings.json (opcional)
- * Devuelve { info: [...por jugada], accuracy: { w, b }, opening }.
+ * results[i]: evaluation of position i (0 = start): { score, best, pv, second }
+ * book: { names, book } from /data/openings.json (optional)
+ * Returns { info: [...per move], accuracy: { w, b }, opening }.
  */
 export function analyzeGame(game, results, book, tuning = {}) {
   const T = { ...TUNING, ...tuning };
@@ -125,7 +134,7 @@ export function analyzeGame(game, results, book, tuning = {}) {
     const fenBefore = i === 0 ? game.startFen : moves[i - 1].fen;
     const key = posKey(m.fen);
     if (!before || !after) {
-      // Sin evaluación aún: el libro igual puede avanzar
+      // Not evaluated yet: the book can still move forward
       if (inBook && !(key in book.book)) inBook = false;
       return;
     }
@@ -137,8 +146,8 @@ export function analyzeGame(game, results, book, tuning = {}) {
     let cls = isBest || loss < T.bestTol ? 'best' : loss < T.excellent ? 'excellent' : loss < T.good ? 'good'
       : loss < T.inaccuracy ? 'inaccuracy' : loss < T.mistake ? 'mistake' : 'blunder';
 
-    // Libro: posición de una apertura conocida, mientras la partida no haya salido de la teoría
-    // y la jugada no sea mala (algunas "aperturas" con nombre son dudosas, como 1.e4 Na6).
+    // Book: a position from a known opening, as long as the game has not left theory and the
+    // move is not bad (some named "openings" are dubious, like 1.e4 Na6).
     if (inBook && key in book.book && loss < T.good) {
       cls = 'book';
       if (book.book[key] >= 0) opening = book.names[book.book[key]];
@@ -147,9 +156,9 @@ export function analyzeGame(game, results, book, tuning = {}) {
     }
 
     if (cls !== 'book' && !isBest) {
-      // Dejarse dar un mate forzado cuando todavía había partida
+      // Allowing a forced mate when the game was still alive
       if (!mates(before.score, opp) && mates(after.score, opp) && wb >= 2) cls = atLeast(cls, 'mistake');
-      // Ya recibía mate, pero acelera el mate del rival hasta dejarlo inminente (3 jugadas o menos)
+      // Already getting mated, but speeds up the opponent's mate until it is imminent (3 moves or fewer)
       if (mates(before.score, opp) && mates(after.score, opp) && mateDist(after.score) <= 3) {
         const shrink = mateDist(before.score) - mateDist(after.score);
         if (shrink >= 4) cls = atLeast(cls, 'mistake');
@@ -157,8 +166,8 @@ export function analyzeGame(game, results, book, tuning = {}) {
       }
     }
 
-    // Omisión: quien va mejor no aprovecha un regalo del rival, o deja escapar un mate corto
-    // (o lo alarga mucho: con la mejor jugada el mate en N pasa a ser en N-1)
+    // Miss: the better side does not take an opponent's gift, or lets a short mate slip away
+    // (or makes it much longer: with the best move, mate in N becomes mate in N-1)
     const prev = info[i - 1];
     const missedShortMate = !isBest && mates(before.score, c) && mateDist(before.score) <= 4 &&
       (!mates(after.score, c) || mateDist(after.score) >= mateDist(before.score) + 3);
@@ -167,7 +176,7 @@ export function analyzeGame(game, results, book, tuning = {}) {
       cls = 'miss';
     }
 
-    // Genial: la única jugada buena (la segunda mejor era mucho peor), sin contar recapturas obvias
+    // Great: the only good move (the second best was much worse), not counting obvious recaptures
     if (isBest && before.second) {
       const gap = wb - moverWin(before.second, c);
       const prevMove = moves[i - 1];
@@ -175,7 +184,7 @@ export function analyzeGame(game, results, book, tuning = {}) {
       if (gap >= T.greatGap && !recapture && wa < 97) cls = 'great';
     }
 
-    // Brillante: un sacrificio correcto, sin estar ya ganando de sobra ni quedar perdido
+    // Brilliant: a sound sacrifice, without already being far ahead or ending up lost
     if ((isBest || loss < 2) && cls !== 'book' && wb < 90 && wa >= 45 && isSacrifice(fenBefore, m.fen, after.pv || [], c)) {
       cls = 'brilliant';
     }
@@ -186,8 +195,8 @@ export function analyzeGame(game, results, book, tuning = {}) {
   return { info, accuracy: gameAccuracy(moves, results, T, game.ratings), opening };
 }
 
-// Precisión de la partida: promedio de la precisión de cada jugada (o al estilo Lichess, media
-// ponderada por volatilidad + media armónica, según TUNING.accAgg).
+// Game accuracy: average of each move's accuracy (or, Lichess style, a volatility-weighted mean
+// plus a harmonic mean, depending on TUNING.accAgg).
 export function gameAccuracy(moves, results, T, ratings = {}) {
   const decay = { w: T.accDecay, b: T.accDecay };
   for (const c of ['w', 'b']) if (ratings[c] > 0) decay[c] *= Math.exp(T.accDecayElo * (1500 - ratings[c]) / 1000);

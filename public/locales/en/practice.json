@@ -1,1 +1,21 @@
-{}
+{
+  "hint": {
+    "mate": "There is mate in {n}. Start with the moves that give check.",
+    "material": "You can win material: look for an undefended piece of your opponent's or a capture that works.",
+    "fork": "There is a fork: one of your pieces can attack two things at once.",
+    "save": "One of your pieces is under attack: move it to safety.",
+    "defend": "Your opponent threatens mate: find the defense."
+  },
+  "judge": {
+    "unchecked": "The move could not be checked.",
+    "slowerMate": "There is still mate, but it takes longer (in {moves} instead of {n}). There is a faster one.",
+    "noMateStillWinning": "With that move you are still winning, but there is no mate anymore.",
+    "noMate": "With that move there is no mate anymore ({advantage}).",
+    "allowsMate": "With that move your opponent can mate you.",
+    "worse": "With that move: {played} ({playedScore}). With the best: {best} ({bestScore})."
+  },
+  "score": {
+    "mateFor": "mate for you",
+    "mateAgainst": "mate against you"
+  }
+}

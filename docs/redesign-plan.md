@@ -11,7 +11,7 @@ References use the same notation as `design.md`: *[A7.1]* is item 1 of section 7
 | Phase | Goal | Size | Suggested version | Status |
 |---|---|---|---|---|
 | 0 | Fix the audit's defects and accessibility failures | S–M | 1.8.3 | **Done** |
-| 1 | English codebase and i18n: code in English, interface in English or Spanish | L | 1.9.0 | Next |
+| 1 | English codebase and i18n: code in English, interface in English or Spanish | L | 1.9.0 | **Done** |
 | 2 | Tokens and visual base: same look, no loose values, light theme prepared | L | 1.10.0 | |
 | 3 | Layout, navigation and Settings: full Settings page, blue board, themes, narrow window, keyboard, undo | L | 1.11.0 | |
 | 4 | Guided review of both players' key moments | M–L | 1.12.0 | |
@@ -93,6 +93,13 @@ This is the "evolve, don't revolutionize" rule (Guide, rule 8; GUIA.md › *Los 
 ---
 
 ## Phase 1 · English codebase and i18n
+
+**Status:** implemented in 1.9.0. Notes on what differs from the plan below:
+- Catalogs are split by area (`public/locales/{en,es}/{common,app,chess,practice,explain,server}.json`) so several parts could be translated in parallel; keys are "<area>.<path>".
+- Opening names stay as in the Lichess database (English) in both languages for now.
+- First start of 1.9.0: people with saved games keep Spanish; fresh installs start in English (`settings.json` in the data folder).
+- `explainMove` also returns `betterKind` (a language-independent code), which Practice uses to classify exercises.
+- Verified on a copy of real 1.8.x data: folders renamed, all games open, practice progress kept, Spanish kept.
 
 **Goal:** the whole project is in English, and the interface can be shown in English (default) or Spanish. For the user the visible change is the language; nothing moves and nothing is lost.
 

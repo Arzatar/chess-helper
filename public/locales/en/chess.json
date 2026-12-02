@@ -18,5 +18,64 @@
       "you": "you are winning",
       "opponent": "you are losing"
     }
+  },
+  "class": {
+    "brilliant": { "label": "Brilliant", "verb": "is brilliant" },
+    "great": { "label": "Great", "verb": "is great (the only good move)" },
+    "best": { "label": "Best", "verb": "is the best move" },
+    "excellent": { "label": "Excellent", "verb": "is excellent" },
+    "good": { "label": "Good", "verb": "is good" },
+    "book": { "label": "Book", "verb": "is opening theory" },
+    "inaccuracy": { "label": "Inaccuracy", "verb": "is an inaccuracy" },
+    "mistake": { "label": "Mistake", "verb": "is a mistake" },
+    "miss": { "label": "Miss", "verb": "is a miss" },
+    "blunder": { "label": "Blunder", "verb": "is a blunder" }
+  },
+  "bot": {
+    "max": "max"
+  },
+  "game": {
+    "customPosition": "Custom position",
+    "versus": "{white} vs {black}"
+  },
+  "clock": {
+    "seconds": "{seconds} s",
+    "pressure": {
+      "low": "low on time",
+      "critical": "time trouble"
+    }
+  },
+  "pieceCount": {
+    "q": { "one": "{count} queen", "other": "{count} queens" },
+    "r": { "one": "{count} rook", "other": "{count} rooks" },
+    "b": { "one": "{count} bishop", "other": "{count} bishops" },
+    "n": { "one": "{count} knight", "other": "{count} knights" },
+    "p": { "one": "{count} pawn", "other": "{count} pawns" }
+  },
+  "position": {
+    "missingKing": {
+      "w": "The white king is missing.",
+      "b": "The black king is missing."
+    },
+    "extraKing": {
+      "w": "There is more than one white king.",
+      "b": "There is more than one black king."
+    },
+    "pawnsOnEdge": "There are pawns on the first or last rank.",
+    "tooManyPawns": {
+      "w": "White has {count} pawns; the maximum is 8.",
+      "b": "Black has {count} pawns; the maximum is 8."
+    },
+    "tooManyPieces": {
+      "w": "White has too many pieces for Stockfish ({pieces}): they use {used} of 8 extra pieces. Stockfish only accepts what could come from promoting pawns: besides 1 queen, 2 rooks, 2 bishops and 2 knights, each side can have up to 8 more pieces, and each pawn on the board takes one away (for example, king and 9 queens).",
+      "b": "Black has too many pieces for Stockfish ({pieces}): they use {used} of 8 extra pieces. Stockfish only accepts what could come from promoting pawns: besides 1 queen, 2 rooks, 2 bishops and 2 knights, each side can have up to 8 more pieces, and each pawn on the board takes one away (for example, king and 9 queens)."
+    },
+    "checkNotToMove": {
+      "w": "The black king is in check, but it is White's turn to move.",
+      "b": "The white king is in check, but it is Black's turn to move."
+    },
+    "checkmate": "The position is already checkmate.",
+    "gameOver": "The game is already over in this position (stalemate or draw).",
+    "invalid": "Invalid position: {error}"
   }
 }

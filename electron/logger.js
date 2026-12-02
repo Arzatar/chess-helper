@@ -1,6 +1,6 @@
-// Registro en archivo para la app de escritorio: no hay consola visible, así que todo lo que el
-// servidor y la app imprimen (console.log/error) también queda en
-// %APPDATA%\Chess Helper\logs\chess-helper.log. La sesión anterior se conserva como .old.log.
+// File log for the desktop app: there is no visible console, so everything the server and the app
+// print (console.log/error) also goes to %APPDATA%\Chess Helper\logs\chess-helper.log.
+// The previous session is kept as .old.log.
 import { appendFileSync, existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { format } from 'node:util';
@@ -13,9 +13,9 @@ export function initLog(userDataDir) {
     mkdirSync(dir, { recursive: true });
     file = join(dir, 'chess-helper.log');
     if (existsSync(file) && statSync(file).size > 0) renameSync(file, join(dir, 'chess-helper.old.log'));
-    writeFileSync(file, `--- sesión iniciada ${new Date().toISOString()} ---\n`);
+    writeFileSync(file, `--- session started ${new Date().toISOString()} ---\n`);
   } catch {
-    file = null; // registrar nunca debe impedir que la app funcione
+    file = null; // logging must never stop the app from working
   }
   for (const level of ['log', 'warn', 'error']) {
     const original = console[level].bind(console);
@@ -31,5 +31,5 @@ export function log(...parts) {
   if (!file) return;
   try {
     appendFileSync(file, `[${new Date().toISOString()}] ${parts.filter(Boolean).join(' ')}\n`);
-  } catch { /* ídem */ }
+  } catch { /* same */ }
 }

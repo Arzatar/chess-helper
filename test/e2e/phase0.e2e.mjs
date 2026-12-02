@@ -1,8 +1,9 @@
 // Phase 0 of the redesign plan (docs): contrast, graph, keyboard, errors, imported players, numbers.
-export default async ({ app, page, ok, sleep, seed, text, visible }) => {
+export default async ({ app, page, ok, sleep, seed, text, visible, lang, tr, pattern, decimalSep }) => {
   const game = await seed('p6', { mine: 'w' });
   await page.goto(app.base, { waitUntil: 'networkidle0' });
   await sleep(800);
+  ok(await page.evaluate(() => document.documentElement.lang) === lang, `the page is in ${lang}`);
 
   // Nothing inside the closed history panel can take the keyboard focus
   let inside = 0;
@@ -18,6 +19,7 @@ export default async ({ app, page, ok, sleep, seed, text, visible }) => {
   await sleep(400);
   ok(await page.$eval('#historyPanel', e => e.classList.contains('open')), 'H opens the history');
   ok(await page.$eval('#historySearch', e => e.value) === '', 'and does not type "h" into the search box');
+  ok(await page.$eval('#historySearch', e => e.placeholder) === tr('app.history.search'), 'the search box has its hint');
   await page.keyboard.press('Escape');
   await sleep(300);
   ok(!(await page.$eval('#historyPanel', e => e.classList.contains('open'))), 'Esc closes it even with the focus in the search box');
@@ -34,9 +36,10 @@ export default async ({ app, page, ok, sleep, seed, text, visible }) => {
   await sleep(1000);
   ok(await page.$eval('#moveList', e => e.querySelectorAll('[data-ply]').length) === game.moves.length, 'Enter opens it');
 
-  // Imported game: real players instead of "Tú / Tú"
-  ok(await visible('#importedInfo') && /con blancas contra .* con negras/.test(await text('#importedInfo')), `imported players shown ("${await text('#importedInfo')}")`);
-  ok(!(await page.$eval('#sideW', e => e.offsetParent !== null)), 'no "Tú" selectors for an imported game');
+  // Imported game: the real players instead of side selectors
+  const info = await text('#importedInfo');
+  ok(await visible('#importedInfo') && pattern('app.players.imported', { white: '.+', black: '.+' }).test(info), `imported players shown ("${info}")`);
+  ok(!(await page.$eval('#sideW', e => e.offsetParent !== null)), 'no side selectors for an imported game');
 
   // The evaluation graph is visible at the usual window sizes
   for (const [w, h] of [[1600, 1000], [1280, 800]]) {
@@ -47,9 +50,9 @@ export default async ({ app, page, ok, sleep, seed, text, visible }) => {
   }
   await page.setViewport({ width: 1600, height: 1000 });
 
-  // Numbers: comma decimals; accuracy in the summary
+  // Numbers follow the language: accuracy in the summary
   const acc = await page.$eval('.acc-box.white', e => e.textContent.trim());
-  ok(/^\d+,\d$/.test(acc), `accuracy uses a comma ("${acc}")`);
+  ok(new RegExp(`^\\d+\\${decimalSep(lang)}\\d$`).test(acc), `accuracy uses the language's decimal separator ("${acc}")`);
 
   // Contrast: dark text on the green primary button
   const color = await page.$eval('#btnImport', e => getComputedStyle(e).color);
@@ -57,7 +60,7 @@ export default async ({ app, page, ok, sleep, seed, text, visible }) => {
 
   // Every button that is only an icon has a name for screen readers
   const unnamed = await page.$$eval('button', bs => bs
-    .filter(b => b.offsetParent !== null && !/[a-záéíóúñ]{3}/i.test(b.textContent) && !b.getAttribute('aria-label'))
+    .filter(b => b.offsetParent !== null && !/\p{L}{3}/u.test(b.textContent) && !b.getAttribute('aria-label'))
     .map(b => b.id || b.className || b.textContent.trim()));
   ok(!unnamed.length, `icon-only buttons have aria-label${unnamed.length ? ` (missing: ${unnamed.join(', ')})` : ''}`);
   ok(!!(await page.$('[aria-live]')), 'there is an aria-live region for messages');
@@ -66,11 +69,11 @@ export default async ({ app, page, ok, sleep, seed, text, visible }) => {
   await page.click('#btnImport');
   await sleep(300);
   await page.evaluate(() => document.querySelector('#importTabs [data-src="pgn"]').click());
-  await page.$eval('#pgnInput', e => { e.value = 'esto no es una partida'; e.dispatchEvent(new Event('input')); });
+  await page.$eval('#pgnInput', e => { e.value = 'this is not a game'; e.dispatchEvent(new Event('input')); });
   await page.click('#btnLoadPgn');
   await sleep(500);
   ok(await page.$eval('#importDialog', d => d.open), 'invalid PGN: the dialog stays open');
-  ok(await visible('#pgnError') && /no es un PGN/.test(await text('#pgnError')), `and the error is shown under the box ("${(await text('#pgnError')).slice(0, 50)}…")`);
+  ok(await visible('#pgnError') && await text('#pgnError') === tr('app.import.invalid'), `and the error is shown under the box ("${(await text('#pgnError')).slice(0, 50)}…")`);
   ok(!(await visible('#toast')), 'and no toast is used for it');
   await page.keyboard.press('Escape');
 
@@ -78,4 +81,5 @@ export default async ({ app, page, ok, sleep, seed, text, visible }) => {
   await page.click('[data-view="new"]');
   await sleep(400);
   ok(await page.$eval('#pieceBudget', e => e.textContent.trim()) === '', 'editor counter hidden for the starting position');
+  ok(await text('#editProblems') === tr('app.editor.playable'), 'the starting position can be played');
 };

@@ -1,1 +1,21 @@
-{}
+{
+  "user-not-found": "Usuario no encontrado en {site}. Revisa cómo está escrito (sin @) y que elegiste el sitio correcto.",
+  "site-error": "{site} no responde en este momento. Inténtalo de nuevo en unos minutos.",
+  "network": "No se pudo conectar con {site}. Revisa tu conexión a internet e inténtalo de nuevo.",
+  "invalid-id": "Identificador de partida inválido.",
+  "incomplete-game": "Partida incompleta: no se pudo guardar.",
+  "id-mismatch": "El id no coincide.",
+  "not-found": "No existe esa partida. Puede que se haya borrado.",
+  "invalid-data": "Datos inválidos.",
+  "save-failed": "No se pudo guardar. Revisa que el disco no esté lleno e inténtalo de nuevo.",
+  "internal": "Algo falló en la app. Si vuelve a pasar, abre la carpeta de registros desde ? (Ayuda).",
+  "engine-error": "El motor no pudo terminar ese análisis. Inténtalo de nuevo.",
+  "engine-crashed": "Stockfish se cerró inesperadamente (código {exitCode}).",
+  "engine-missing": "No se encontró Stockfish en {path}. Reinstala la app (en desarrollo: ejecuta npm run setup).",
+  "port-in-use": "El puerto {port} ya está en uso: probablemente la app ya está abierta en otra ventana.",
+  "electron": {
+    "fatalTitle": "Chess Helper no pudo continuar",
+    "startFailed": "No se pudo iniciar el motor de análisis: {detail}",
+    "logLocation": "El registro está en:\n{dir}"
+  }
+}

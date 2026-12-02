@@ -1,6 +1,7 @@
 // Shared helpers for the end-to-end (browser) tests: a real server with temporary data, a headless
-// Chrome page, saved games seeded from the reference fixtures, and small utilities.
-import { mkdtemp, rm, readFile } from 'node:fs/promises';
+// Chrome page, saved games seeded from the reference fixtures, the interface texts of each
+// language (read from the catalogs, never written here), and small utilities.
+import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Chess } from 'chess.js';
@@ -9,14 +10,19 @@ import { startServer } from '../../server/server.js';
 import { createHistory } from '../../server/history.js';
 import { createGame, recordAnalysis, positions, withSummary, replay, analysisResults } from '../../public/js/game.js';
 import { analyzeGame } from '../../public/js/eval.js';
+import { t, lookup, intlLocale } from '../../public/js/i18n.js';
 
 const FIXTURES = new URL('../fixtures/', import.meta.url);
 export const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-/** Starts the app server on a free port with an empty temporary data folder. */
-export async function startApp() {
+/**
+ * Starts the app server on a free port with an empty temporary data folder. With `language`, the
+ * settings file is written before the page loads, so the app starts in that language.
+ */
+export async function startApp({ language = null } = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), 'chess-helper-e2e-'));
+  if (language) await writeFile(join(dataDir, 'settings.json'), JSON.stringify({ language }));
   const srv = await startServer({ port: 0, dataDir, hash: 64, maxCpu: 0.25 });
   return {
     base: srv.url,
@@ -74,3 +80,39 @@ export function checker(suite) {
 
 export const text = (page, sel) => page.$eval(sel, e => e.innerText.replace(/\s+/g, ' ').trim());
 export const visible = (page, sel) => page.$eval(sel, e => !e.classList.contains('hidden') && getComputedStyle(e).display !== 'none').catch(() => false);
+
+// ---------------------------------------------------------------- Interface texts by language
+const stripTags = s => s.replace(/<[^>]+>/g, '');
+
+/** The text a key shows in `lang`, without HTML tags (as innerText reads it). */
+export const textIn = lang => (key, values = {}) => stripTags(t(key, values, lang));
+
+/**
+ * A RegExp that matches the text of `key` in `lang`. Each placeholder becomes the regex source
+ * given in `values` (numbers match literally) or ".+?" when it is not given.
+ */
+export function textPattern(lang, key, values = {}, { anchored = false } = {}) {
+  let entry = lookup(key, lang);
+  if (entry && typeof entry === 'object') entry = entry[new Intl.PluralRules(intlLocale(lang)).select(Number(values.count ?? 0))] ?? entry.other;
+  if (typeof entry !== 'string') throw new Error(`No text for ${key} in ${lang}`);
+  const source = stripTags(entry).split(/(\{\w+\})/).map(part => {
+    const name = part.match(/^\{(\w+)\}$/)?.[1];
+    if (!name) return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const v = values[name];
+    return v === undefined ? '.+?' : typeof v === 'number' ? String(v) : v;
+  }).join('');
+  return new RegExp(anchored ? `^${source}$` : source);
+}
+
+/** Decimal separator of a language ("." / ","). */
+export const decimalSep = lang => new Intl.NumberFormat(intlLocale(lang)).format(1.5).replace(/\d/g, '');
+
+/** Changes the language from the Settings dialog (Ctrl+,), as a person would, and closes it. */
+export async function switchLanguage(page, lang) {
+  await page.keyboard.down('Control'); await page.keyboard.press(','); await page.keyboard.up('Control');
+  await sleep(300);
+  await page.click(`#settingsDialog input[value="${lang}"]`);
+  await sleep(500);
+  await page.keyboard.press('Escape');
+  await sleep(200);
+}

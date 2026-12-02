@@ -1,4 +1,4 @@
-// Historial de partidas (server/historial.js) y su API REST, en una carpeta temporal.
+// Game history (server/history.js) and its REST API, in a temporary folder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile, readdir } from 'node:fs/promises';
@@ -11,12 +11,12 @@ import {
 } from '../public/js/game.js';
 
 const tempHistory = async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'chess-helper-historial-'));
+  const dir = await mkdtemp(join(tmpdir(), 'chess-helper-history-'));
   return { history: createHistory(dir), dir, cleanup: () => rm(dir, { recursive: true, force: true }) };
 };
 const saved = g => withSummary(g);
 
-test('guardar dos veces la misma partida deja una sola', async () => {
+test('saving the same game twice keeps a single one', async () => {
   const { history, dir, cleanup } = await tempHistory();
   try {
     let g = createGame();
@@ -26,11 +26,11 @@ test('guardar dos veces la misma partida deja una sola', async () => {
     const list = await history.list();
     assert.equal(list.length, 1);
     assert.equal(list[0].moves, 1);
-    assert.equal((await readdir(dir)).length, 1, 'sin archivos temporales sueltos');
+    assert.equal((await readdir(dir)).length, 1, 'no stray temporary files');
   } finally { await cleanup(); }
 });
 
-test('la lista va de la más reciente a la más antigua y se puede borrar', async () => {
+test('the list goes from newest to oldest and games can be deleted', async () => {
   const { history, cleanup } = await tempHistory();
   try {
     const a = createGame({ now: 1000, id: 'aaaaaa-1' });
@@ -44,30 +44,31 @@ test('la lista va de la más reciente a la más antigua y se puede borrar', asyn
   } finally { await cleanup(); }
 });
 
-test('un archivo dañado no rompe la lista', async () => {
+test('a damaged file does not break the list', async () => {
   const { history, dir, cleanup } = await tempHistory();
   const original = console.error;
   console.error = () => {};
   try {
-    await history.save(saved(createGame({ id: 'buena1-x' })));
-    await writeFile(join(dir, 'rota99-y.json'), '{ esto no es json');
-    assert.deepEqual((await history.list()).map(e => e.id), ['buena1-x']);
+    await history.save(saved(createGame({ id: 'good01-x' })));
+    await writeFile(join(dir, 'broken-y.json'), '{ this is not json');
+    assert.deepEqual((await history.list()).map(e => e.id), ['good01-x']);
   } finally { console.error = original; await cleanup(); }
 });
 
-test('identificadores que podrían salirse de la carpeta se rechazan', async () => {
+test('ids that could escape the folder are rejected', async () => {
   const { history, cleanup } = await tempHistory();
   try {
-    for (const id of ['../afuera', 'AB', 'con espacio', 'x/../../y']) {
-      await assert.rejects(history.save({ ...createGame(), id }), /inválido/, id);
-      await assert.rejects(history.get(id), /inválido/, id);
+    const invalidId = err => err.code === 'invalid-id' && err.status === 400;
+    for (const id of ['../outside', 'AB', 'with space', 'x/../../y']) {
+      await assert.rejects(history.save({ ...createGame(), id }), invalidId, id);
+      await assert.rejects(history.get(id), invalidId, id);
     }
   } finally { await cleanup(); }
 });
 
-// El caso que pidió el usuario: empezar con un bot, cambiarlo a mitad, seguir jugando y analizar
-// varias veces; en el historial debe quedar UNA partida con todo.
-test('flujo completo: cambio de bot y análisis repetidos sin duplicar la partida', async () => {
+// The case the user asked for: start against a bot, change it halfway, keep playing and analyze
+// several times; the history must hold ONE game with everything.
+test('full flow: changing the bot and analyzing again does not duplicate the game', async () => {
   const { history, cleanup } = await tempHistory();
   try {
     const bruno = botSide({ name: 'Bruno', elo: 1000 });
@@ -86,8 +87,8 @@ test('flujo completo: cambio de bot y análisis repetidos sin duplicar la partid
     analyze(); await autosave();
 
     const list = await history.list();
-    assert.equal(list.length, 1, 'una sola partida en el historial');
-    assert.equal(pending, 2, 'el segundo análisis solo procesó las jugadas nuevas');
+    assert.equal(list.length, 1, 'a single game in the history');
+    assert.equal(pending, 2, 'the second analysis only processed the new moves');
     const back = parseGame(await history.get(g.id));
     assert.equal(back.moves.length, 6);
     assert.equal(back.sides.b.bot.name, 'Clara');
@@ -96,7 +97,7 @@ test('flujo completo: cambio de bot y análisis repetidos sin duplicar la partid
   } finally { await cleanup(); }
 });
 
-test('API REST: listar, leer, guardar y borrar', async () => {
+test('REST API: list, read, save and delete; errors are codes', async () => {
   const { history, cleanup } = await tempHistory();
   const app = express();
   app.use('/api/games', historyRouter(history));
@@ -108,11 +109,21 @@ test('API REST: listar, leer, guardar y borrar', async () => {
     assert.equal(put.status, 200);
     const list = await (await fetch(base)).json();
     assert.equal(list.length, 1);
-    assert.equal(list[0].title, 'Tú vs Tú');
+    assert.equal(list[0].title, g.summary.title, 'the list shows the saved summary');
     assert.deepEqual(await (await fetch(`${base}/${g.id}`)).json(), g);
-    const mismatch = await fetch(`${base}/otro-id-1`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(g) });
+    const put2 = (id, body) => fetch(`${base}/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const mismatch = await put2('other-id-1', g);
     assert.equal(mismatch.status, 400);
-    assert.equal((await fetch(`${base}/no-existe-1`)).status, 404);
+    assert.equal((await mismatch.json()).error, 'id-mismatch');
+    const missing = await fetch(`${base}/no-such-game-1`);
+    assert.equal(missing.status, 404);
+    assert.equal((await missing.json()).error, 'not-found');
+    const badId = await fetch(`${base}/BAD`);
+    assert.equal(badId.status, 400);
+    assert.equal((await badId.json()).error, 'invalid-id');
+    const incomplete = await put2('half-game-1', { id: 'half-game-1' });
+    assert.equal(incomplete.status, 400);
+    assert.equal((await incomplete.json()).error, 'incomplete-game');
     assert.equal((await fetch(`${base}/${g.id}`, { method: 'DELETE' })).status, 200);
     assert.deepEqual(await (await fetch(base)).json(), []);
   } finally {
@@ -121,7 +132,7 @@ test('API REST: listar, leer, guardar y borrar', async () => {
   }
 });
 
-test('si Windows bloquea el archivo un momento al guardar, se reintenta', async () => {
+test('if Windows locks the file for a moment while saving, it retries', async () => {
   const { dir, cleanup } = await tempHistory();
   try {
     const from = join(dir, 'a.tmp'), to = join(dir, 'a.json');
@@ -130,7 +141,7 @@ test('si Windows bloquea el archivo un momento al guardar, se reintenta', async 
     const flaky = async () => { if (++calls < 3) throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); };
     await replaceFile(from, to, { rename: flaky });
     assert.equal(calls, 3);
-    // Si sigue bloqueado, falla sin dejar el temporal suelto
+    // If it stays locked, it fails without leaving the temporary file behind
     const stuck = async () => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); };
     await assert.rejects(replaceFile(from, to, { rename: stuck, tries: 2 }), /EPERM/);
     assert.deepEqual(await readdir(dir), []);

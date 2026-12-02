@@ -1,12 +1,12 @@
-// En Windows 11, los procesos en segundo plano sin ventana (como Stockfish) quedan confinados a los
-// núcleos de eficiencia por la regulación de energía (EcoQoS), aunque la CPU esté libre. Un proceso
-// auxiliar de PowerShell la desactiva para cada motor (sin permisos de administrador). La prioridad
-// baja y el tope de CPU del monitor de recursos siguen protegiendo a los demás programas.
+// On Windows 11, background processes without a window (like Stockfish) are confined to the
+// efficiency cores by power throttling (EcoQoS), even when the CPU is free. A helper PowerShell
+// process turns it off for each engine (no administrator rights needed). The low priority and the
+// resource governor's CPU cap keep protecting the other programs.
 import { spawn } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// En la app instalada el script se extrae fuera del .asar (asarUnpack), porque PowerShell no puede leerlo ahí
+// In the installed app the script is unpacked outside the .asar (asarUnpack), because PowerShell cannot read it there
 const script = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'no-throttling.ps1')
   .replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
 let helper = null;
@@ -14,7 +14,7 @@ let helper = null;
 function getHelper() {
   if (helper !== null || process.platform !== 'win32') return helper;
   try {
-    // Sin PSModulePath heredado: si el servidor se lanzó desde PowerShell 7, sus módulos rompen el 5.1
+    // Without the inherited PSModulePath: if the server was started from PowerShell 7, its modules break 5.1
     const env = { ...process.env };
     delete env.PSModulePath;
     helper = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Stdin'],
@@ -28,7 +28,7 @@ function getHelper() {
   return helper;
 }
 
-/** Pide a Windows que no regule la velocidad de este proceso (no hace nada en otros sistemas). */
+/** Asks Windows not to throttle this process's speed (does nothing on other systems). */
 export function disableThrottling(pid) {
   const h = getHelper();
   if (h && pid) h.stdin.write(`${pid}\n`);

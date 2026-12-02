@@ -1,6 +1,6 @@
-// Íconos propios de las categorías de jugadas: un círculo del color de la categoría con borde
-// definido y un símbolo blanco de trazo (sin emojis ni caracteres de fuente, para que se vean
-// iguales en cualquier PC). Se dibujan en una cuadrícula de 20×20.
+// The app's own move category icons: a circle in the category color with a defined border and a
+// white stroked symbol (no emojis or font characters, so they look the same on every PC). They
+// are drawn on a 20×20 grid.
 import { CLASSES } from './eval.js';
 
 const line = 'fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"';
@@ -31,7 +31,7 @@ function outline(glyph) {
     .replace(/#fff/g, OUTLINE);
 }
 
-/** SVG del ícono de una categoría (tamaño en píxeles; sin tamaño ocupa todo su contenedor). */
+/** SVG icon of a category (size in pixels; without a size it fills its container). */
 export function classIcon(cls, { size, x = 0, y = 0 } = {}) {
   const dims = size ? `x="${x}" y="${y}" width="${size}" height="${size}"` : 'width="100%" height="100%"';
   return `<svg ${dims} viewBox="0 0 20 20" aria-hidden="true">` +

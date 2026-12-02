@@ -1,15 +1,18 @@
-// Historial de partidas: un archivo JSON por partida en la carpeta de datos de la app
-// (en la app instalada: %APPDATA%\Chess Helper\partidas). Guardar es "crear o reemplazar" por id,
-// así una misma partida nunca queda repetida.
+// Game history: one JSON file per game in the app's data folder
+// (in the installed app: %APPDATA%\Chess Helper\games). Saving is "create or replace" by id,
+// so the same game is never stored twice.
+//
+// Errors sent to the page are { error: '<code>', detail?: '<English detail>' }: the code is stable
+// and the page shows its text from the catalogs (public/locales/<lang>/server.json).
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import express from 'express';
 
-// Solo letras minúsculas, números y guiones: el id se usa como nombre de archivo
+// Only lowercase letters, digits and hyphens: the id is used as a file name
 const ID = /^[a-z0-9][a-z0-9-]{5,63}$/;
 
-// En Windows, reemplazar un archivo que otro proceso (o la lista del historial) está leyendo en
-// ese instante falla con EPERM/EBUSY/EACCES; se reintenta unas veces antes de darse por vencido.
+// On Windows, replacing a file that another process (or the history list) is reading at that
+// moment fails with EPERM/EBUSY/EACCES; it is retried a few times before giving up.
 async function replaceFile(from, to, { tries = 10, rename: doRename = rename } = {}) {
   for (let i = 1; ; i++) {
     try {
@@ -25,9 +28,21 @@ async function replaceFile(from, to, { tries = 10, rename: doRename = rename } =
 }
 export { replaceFile };
 
+/** An error with an HTTP status and a stable code for the page (see the catalogs' server.json). */
+export function httpError(status, code, detail) {
+  return Object.assign(new Error(detail || code), { status, code, detail });
+}
+
+/** Sends an error as { error: code, detail? }. Unexpected errors become 'internal' with their message. */
+export function sendError(res, err) {
+  const code = err.code && err.status ? err.code : 'internal';
+  const detail = err.detail ?? (code === 'internal' ? err.message : undefined);
+  res.status(err.status || 500).json(detail ? { error: code, detail } : { error: code });
+}
+
 export function createHistory(dir) {
   const fileFor = id => {
-    if (typeof id !== 'string' || !ID.test(id)) throw Object.assign(new Error('Identificador de partida inválido'), { status: 400 });
+    if (typeof id !== 'string' || !ID.test(id)) throw httpError(400, 'invalid-id', `invalid game id: ${String(id).slice(0, 80)}`);
     return join(dir, `${id}.json`);
   };
   const ready = mkdir(dir, { recursive: true });
@@ -35,7 +50,7 @@ export function createHistory(dir) {
   return {
     dir,
 
-    /** Resúmenes de todas las partidas, de la más reciente a la más antigua. */
+    /** Summaries of every game, newest first. */
     async list() {
       await ready;
       const files = (await readdir(dir)).filter(f => f.endsWith('.json'));
@@ -44,7 +59,7 @@ export function createHistory(dir) {
           const g = JSON.parse(await readFile(join(dir, f), 'utf8'));
           return { id: g.id, createdAt: g.createdAt, updatedAt: g.updatedAt, ...(g.summary || {}) };
         } catch (err) {
-          console.error(`[historial] se omite ${f}: ${err.message}`); // un archivo dañado no rompe la lista
+          console.error(`[history] skipping ${f}: ${err.message}`); // a damaged file does not break the list
           return null;
         }
       }));
@@ -61,11 +76,11 @@ export function createHistory(dir) {
       }
     },
 
-    /** Crea o reemplaza la partida (escritura atómica: un corte a mitad no deja el archivo roto). */
+    /** Creates or replaces the game (atomic write: a power cut halfway does not leave a broken file). */
     async save(game) {
       await ready;
       if (!game || !Array.isArray(game.moves) || typeof game.startFen !== 'string') {
-        throw Object.assign(new Error('Partida incompleta'), { status: 400 });
+        throw httpError(400, 'incomplete-game', 'the game has no moves array or start position');
       }
       const file = fileFor(game.id);
       const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
@@ -80,7 +95,7 @@ export function createHistory(dir) {
   };
 }
 
-/** Rutas REST: GET /, GET /:id, PUT /:id, DELETE /:id. */
+/** REST routes: GET /, GET /:id, PUT /:id, DELETE /:id. */
 export function historyRouter(history) {
   const router = express.Router();
   router.use(express.json({ limit: '10mb' }));
@@ -88,17 +103,17 @@ export function historyRouter(history) {
     try {
       await fn(req, res);
     } catch (err) {
-      res.status(err.status || 500).json({ error: err.message });
+      sendError(res, err);
     }
   };
   router.get('/', handle(async (_req, res) => res.json(await history.list())));
   router.get('/:id', handle(async (req, res) => {
     const game = await history.get(req.params.id);
-    if (!game) return res.status(404).json({ error: 'No existe esa partida' });
+    if (!game) throw httpError(404, 'not-found', `no game with id ${req.params.id}`);
     res.json(game);
   }));
   router.put('/:id', handle(async (req, res) => {
-    if (req.body?.id !== req.params.id) return res.status(400).json({ error: 'El id no coincide' });
+    if (req.body?.id !== req.params.id) throw httpError(400, 'id-mismatch', 'the id in the URL and the id in the body differ');
     await history.save(req.body);
     res.json({ ok: true });
   }));
@@ -110,8 +125,8 @@ export function historyRouter(history) {
 }
 
 /**
- * Un objeto JSON guardado en un archivo (por ejemplo, el progreso de "Practicar"):
- * GET / lo devuelve ({} si todavía no existe) y PUT / lo reemplaza entero.
+ * A JSON object stored in a file (for example, the Practice progress or the settings):
+ * GET / returns it ({} if it does not exist yet) and PUT / replaces it whole.
  */
 export function jsonFileRouter(file) {
   const router = express.Router();
@@ -121,20 +136,24 @@ export function jsonFileRouter(file) {
       res.json(JSON.parse(await readFile(file, 'utf8')));
     } catch (err) {
       if (err.code === 'ENOENT') return res.json({});
-      console.error(`[datos] no se pudo leer ${file}: ${err.message}`);
-      res.json({}); // un archivo dañado no impide usar la app
+      console.error(`[data] could not read ${file}: ${err.message}`);
+      res.json({}); // a damaged file does not stop the app from working
     }
   });
   router.put('/', async (req, res) => {
     try {
-      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) return res.status(400).json({ error: 'Datos inválidos' });
+      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) throw httpError(400, 'invalid-data', 'the body must be a JSON object');
       await mkdir(dirname(file), { recursive: true });
       const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
       await writeFile(tmp, JSON.stringify(req.body));
       await replaceFile(tmp, file);
       res.json({ ok: true });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      if (!err.status) {
+        console.error(`[data] could not save ${file}: ${err.message}`);
+        err = httpError(500, 'save-failed', err.message);
+      }
+      sendError(res, err);
     }
   });
   return router;
