@@ -119,7 +119,7 @@ const S = {
   bot: { thinking: false, token: 0, hint: false, paused: false },
   setup: { w: 'human', b: 'bot:3', customElo: 1500, position: null }, // "Play" panel (position: the board set up)
   edit: null,            // board being edited: { board, turn, off (castling rights unticked), brush (piece to place | 'eraser' | null) }
-  history: { open: false, list: [], filter: '' },
+  history: { open: false, list: [], filter: '', loaded: false }, // loaded: the list came from the server at least once
   practice: { list: null, progress: null, group: 'all', cur: null, loading: false }, // Practice tab
   batch: null,           // analysis of several history games: { ids, index, done, total, depth, stopped, cancel }
 };
@@ -1101,6 +1101,7 @@ async function fetchHistory() {
   } catch {
     S.history.list = [];
   }
+  S.history.loaded = true;
   return S.history.list;
 }
 
@@ -1232,7 +1233,7 @@ function renderHistory() {
       ${byGame.get(e.id) ? `<button class="h-practice small" data-act="practice" data-icon="play" title="${esc(t('app.history.practiceTip'))}">${esc(t('app.history.exercises', { count: byGame.get(e.id).total, solved: byGame.get(e.id).solved }))}</button>` : ''}
     </div>`;
   }).join('')
-    : `<div class="history-empty">${esc(t(q ? 'app.history.noMatch' : 'app.history.empty'))}</div>`;
+    : `<div class="history-empty">${esc(t(!S.history.loaded ? 'app.history.loading' : q ? 'app.history.noMatch' : 'app.history.empty'))}</div>`;
 }
 
 function toggleHistory(open = !S.history.open) {
@@ -1477,6 +1478,7 @@ async function loadExercises() {
         console.error(`[practice] ${e.id}: ${err.message}`);
       }
       exerciseCache.set(key, list);
+      await new Promise(r => setTimeout(r)); // let the interface breathe between games
     }
     all.push(...list);
   }

@@ -234,7 +234,8 @@
       "one": "{count} exercise · solved: {solved}",
       "other": "{count} exercises · solved: {solved}"
     },
-    "practiceTip": "Practice only the exercises from this game"
+    "practiceTip": "Practice only the exercises from this game",
+    "loading": "Loading your history…"
   },
   "newGame": {
     "step": "Who plays each side?",

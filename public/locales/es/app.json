@@ -234,7 +234,8 @@
       "one": "{count} ejercicio · resueltos: {solved}",
       "other": "{count} ejercicios · resueltos: {solved}"
     },
-    "practiceTip": "Practicar solo los ejercicios de esta partida"
+    "practiceTip": "Practicar solo los ejercicios de esta partida",
+    "loading": "Cargando tu historial…"
   },
   "newGame": {
     "step": "¿Quién juega cada lado?",
