@@ -54,8 +54,8 @@ export default async ({ app, page, ok, sleep, seed, text, visible, lang, tr, pat
   const acc = await page.$eval('.acc-box.white', e => e.textContent.trim());
   ok(new RegExp(`^\\d+\\${decimalSep(lang)}\\d$`).test(acc), `accuracy uses the language's decimal separator ("${acc}")`);
 
-  // Contrast: dark text on the green primary button
-  const color = await page.$eval('#btnImport', e => getComputedStyle(e).color);
+  // Contrast: dark text on the green primary button (with the game analyzed it is "Review key moments")
+  const color = await page.$eval('#btnKeyReview', e => getComputedStyle(e).color);
   ok(color === 'rgb(16, 20, 12)', `primary button text is dark (${color})`);
 
   // Every button that is only an icon has a name for screen readers

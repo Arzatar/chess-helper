@@ -3,7 +3,8 @@
 import { setLanguage } from '../public/js/i18n.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatNumber, formatEval, formatEvalFor, advantageWords } from '../public/js/format.js';
+import { formatNumber, formatEval, formatEvalFor, advantageWords, evalLevel, evalLevelText } from '../public/js/format.js';
+import { openingName } from '../public/js/openings.js';
 import { formatScore } from '../public/js/eval.js';
 import { formatClock } from '../public/js/clock.js';
 
@@ -66,4 +67,30 @@ test('evaluations and words from the player\'s side', () => {
   assert.equal(advantageWords({ cp: 300 }, 'b'), 'el rival tiene ventaja clara');
   assert.equal(advantageWords({ cp: -900 }, 'b'), 'vas ganando');
   assert.equal(advantageWords({ mate: 1, win: 'w' }, 'b'), 'el rival tiene mate');
+});
+
+test('evaluation levels from the player\'s side (design.md §7.6)', () => {
+  assert.equal(evalLevel({ cp: 30 }, 'w'), 'equal');
+  assert.equal(evalLevel({ cp: 100 }, 'w'), 'slightlyBetter');
+  assert.equal(evalLevel({ cp: 100 }, 'b'), 'slightlyWorse');
+  assert.equal(evalLevel({ cp: -200 }, 'b'), 'clearlyBetter');
+  assert.equal(evalLevel({ cp: -1000 }, 'w'), 'losing');
+  assert.equal(evalLevel({ mate: 3, win: 'b' }, 'b'), 'mateFor');
+  assert.equal(evalLevel({ mate: -3, win: 'b' }, 'w'), 'mateAgainst');
+  setLanguage('es');
+  assert.equal(evalLevelText({ cp: -1000 }, 'w'), 'perdiendo');
+  setLanguage('en');
+  assert.equal(evalLevelText({ cp: 200 }, 'w'), 'clearly better');
+});
+
+test('opening names: no ECO code, translated in Spanish where known', () => {
+  setLanguage('en');
+  assert.equal(openingName('B90 Sicilian Defense: Najdorf Variation'), 'Sicilian Defense: Najdorf Variation');
+  setLanguage('es');
+  assert.equal(openingName('B90 Sicilian Defense: Najdorf Variation'), 'Defensa siciliana: variante Najdorf');
+  assert.equal(openingName('C65 Ruy Lopez: Berlin Defense'), 'Apertura española: defensa berlinesa');
+  assert.equal(openingName('A00 Kádas Opening'), 'Apertura Kádas');
+  assert.equal(openingName('A00 Global Opening'), 'Apertura Global');
+  assert.equal(openingName(''), '');
+  setLanguage('en');
 });

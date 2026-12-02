@@ -151,6 +151,7 @@
           <button id="btnResign" class="danger" data-icon="flag" data-i18n="app.players.resign">Resign</button>
           <button id="btnPause" data-icon="pause" data-i18n-title="app.players.pauseTip" title="Stop or continue the game between bots">Pause</button>
         </div>
+        <p class="bot-hint hidden" id="botHintText" role="status"></p>
       </div>
 
       <div class="card engine-card" id="engineCard">
@@ -189,6 +190,14 @@
           <div class="progress"><div class="bar"></div><span></span></div>
           <button class="small" id="btnReviewCancel" data-i18n="common.cancel" data-i18n-title="app.review.cancelTip" title="Stops the analysis; what is already analyzed stays saved">Cancel</button>
         </div>
+        <!-- Compact summary (design.md §5.2): accuracy, key moments and the way into the review -->
+        <div class="key-summary hidden" id="keySummary">
+          <div class="key-acc" id="keyAcc"></div>
+          <div class="opening" id="keyOpening"></div>
+          <button id="btnKeyReview" class="primary" data-icon="play" data-i18n-title="app.keyReview.buttonTip" title="Walks through the important moves of both players"></button>
+          <p class="key-breakdown" id="keyBreakdown"></p>
+          <button class="link-button" id="btnFullSummary" aria-controls="summaryCard" aria-expanded="false"></button>
+        </div>
       </div>
 
       <div class="notice info hidden mode-notice" id="modeNotice" role="status">
@@ -196,6 +205,19 @@
         <button class="small" id="btnModeNotice"></button>
       </div>
 
+      <!-- Guided review of key moments (design.md §5.3): takes the place of the comment -->
+      <section class="card key-review hidden" id="keyReviewCard" aria-labelledby="keyReviewHeading">
+        <div class="kr-head">
+          <h2 id="keyReviewHeading"></h2>
+          <button class="tertiary small" id="btnKeyExit" data-icon="x" data-i18n="app.keyReview.exit" data-i18n-title="app.keyReview.exitTip" title="Back to the game">Exit review</button>
+        </div>
+        <div class="chips" id="keyFilter" role="group" data-i18n-aria-label="app.keyReview.filterLabel" aria-label="Which moments to review">
+          <button data-filter="all" data-i18n="app.keyReview.filter.all">All</button>
+          <button data-filter="mine"></button>
+        </div>
+        <div class="kr-body" id="keyReviewBody" role="status" aria-live="polite"></div>
+        <div class="btn-row" id="keyReviewButtons"></div>
+      </section>
       <div class="card comment hidden" id="commentCard"></div>
       <div class="card graph-card hidden" id="graphCard"><svg id="graph" role="img" data-i18n-aria-label="app.graph.label" aria-label="Advantage chart: click to go to that move"></svg></div>
 

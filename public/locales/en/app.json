@@ -144,7 +144,8 @@
     "sideWTip": "Who plays White (it can be changed in the middle of a game)",
     "sideB": "Who plays Black",
     "sideBTip": "Who plays Black (it can be changed in the middle of a game)",
-    "finished": "{reason} · {result}",
+    "finished": "{score} · {result} ({reason})",
+    "finishedPlain": "{score} · {result}",
     "thinking": "{name} is thinking",
     "exploring": "Exploring a variation — \"Back to the game\" to continue",
     "earlier": "Viewing an earlier move — go to the end (↓) to continue",
@@ -247,6 +248,7 @@
     "goodWhy": "<b>{move}</b> {text}.",
     "bestWhy": "The best was <b>{move}</b>: {text}.",
     "bestWas": "The best was <b>{move}</b>",
+    "evalChange": { "theirs": "Your opponent goes from {from} to {to} ({score}).", "you": "You go from {from} to {to} ({score}).", "w": "White goes from {from} to {to} ({score}).", "b": "Black goes from {from} to {to} ({score})." },
     "showLine": "Show line"
   },
   "clock": {
@@ -581,5 +583,111 @@
     "offNow": "(off in Settings)",
     "note": "No shortcut works while you type in a text box. The single-key ones can be turned off in Settings › Accessibility.",
     "noteOff": "The single-key shortcuts are off (Settings › Accessibility)."
+  },
+  "keyReview": {
+    "button": {
+      "one": "Review {count} key moment",
+      "other": "Review key moments ({count})"
+    },
+    "buttonTip": "Walks through the important moves of both players: your mistakes (to retry them), your opponent's mistakes and the great moves",
+    "none": "No key moments in this game: nobody made a mistake and there were no great moves.",
+    "breakdownMine": "Your mistakes {mine} · Opponent's mistakes {theirs} · Great moves {great}",
+    "breakdownColors": "White's mistakes {w} · Black's mistakes {b} · Great moves {great}",
+    "seeFull": "See full summary",
+    "hideFull": "Hide full summary",
+    "heading": "Review · {n} of {total}",
+    "headingEnd": "Review",
+    "exit": "Exit review",
+    "exitTip": "Back to the game; you can come back to the review from the summary",
+    "filterLabel": "Which moments to review",
+    "filter": {
+      "all": "All",
+      "mine": "Only my mistakes",
+      "mistakes": "Only mistakes"
+    },
+    "noun": {
+      "mistake": "a mistake",
+      "miss": "a miss",
+      "blunder": "a blunder",
+      "brilliant": "a brilliant move",
+      "great": "a great move"
+    },
+    "played": {
+      "mine": "You played {move}: {noun}.",
+      "theirs": "Your opponent played {move}: {noun}.",
+      "w": "White played {move}: {noun}.",
+      "b": "Black played {move}: {noun}."
+    },
+    "greatWhy": {
+      "brilliant": "A good piece sacrifice: the engine agrees it pays off.",
+      "great": "It was the only good move: anything else gave away the advantage."
+    },
+    "shouldHave": "They should have played <b>{move}</b>.",
+    "shouldHaveWhy": "They should have played <b>{move}</b>: {text}.",
+    "notPunished": "You did not take advantage of it: your reply {move} was a miss.",
+    "notPunishedSide": "It was not punished: the reply {move} was a miss.",
+    "seeReply": "See that move",
+    "retry": "Retry",
+    "retryTip": "Go back to the position before the mistake and look for a better move",
+    "showBest": "Show best",
+    "next": "Next",
+    "nextTip": "Next key moment (Enter)",
+    "skip": "Skip",
+    "hint": "Hint",
+    "hintGeneric": "Look at checks, captures and threats first.",
+    "find": {
+      "w": "Find a better move for White.",
+      "b": "Find a better move for Black."
+    },
+    "checking": "Checking your move…",
+    "wrong": "You can do better. Try another move.",
+    "right": "Well played!",
+    "rightOther": "Well played! That move works too. The engine preferred <b>{move}</b>.",
+    "solution": "The best was <b>{move}</b>.",
+    "solutionWhy": "The best was <b>{move}</b>: {text}.",
+    "betterWhy": "<b>{move}</b> {text}.",
+    "left": "You left the review.",
+    "back": "Back to the review",
+    "endFound": {
+      "one": "Review finished: you found {found} of {count} mistake.",
+      "other": "Review finished: you found {found} of your {count} mistakes."
+    },
+    "endPlain": "Review finished.",
+    "endNone": "No key moments in this game.",
+    "repeat": "Repeat",
+    "practice": "Practice these mistakes",
+    "practiceTip": "Opens Practice with the exercises of this game",
+    "backToGame": "Back to the game",
+    "hiddenEngine": "The engine is hidden while you look for the move.",
+    "engineWaits": "The engine stays off while you look for the move.",
+    "show": {
+      "mate": "Show the mate",
+      "fork": "Show the fork",
+      "material": "Show how it wins",
+      "save": "Show how it saves the piece",
+      "defend": "Show the defense",
+      "resist": "Show line",
+      "line": "Show line"
+    }
+  },
+  "arrows": {
+    "bestAndThreat": "Green arrow: the best move · Red arrow: the reply that punishes it"
+  },
+  "reasonShort": {
+    "checkmate": "checkmate",
+    "resigned": "resignation",
+    "stalemate": "stalemate",
+    "insufficient-material": "insufficient material",
+    "repetition": "repetition",
+    "fifty-moves": "50-move rule",
+    "timeout": "on time",
+    "agreement": "agreement"
+  },
+  "botHint": {
+    "more": "Which piece?",
+    "show": "Show the move",
+    "piece": "Move the marked piece on <strong>{square}</strong>.",
+    "move": "The best move is <strong>{move}</strong>.",
+    "thinking": "Looking for a hint…"
   }
 }

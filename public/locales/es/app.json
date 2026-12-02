@@ -144,7 +144,8 @@
     "sideWTip": "Quién lleva las blancas (se puede cambiar a mitad de partida)",
     "sideB": "Quién lleva las negras",
     "sideBTip": "Quién lleva las negras (se puede cambiar a mitad de partida)",
-    "finished": "{reason} · {result}",
+    "finished": "{score} · {result} ({reason})",
+    "finishedPlain": "{score} · {result}",
     "thinking": "{name} está pensando",
     "exploring": "Explorando una variante — \"Volver a la partida\" para seguir",
     "earlier": "Viendo una jugada anterior — ve al final (↓) para seguir",
@@ -247,6 +248,7 @@
     "goodWhy": "<b>{move}</b> {text}.",
     "bestWhy": "La mejor era <b>{move}</b>: {text}.",
     "bestWas": "La mejor era <b>{move}</b>",
+    "evalChange": { "theirs": "Tu rival pasa de {from} a {to} ({score}).", "you": "Pasas de {from} a {to} ({score}).", "w": "Las blancas pasan de {from} a {to} ({score}).", "b": "Las negras pasan de {from} a {to} ({score})." },
     "showLine": "Ver línea"
   },
   "clock": {
@@ -581,5 +583,111 @@
     "offNow": "(apagado en Ajustes)",
     "note": "Ningún atajo funciona mientras escribes en un cuadro de texto. Los de una sola tecla se pueden apagar en Ajustes › Accesibilidad.",
     "noteOff": "Los atajos de una sola tecla están apagados (Ajustes › Accesibilidad)."
+  },
+  "keyReview": {
+    "button": {
+      "one": "Repasar {count} momento clave",
+      "other": "Repasar momentos clave ({count})"
+    },
+    "buttonTip": "Recorre las jugadas importantes de los dos jugadores: tus errores (para reintentarlos), los errores del rival y las jugadas geniales",
+    "none": "No hay momentos clave en esta partida: nadie cometió errores y no hubo jugadas geniales.",
+    "breakdownMine": "Tus errores {mine} · Errores del rival {theirs} · Jugadas geniales {great}",
+    "breakdownColors": "Errores de las blancas {w} · Errores de las negras {b} · Jugadas geniales {great}",
+    "seeFull": "Ver resumen completo",
+    "hideFull": "Ocultar resumen completo",
+    "heading": "Repaso · {n} de {total}",
+    "headingEnd": "Repaso",
+    "exit": "Salir del repaso",
+    "exitTip": "Vuelve a la partida; puedes volver al repaso desde el resumen",
+    "filterLabel": "Qué momentos repasar",
+    "filter": {
+      "all": "Todos",
+      "mine": "Solo mis errores",
+      "mistakes": "Solo errores"
+    },
+    "noun": {
+      "mistake": "un error",
+      "miss": "una omisión",
+      "blunder": "un error grave",
+      "brilliant": "una jugada brillante",
+      "great": "una jugada genial"
+    },
+    "played": {
+      "mine": "Jugaste {move}: {noun}.",
+      "theirs": "Tu rival jugó {move}: {noun}.",
+      "w": "Las blancas jugaron {move}: {noun}.",
+      "b": "Las negras jugaron {move}: {noun}."
+    },
+    "greatWhy": {
+      "brilliant": "Un buen sacrificio de pieza: el motor confirma que compensa.",
+      "great": "Era la única buena jugada: cualquier otra perdía la ventaja."
+    },
+    "shouldHave": "Debió jugar <b>{move}</b>.",
+    "shouldHaveWhy": "Debió jugar <b>{move}</b>: {text}.",
+    "notPunished": "No lo aprovechaste: tu respuesta {move} fue una omisión.",
+    "notPunishedSide": "No se castigó: la respuesta {move} fue una omisión.",
+    "seeReply": "Ver esa jugada",
+    "retry": "Reintentar",
+    "retryTip": "Vuelve a la posición antes del error y busca una jugada mejor",
+    "showBest": "Ver la mejor",
+    "next": "Siguiente",
+    "nextTip": "Siguiente momento clave (Intro)",
+    "skip": "Saltar",
+    "hint": "Pista",
+    "hintGeneric": "Mira primero los jaques, las capturas y las amenazas.",
+    "find": {
+      "w": "Busca una jugada mejor para las blancas.",
+      "b": "Busca una jugada mejor para las negras."
+    },
+    "checking": "Comprobando tu jugada…",
+    "wrong": "Puedes hacerlo mejor. Prueba otra jugada.",
+    "right": "¡Bien jugado!",
+    "rightOther": "¡Bien jugado! Esa jugada también sirve. El motor prefería <b>{move}</b>.",
+    "solution": "La mejor era <b>{move}</b>.",
+    "solutionWhy": "La mejor era <b>{move}</b>: {text}.",
+    "betterWhy": "<b>{move}</b> {text}.",
+    "left": "Saliste del repaso.",
+    "back": "Volver al repaso",
+    "endFound": {
+      "one": "Repaso terminado: encontraste {found} de {count} error.",
+      "other": "Repaso terminado: encontraste {found} de tus {count} errores."
+    },
+    "endPlain": "Repaso terminado.",
+    "endNone": "No hay momentos clave en esta partida.",
+    "repeat": "Repetir",
+    "practice": "Practicar estos errores",
+    "practiceTip": "Abre Práctica con los ejercicios de esta partida",
+    "backToGame": "Volver a la partida",
+    "hiddenEngine": "El motor está oculto mientras buscas la jugada.",
+    "engineWaits": "El motor sigue apagado mientras buscas la jugada.",
+    "show": {
+      "mate": "Ver el mate",
+      "fork": "Ver la horquilla",
+      "material": "Ver cómo gana",
+      "save": "Ver cómo salva la pieza",
+      "defend": "Ver la defensa",
+      "resist": "Ver la línea",
+      "line": "Ver la línea"
+    }
+  },
+  "arrows": {
+    "bestAndThreat": "Flecha verde: la mejor jugada · Flecha roja: la respuesta que lo castiga"
+  },
+  "reasonShort": {
+    "checkmate": "jaque mate",
+    "resigned": "abandono",
+    "stalemate": "rey ahogado",
+    "insufficient-material": "material insuficiente",
+    "repetition": "repetición",
+    "fifty-moves": "regla de las 50 jugadas",
+    "timeout": "por tiempo",
+    "agreement": "mutuo acuerdo"
+  },
+  "botHint": {
+    "more": "¿Qué pieza?",
+    "show": "Ver la jugada",
+    "piece": "Mueve la pieza marcada en <strong>{square}</strong>.",
+    "move": "La mejor jugada es <strong>{move}</strong>.",
+    "thinking": "Buscando una pista…"
   }
 }

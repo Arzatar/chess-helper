@@ -305,7 +305,7 @@ function whatItDoes({ fenBefore, uci, pv, color, score, played = null, compare =
  * Explanation of an analyzed move, in the interface language.
  * { fenBefore, uci, color, cls, before, after }: before/after = analysis results
  * ({ score, best, pv }) of the position before and after the move.
- * Returns { bad, better, betterKind } for mistakes and { good } for great moves: bad is a full
+ * Returns { bad, better, betterKind } for mistakes and { good, goodKind } for great moves: bad is a full
  * sentence; better and good start in lowercase and without a subject, to write
  * "The best was Nf6: captures…" or "Bxg5 captures…". betterKind says what the best move achieves
  * whatever the language: 'mate', 'fork', 'material', 'save', 'defend', 'resist', or null when
@@ -330,10 +330,23 @@ export function explainMove({ fenBefore, uci, color, cls, before, after }) {
       // After the move, mate is counted from the opponent's turn: add the move just made
       const score = isBest ? before.score
         : after.score?.mate != null ? { ...after.score, mate: mateIn(after.score) + 1 } : after.score;
-      return { good: finish(whatItDoes({ fenBefore, uci, pv, color, score, concreteOnly: true })?.text ?? null) };
+      const does = whatItDoes({ fenBefore, uci, pv, color, score, concreteOnly: true });
+      return { good: finish(does?.text ?? null), goodKind: does?.kind ?? null };
     }
   } catch {
     // a failing explanation must never break the analysis
   }
   return {};
+}
+
+/**
+ * What a move achieves, whatever the language ('mate', 'fork', 'material', or null when there is
+ * nothing concrete): for the first step of a hint, before the move is played.
+ */
+export function bestMoveKind({ fenBefore, uci, pv, color, score }) {
+  try {
+    return whatItDoes({ fenBefore, uci, pv, color, score, concreteOnly: true })?.kind ?? null;
+  } catch {
+    return null;
+  }
 }

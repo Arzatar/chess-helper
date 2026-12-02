@@ -71,6 +71,10 @@
   --cls-edge: rgba(0, 0, 0, .45);
   --cls-shine: rgba(255, 255, 255, .28);
   --cls-ring: transparent;             /* light theme only */
+  /* Board arrows (design.md §3.6), the same in both themes: best move, opponent's reply, your drawings */
+  --arrow-best: #15781b;
+  --arrow-threat: #882020;
+  --arrow-mine: #e68f00;
 
   /* Board colors, docs/design.md §4.1: the same in both themes. Blue is the default; the board in
      use is chosen with data-board on the root (Settings › Board) */
@@ -483,6 +487,49 @@ cg-board square.check { background: var(--board-check); }
   flex-shrink: 0;
   line-height: 0;
 }
+
+/* Compact summary (design.md §5.2): accuracy, opening, "Review key moments" and the breakdown */
+.key-summary { margin-top: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+.key-acc { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.key-acc .label { color: var(--muted); font: var(--text-caption) var(--font-ui); }
+.key-acc-side { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; }
+.key-acc-side .who { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.key-acc .acc-box { padding: 0 var(--space-2); border-radius: var(--radius-control); border: 1px solid var(--line); font-weight: 600; }
+.key-acc .acc-box.white { background: var(--side-white); color: var(--on-side-white); }
+.key-acc .acc-box.black { background: var(--side-black); color: var(--on-side-black); }
+.key-summary .opening { display: flex; align-items: center; gap: var(--space-2); color: var(--text-2); }
+.key-summary #btnKeyReview { align-self: flex-start; }
+.key-breakdown { margin: 0; color: var(--text-2); font: var(--text-caption) var(--font-ui); }
+
+/* Guided review (design.md §5.3): takes the place of the comment */
+.key-review { display: flex; flex-direction: column; gap: var(--space-2); }
+.kr-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.kr-head h2 { margin: 0; font: var(--text-body) var(--font-ui); font-weight: 600; }
+.kr-body { display: flex; flex-direction: column; gap: var(--space-2); }
+.kr-body p { margin: 0; }
+.kr-body .title { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+.kr-body .title .badge { width: 22px; height: 22px; }
+.kr-body .why { line-height: 1.45; padding-left: var(--space-2); border-left: 3px solid var(--line); }
+.kr-body .why.bad { border-left-color: var(--cls-blunder); }
+.kr-body .why.better, .kr-body .why.good { border-left-color: var(--cls-best); }
+.kr-task { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+.kr-checking { color: var(--text-2); }
+.kr-wrong::before { background-color: var(--error-text); }
+.kr-wrong .detail { color: var(--text-2); }
+.kr-right::before, .kr-end::before { background-color: var(--accent-text); }
+.kr-hint { color: var(--text-2); }
+.kr-hint::before { background-color: var(--warning); }
+.kr-missed { color: var(--text-2); display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+.eval-change { color: var(--text-2); }
+
+/* Legend when green and red arrows are on the board at once */
+.arrow-legend { display: flex; align-items: center; gap: var(--space-1); color: var(--muted); font: var(--text-caption) var(--font-ui); }
+.arrow-legend .sw { display: inline-block; width: 14px; height: 4px; border-radius: var(--radius-pill); }
+.arrow-legend .sw.best { background: var(--arrow-best); }
+.arrow-legend .sw.threat { background: var(--arrow-threat); margin-right: var(--space-1); }
+
+/* Hint against a bot, in steps */
+.bot-hint { margin: var(--space-2) 0 0; color: var(--text-2); }
 
 /* Move comment */
 .comment { display: flex; flex-direction: column; gap: var(--space-2); }

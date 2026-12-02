@@ -32,7 +32,7 @@ export default async ({ app, page, ok, sleep, seed, text, lang, other, textIn, t
     settingsLabel: document.querySelector('#btnSettings').getAttribute('aria-label'),
     knight: document.querySelector('#moveList .move[data-san^="N"] span').textContent.trim(),
     accuracy: document.querySelector('.acc-box.white').textContent.trim(),
-    accuracyLabel: document.querySelector('.summary-players .label').textContent.trim(),
+    accuracyLabel: document.querySelector('#keyAcc .label').textContent.trim(), // compact summary (Phase 4)
     status: document.querySelector('#playStatus').textContent.trim(),
   }));
   const expectScreen = async (l, when) => {

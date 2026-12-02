@@ -4,22 +4,25 @@ import { EngineClient } from './engine.js';
 import { winPct, formatScore, analyzeGame, CLASSES, CLASS_ORDER } from './eval.js';
 import { classIcon } from './icons.js';
 import { icon, kingIcon, installIcons } from './ui-icons.js';
-import { formatNumber, formatEval } from './format.js';
+import { formatNumber, formatEval, formatEvalFor, evalLevel, evalLevelText } from './format.js';
+import { openingName } from './openings.js';
 import { t, has, setLanguage, language, intlLocale, onLanguageChange, LANGUAGES } from './i18n.js';
 import { displaySan, displaySanInText } from './notation.js';
-import { explainMove } from './explain.js';
+import { explainMove, bestMoveKind } from './explain.js';
 import {
   createGame, addMove, undoMoves, setSide, setResult, setTitle, replay, fenAt, canOverwrite,
   recordAnalysis, pendingAnalysis, analysisResults, isFullyAnalyzed, withSummary, parseGame,
   defaultTitle, sideName, importKey, playedDate, endReason, botSide, HUMAN, START_FEN, gameClocks,
 } from './game.js';
 import { splitPgn, gameFromPgn, ownerOf, colorOf } from './import.js';
-import { exercisesFrom, dedupe, judge, KINDS, recordAttempt, countStatus, inGroup, pickNext, statusOf } from './practice.js';
+import { exercisesFrom, dedupe, judge, KINDS, kindOf, recordAttempt, countStatus, inGroup, pickNext, statusOf } from './practice.js';
+import * as Review from './review.js';
 import { parseTimeControl, moveTimes, clocksAt, formatClock, formatSpent, pressureLimits, pressureText } from './clock.js';
 import { possibleCastling, buildFen, positionProblems, parseFenParts, pieceBudget, MAX_EXTRA, START_BOARD } from './position.js';
 import * as Settings from './settings.js';
 
 const $ = id => document.getElementById(id);
+const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 installIcons(); // interface icons (data-icon attributes, king icons)
 
 // ---------------------------------------------------------------- Language and settings
@@ -148,12 +151,14 @@ const S = {
   engineOn: true,
   multipv: settings.multipv,
   liveDepth: settings.liveDepth || null, // null: no limit
-  bot: { thinking: false, token: 0, hint: false, paused: false },
+  bot: { thinking: false, token: 0, hint: 0, paused: false }, // hint: step of the hint (0 none, 1 what to look for, 2 which piece, 3 the move)
   setup: { w: 'human', b: 'bot:3', customElo: 1500, position: null }, // "Play" panel (position: the board set up)
   edit: null,            // board being edited: { board, turn, off (castling rights unticked), brush (piece to place | 'eraser' | null) }
   history: { open: false, list: [], filter: '', loaded: false }, // loaded: the list came from the server at least once
   practice: { list: null, progress: null, group: 'all', cur: null, loading: false }, // Practice tab
   batch: null,           // analysis of several history games: { ids, index, done, total, depth, stopped, cancel }
+  keys: null,            // guided review of key moments (review.js state) or null
+  fullSummary: false,    // the full summary (table by category) is open
 };
 
 // ---------------------------------------------------------------- Chess utilities
@@ -213,6 +218,12 @@ function gameOverText(c) {
 }
 
 const resultText = result => t(result === '1/2-1/2' ? 'app.result.draw' : result === '1-0' ? 'app.result.whiteWins' : 'app.result.blackWins');
+/** "0-1 · Black wins (resignation)" (design.md §7.7). */
+function resultWords(r) {
+  const reason = r.reason && has(`app.reasonShort.${r.reason}`) ? t(`app.reasonShort.${r.reason}`) : null;
+  const values = { score: r.result, result: resultText(r.result), reason };
+  return t(reason ? 'app.players.finished' : 'app.players.finishedPlain', values);
+}
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 const badge = cls => `<span class="badge" title="${esc(CLASSES[cls].label)}">${classIcon(cls)}</span>`;
@@ -282,6 +293,8 @@ const turnOf = fen => fen.split(' ')[1];
 
 // Position being viewed and the last move made to reach it.
 function current() {
+  const kb = keyBoardState();
+  if (kb) return { fen: kb.fen, last: null };
   const v = S.variation;
   if (v) return { fen: v.moves[v.ply - 1].fen, last: v.moves[v.ply - 1] };
   return { fen: mainFen(S.ply), last: mainMoves()[S.ply - 1] };
@@ -300,7 +313,17 @@ const cg = Chessground($('board'), {
   movable: { free: false, showDests: true, events: { after: onBoardMove } },
   premovable: { enabled: false },
   draggable: { showGhost: true },
-  drawable: { enabled: true, visible: true },
+  // Your drawings are orange, never green, so they are not confused with the best move; the app's
+  // arrows use their own brushes (design.md §3.6)
+  drawable: {
+    enabled: true,
+    visible: true,
+    brushes: {
+      green: { key: 'g', color: cssVar('--arrow-mine'), opacity: 1, lineWidth: 10 },
+      best: { key: 'best', color: cssVar('--arrow-best'), opacity: 1, lineWidth: 10 },
+      threat: { key: 'threat', color: cssVar('--arrow-threat'), opacity: 1, lineWidth: 7 },
+    },
+  },
   events: { change: onEditChange, select: onSquareSelect },
 });
 
@@ -317,6 +340,7 @@ function applyBoardOptions() {
 // in the game, only if you play that side and no bot is thinking.
 function canUserMove(fen) {
   if (S.variation) return true;
+  if (S.keys && !['left', 'end'].includes(S.keys.state)) return false; // the review: moves only to retry
   if (S.bot.thinking) return false;
   return !isBot(turnOf(fen));
 }
@@ -324,6 +348,17 @@ function canUserMove(fen) {
 function updateBoard() {
   if (S.view === 'practice') return applyPracticeBoard();
   if (S.edit) return applyEditBoard();
+  const kb = keyBoardState();
+  if (kb) {
+    const kc = new Chess(kb.fen);
+    const kturn = colorName(kc.turn());
+    const can = kb.movable === kc.turn();
+    cg.set({
+      fen: kb.fen, orientation: S.orientation, turnColor: kturn, lastMove: kb.last, check: kc.inCheck() ? kturn : false,
+      movable: { color: can ? kturn : undefined, dests: can ? legalDests(kc) : new Map() },
+    });
+    return cg.setAutoShapes(kb.shapes);
+  }
   const node = current();
   const c = new Chess(node.fen);
   const turn = colorName(c.turn());
@@ -348,6 +383,8 @@ function updateShapes() {
   // Arrows and badges belong to the game view: in Practice they would give away the solution
   if (S.view === 'practice') return cg.setAutoShapes(S.practice.cur?.shapes || []);
   if (S.edit) return cg.setAutoShapes([]);
+  const kb = keyBoardState();
+  if (kb) return cg.setAutoShapes(kb.shapes);
   const shapes = [];
   const fen = current().fen;
   const liveHere = S.live.fen === fen;
@@ -355,18 +392,17 @@ function updateShapes() {
     S.live.lines.slice(0, 3).forEach((l, i) => {
       if (l?.pv?.[0]) shapes.push({ orig: l.pv[0].slice(0, 2), dest: l.pv[0].slice(2, 4), brush: i === 0 ? 'paleBlue' : 'paleGrey', modifiers: { lineWidth: i === 0 ? 12 : 7 } });
     });
-  } else if (S.bot.hint && liveHere && S.live.lines[0]?.pv?.[0]) {
+  } else if (S.bot.hint >= 2 && liveHere && S.live.lines[0]?.pv?.[0]) {
+    // Hint against a bot: the piece (second step), then the move (third)
     const u = S.live.lines[0].pv[0];
-    shapes.push({ orig: u.slice(0, 2), dest: u.slice(2, 4), brush: 'green' });
+    shapes.push(S.bot.hint >= 3 ? { orig: u.slice(0, 2), dest: u.slice(2, 4), brush: 'best' } : { orig: u.slice(0, 2), brush: 'best' });
   }
   // Analysis: the move's symbol and a green arrow with what should have been played
   const info = !S.variation && S.ply > 0 && S.analysis?.info[S.ply - 1];
   if (info) {
     const m = mainMoves()[S.ply - 1];
     shapes.push({ orig: m.to, customSvg: { html: badgeSvg(info.cls) } });
-    if (['inaccuracy', 'mistake', 'miss', 'blunder'].includes(info.cls) && info.best) {
-      shapes.push({ orig: info.best.slice(0, 2), dest: info.best.slice(2, 4), brush: 'green' });
-    }
+    for (const a of moveArrows(S.ply - 1)) shapes.push({ orig: a.uci.slice(0, 2), dest: a.uci.slice(2, 4), brush: a.kind });
   }
   cg.setAutoShapes(shapes);
 }
@@ -400,6 +436,7 @@ async function onBoardMove(orig, dest) {
   const rec = applyMove(fen, { from: orig, to: dest, promotion });
   if (!rec) return refresh();
   if (practicing) return practiceMove(rec);
+  if (keyBoardState()) return keyReviewMove(rec);
   userMove(rec);
 }
 
@@ -445,6 +482,7 @@ function playLine(ucis) {
 }
 
 function navigate(to) {
+  if (!S.variation) keyLeave();
   const v = S.variation;
   if (v) {
     if (to === 'prev') { if (v.ply > 1) v.ply--; else { S.variation = null; S.ply = v.basePly; } }
@@ -455,12 +493,13 @@ function navigate(to) {
     const n = S.game.moves.length;
     S.ply = to === 'first' ? 0 : to === 'last' ? n : Math.max(0, Math.min(n, S.ply + (to === 'next' ? 1 : -1)));
   }
-  S.bot.hint = false;
+  S.bot.hint = 0;
   refresh();
   maybeBotMove();
 }
 
 function gotoPly(ply) {
+  keyLeave();
   S.variation = null;
   S.ply = Math.max(0, Math.min(S.game.moves.length, ply));
   refresh();
@@ -468,6 +507,7 @@ function gotoPly(ply) {
 
 // After any change to the game: end of game, saving, redrawing and the bot's turn.
 function afterGameChange() {
+  S.keys = null;
   const fen = mainFen(S.game.moves.length);
   const c = new Chess(fen);
   if (c.isGameOver() && !S.game.result) {
@@ -610,7 +650,7 @@ const SITE_NAME = site => (/chess\.com/i.test(site || '') ? 'chess.com' : /liche
 function playStatusText() {
   const turn = turnOf(mainFen(S.game.moves.length));
   const r = S.game.result;
-  if (r) return r.reason ? t('app.players.finished', { reason: reasonText(r.reason), result: resultText(r.result) }) : resultText(r.result);
+  if (r) return resultWords(r);
   if (S.bot.thinking) return t('app.players.thinking', { name: sideOf(turn).bot.name });
   if (S.variation) return t('app.players.exploring');
   if (!atEnd()) return t('app.players.earlier');
@@ -645,7 +685,9 @@ function renderPlayers() {
   const own = canOverwrite(S.game);
   const humanVsBot = hasBot() && hasHuman();
   $('btnHint').hidden = !humanVsBot;
-  $('btnHint').disabled = !!r || S.bot.thinking || !atEnd() || isBot(turn);
+  $('btnHint').disabled = !!r || S.bot.thinking || !atEnd() || isBot(turn) || S.bot.hint >= 3;
+  $('btnHint').textContent = t(S.bot.hint === 1 ? 'app.botHint.more' : S.bot.hint >= 2 ? 'app.botHint.show' : 'app.players.hint');
+  renderBotHint();
   $('btnUndo').hidden = !own;
   $('btnUndo').disabled = !S.game.moves.length;
   $('btnResign').hidden = !humanVsBot;
@@ -667,7 +709,7 @@ const playingBot = () => hasBot() && hasHuman() && !S.game.result;
 let liveTimer, renderQueued = false;
 
 function wantLive() {
-  return (S.engineOn || S.bot.hint) && !S.review?.running && !S.batch && S.view === 'game';
+  return (S.engineOn || S.bot.hint) && !S.review?.running && !S.batch && S.view === 'game' && !keyHides();
 }
 
 // Stops the engine, unless it is analyzing history games (that is stopped separately)
@@ -715,6 +757,7 @@ function renderLiveSoon() {
     updateShapes();
     renderEvalBar();
     renderStatus();
+    renderBotHint();
   });
 }
 
@@ -730,6 +773,7 @@ function renderLive() {
     meta.textContent = t('app.engine.metaOff');
     return;
   }
+  if (keyHides()) { box.innerHTML = pvEmpty(t('app.keyReview.hiddenEngine')); meta.textContent = t('app.engine.metaPaused'); return; }
   if (S.review?.running) { box.innerHTML = pvEmpty(t('app.engine.analyzingGame')); meta.textContent = t('app.engine.metaAnalyzing'); return; }
   if (S.batch) { box.innerHTML = pvEmpty(t('app.engine.batchBusy')); meta.textContent = t('app.engine.metaPaused'); return; }
   if (c.isGameOver()) { box.innerHTML = pvEmpty(gameOverText(c)); meta.textContent = t('app.engine.metaOver'); return; }
@@ -759,8 +803,8 @@ function currentEval() {
 
 function renderEvalBar() {
   const bar = $('evalbar'), label = $('evalLabel');
-  const sc = currentEval();
-  bar.classList.toggle('invisible', !S.engineOn && !sc);
+  const sc = keyHides() ? null : currentEval();
+  bar.classList.toggle('invisible', keyHides() || (!S.engineOn && !sc));
   bar.classList.toggle('flipped', S.orientation === 'black');
   const w = sc ? winPct(sc) : 50;
   $('evalFill').style.height = `${w}%`;
@@ -786,6 +830,7 @@ function startReview() {
   const pending = pendingAnalysis(S.game, depth);
   if (!pending.length) return toast(t('app.review.allDone'));
   stopReview();
+  S.keys = null;
   const review = { depth, total: pending.length, done: 0, running: true, started: performance.now() };
   S.review = review;
   S.live = {};
@@ -903,12 +948,12 @@ function computeStats() {
 function renderSummary() {
   const card = $('summaryCard');
   // The summary (accuracy and counts) only makes sense with the whole game analyzed
-  if (!S.analysis || !isFullyAnalyzed(S.game) || S.review?.running) return card.classList.add('hidden');
+  if (!S.analysis || !isFullyAnalyzed(S.game) || S.review?.running || !S.fullSummary) return card.classList.add('hidden');
   const st = computeStats();
   card.classList.remove('hidden');
   const opening = S.analysis.opening;
   card.innerHTML = `
-    ${opening ? `<div class="opening">${badge('book')} ${esc(opening)}</div>` : ''}
+    ${opening ? `<div class="opening">${badge('book')} ${esc(openingName(opening))}</div>` : ''}
     <div class="summary-players">
       <div class="who">${esc(sideName(S.game, 'w'))}</div><div></div><div class="who">${esc(sideName(S.game, 'b'))}</div>
       <div class="acc-box white">${st.w.accuracy != null ? formatNumber(st.w.accuracy) : '–'}</div><div class="label">${esc(t('app.summary.accuracy'))}</div><div class="acc-box black">${st.b.accuracy != null ? formatNumber(st.b.accuracy) : '–'}</div>
@@ -928,11 +973,13 @@ function renderComment() {
   const card = $('commentCard');
   const i = S.ply - 1;
   const inf = !S.variation && i >= 0 && S.analysis?.info[i];
-  if (!inf) return card.classList.add('hidden');
+  if (!inf || keyReviewShown()) return card.classList.add('hidden');
   const m = mainMoves()[i], fenBefore = mainFen(i);
   const before = S.results[i]?.score, after = S.results[i + 1]?.score;
   let html = `<div class="title">${badge(inf.cls)} <span>${esc(t('app.comment.title', { move: moveLabel(fenBefore, m.san), verb: CLASSES[inf.cls].verb }))}</span>
     <span class="evals">${formatScore(before)} → ${formatScore(after)}</span></div>`;
+  const change = evalChangeText(i);
+  if (change) html += `<div class="eval-change">${esc(change)}</div>`;
   // With the game already decided, losing some advantage barely changes the odds: that is why a
   // weak move can come out "Excellent" or "Good". It is explained so it doesn't confuse.
   const moverCp = s => (s?.mate != null ? (s.win === m.color ? 10000 : -10000) : (m.color === 'w' ? s?.cp : -s?.cp));
@@ -948,7 +995,7 @@ function renderComment() {
   if (inf.best && inf.best !== m.uci && inf.cls !== 'book') {
     const line = pvToSan(fenBefore, inf.bestPv || [inf.best], 10);
     const bestSan = esc(displaySan(line[0]?.san ?? inf.best));
-    const showLine = `<button class="small" id="btnShowLine" data-icon-end="play">${esc(t('app.comment.showLine'))}</button>`;
+    const showLine = `<button class="small" id="btnShowLine" data-icon-end="play">${esc(showLineLabel(why.betterKind))}</button>`;
     html += why.better
       ? `<div class="why better">${t('app.comment.bestWhy', { move: bestSan, text: esc(displaySanInText(why.better)) })}</div>
         <div class="line">${showLine}</div>`
@@ -956,6 +1003,7 @@ function renderComment() {
         <div class="line">${line.map(x => `${x.prefix} ${esc(displaySan(x.san))}`).join(' ')}
         ${showLine}</div>`;
   }
+  html += arrowLegend(i);
   const tm = gameTimes()?.times[i];
   if (tm?.spent != null) {
     html += tm.pressure
@@ -968,6 +1016,330 @@ function renderComment() {
     S.ply = i;
     playLine((inf.bestPv || [inf.best]).slice(0, 10));
   });
+}
+
+// Arrows of an analyzed move (design.md §3.6): the best move in green and, after a mistake or a
+// blunder, the reply that punishes it in red. During the review, your own mistake keeps the best
+// move hidden until you retry it or ask for it.
+function moveArrows(i) {
+  const inf = S.analysis?.info[i];
+  if (!inf) return [];
+  const m = keyMoment();
+  const hideBest = m?.ply === i && m.retry && S.keys.state === 'explained';
+  const out = [];
+  if (['inaccuracy', 'mistake', 'miss', 'blunder'].includes(inf.cls) && inf.best && !hideBest) out.push({ kind: 'best', uci: inf.best });
+  const reply = S.results?.[i + 1]?.best;
+  if (['mistake', 'blunder'].includes(inf.cls) && reply) out.push({ kind: 'threat', uci: reply });
+  return out;
+}
+
+/** One-line legend when the board shows both kinds of arrow (green and red). */
+const arrowLegend = i => (moveArrows(i).length > 1
+  ? `<div class="arrow-legend"><span class="sw best"></span><span class="sw threat"></span>${esc(t('app.arrows.bestAndThreat'))}</div>`
+  : '');
+
+/** "You go from equal to losing (−10)", from the side of whoever moved; '' if the level did not change. */
+function evalChangeText(i) {
+  const m = mainMoves()[i];
+  const before = S.results?.[i]?.score, after = S.results?.[i + 1]?.score;
+  if (!m || !before || !after) return '';
+  const from = evalLevel(before, m.color), to = evalLevel(after, m.color);
+  if (from === to) return '';
+  const yours = myColors(S.game);
+  const who = !yours.length ? m.color : yours.includes(m.color) ? 'you' : 'theirs';
+  return t(`app.comment.evalChange.${who}`, { from: evalLevelText(before, m.color), to: evalLevelText(after, m.color), score: formatEvalFor(after, m.color) });
+}
+
+/** "Show the fork", "Show the mate"… or "Show line" (design.md §7.7). */
+const showLineLabel = kind => t(`app.keyReview.show.${kind && has(`app.keyReview.show.${kind}`) ? kind : 'line'}`);
+
+// ---------------------------------------------------------------- Guided review of key moments
+// design.md §5.3. The states live in review.js; here they are drawn. The review card takes the
+// place of the comment; free navigation still works (the review waits: "You left the review").
+// (functions, not constants: current() and the board use them from the start)
+function keyMoment() { return S.keys ? Review.currentMoment(S.keys) : null; }
+function keyHides() { return S.view === 'game' && Review.hidesEngine(S.keys); }
+function keyReviewShown() { return !!S.keys && S.view === 'game' && !['left', 'end'].includes(S.keys.state); }
+
+function gameMoments() {
+  if (!S.analysis || !isFullyAnalyzed(S.game)) return null;
+  return Review.keyMoments({ moves: mainMoves(), info: S.analysis.info, yours: myColors(S.game) });
+}
+
+// The board while retrying: the position before the mistake, the move being checked or the
+// solution's arrow. null: the normal board (the game at S.ply).
+function keyBoardState() {
+  const r = S.keys, m = keyMoment();
+  if (!m || S.view !== 'game' || !['searching', 'checking', 'wrong', 'right', 'solution'].includes(r.state)) return null;
+  const prev = m.ply > 0 ? mainMoves()[m.ply - 1] : null;
+  let fen = mainFen(m.ply), last = prev ? [prev.from, prev.to] : undefined;
+  if (r.attempt) {
+    const rec = applyMove(fen, r.attempt);
+    if (rec) { fen = rec.fen; last = [rec.from, rec.to]; }
+  }
+  let shapes = [];
+  if (r.state === 'solution') shapes = [{ orig: m.best.slice(0, 2), dest: m.best.slice(2, 4), brush: 'best' }];
+  else if (['searching', 'wrong'].includes(r.state) && r.hints >= 2) shapes = [{ orig: m.best.slice(0, 2), brush: 'best' }];
+  return { fen, last, shapes, movable: ['searching', 'wrong'].includes(r.state) ? m.color : null };
+}
+
+// Shows the moment on screen: the position after the move, with its symbol and arrows
+function showMoment({ focus = true } = {}) {
+  const m = keyMoment();
+  S.variation = null;
+  if (m) S.ply = m.ply + 1;
+  S.live = {};
+  refresh();
+  if (focus) focusKeyReview();
+}
+
+// Keyboard users keep going with Enter or Tab: focus goes to the card's main button
+function focusKeyReview() {
+  requestAnimationFrame(() => {
+    const card = $('keyReviewCard');
+    if (card.classList.contains('hidden')) return;
+    card.scrollIntoView({ block: 'nearest', behavior: motionReducedNow() ? 'auto' : 'smooth' });
+    (card.querySelector('#keyReviewButtons button.primary') || card.querySelector('#keyReviewButtons button'))?.focus({ preventScroll: true });
+  });
+}
+
+function startKeyReview() {
+  const moments = gameMoments();
+  if (!moments) return;
+  S.keys = Review.startReview(moments, 'all');
+  S.fullSummary = false;
+  showMoment();
+}
+
+function exitKeyReview() {
+  S.keys = null;
+  refresh();
+  $('btnKeyReview').focus({ preventScroll: true });
+}
+
+// The user went elsewhere in the game: the review waits
+function keyLeave() {
+  if (S.keys && !['left', 'end'].includes(S.keys.state)) S.keys = Review.leave(S.keys);
+}
+
+// A move while retrying: the engine's move is right at once; another one is checked by Stockfish
+async function keyReviewMove(rec) {
+  const m = keyMoment();
+  const r = Review.tryMove(S.keys, rec.uci);
+  S.keys = r;
+  refresh();
+  if (r.state !== 'checking') return focusKeyReview();
+  let v;
+  if (!engineFree()) v = { ok: false, text: t(S.batch ? 'app.practice.notEngineMoveBusy' : 'app.practice.notEngineMove') };
+  else {
+    clearTimeout(liveTimer);
+    S.live = {};
+    stopEngine();
+    const res = await evalFen(rec.fen);
+    v = Review.acceptMove({ color: m.color, target: S.results[m.ply]?.score, after: res?.score });
+  }
+  if (S.keys !== r) return; // left the review meanwhile
+  S.keys = Review.verdict(r, v);
+  refresh();
+  focusKeyReview();
+}
+
+const keyButton = (act, label, { primary = false, iconName = null, iconEnd = null, title = null, disabled = false } = {}) =>
+  `<button data-act="${act}"${primary ? ' class="primary"' : ''}${iconName ? ` data-icon="${iconName}"` : ''}${iconEnd ? ` data-icon-end="${iconEnd}"` : ''}${title ? ` title="${esc(title)}"` : ''}${disabled ? ' disabled' : ''}>${esc(label)}</button>`;
+
+// Texts of the moment on screen (explanation of the move, the best one and why)
+function momentTexts(m) {
+  const moves = mainMoves(), mv = moves[m.ply], fenBefore = mainFen(m.ply);
+  const before = S.results[m.ply], after = S.results[m.ply + 1];
+  const why = explainMove({ fenBefore, uci: mv.uci, color: m.color, cls: m.cls, before, after });
+  const inf = S.analysis.info[m.ply];
+  const pv = inf.bestPv || [inf.best];
+  const bestSan = inf.best ? displaySan(pvToSan(fenBefore, [inf.best])[0]?.san ?? inf.best) : '';
+  return { mv, fenBefore, why, inf, pv, bestSan, label: moveLabel(fenBefore, mv.san) };
+}
+
+function renderKeyReview() {
+  const card = $('keyReviewCard');
+  const on = !!S.keys && S.view === 'game';
+  card.classList.toggle('hidden', !on);
+  document.body.classList.toggle('key-reviewing', on);
+  if (!on) return;
+  const r = S.keys, m = keyMoment();
+  const yours = myColors(S.game);
+  $('keyReviewHeading').textContent = m ? t('app.keyReview.heading', { n: r.index + 1, total: r.list.length }) : t('app.keyReview.headingEnd');
+  const mineChip = card.querySelector('[data-filter="mine"]');
+  mineChip.textContent = t(yours.length ? 'app.keyReview.filter.mine' : 'app.keyReview.filter.mistakes');
+  for (const b of card.querySelectorAll('[data-filter]')) {
+    b.classList.toggle('active', b.dataset.filter === r.filter);
+    b.setAttribute('aria-pressed', String(b.dataset.filter === r.filter));
+  }
+  let body = '', buttons = '';
+  if (r.state === 'left') {
+    body = `<p>${esc(t('app.keyReview.left'))}</p>`;
+    buttons = keyButton('back', t('app.keyReview.back'), { primary: true, iconName: 'undo-2' });
+  } else if (r.state === 'end') {
+    const sc = Review.score(r);
+    const text = !r.list.length ? t('app.keyReview.endNone')
+      : sc.total ? t('app.keyReview.endFound', { found: sc.found, count: sc.total }) : t('app.keyReview.endPlain');
+    body = `<p class="kr-end" data-icon="circle-check">${esc(text)}</p>`;
+    const canPractice = r.moments.some(x => x.retry) && yours.length > 0;
+    buttons = (r.list.length ? keyButton('repeat', t('app.keyReview.repeat'), { iconName: 'rotate-ccw' }) : '')
+      + (canPractice ? keyButton('practice', t('app.keyReview.practice'), { primary: true, iconName: 'play', title: t('app.keyReview.practiceTip') }) : '')
+      + keyButton('exit', t('app.keyReview.backToGame'), { primary: !canPractice });
+  } else {
+    const x = momentTexts(m);
+    const who = m.mine === true ? 'mine' : m.mine === false ? 'theirs' : m.color;
+    const title = `<div class="title">${badge(m.cls)} <span>${esc(t(`app.keyReview.played.${who}`, { move: x.label, noun: t(`app.keyReview.noun.${m.cls}`) }))}</span></div>`;
+    const change = evalChangeText(m.ply);
+    const changeLine = change ? `<div class="eval-change">${esc(change)}</div>` : '';
+    const better = x.why.better ? displaySanInText(x.why.better) : null;
+    if (r.state === 'explained') {
+      body = title + changeLine;
+      if (m.kind === 'great') {
+        body += `<div class="why good">${x.why.good
+          ? t('app.comment.goodWhy', { move: esc(displaySan(x.mv.san)), text: esc(displaySanInText(x.why.good)) })
+          : esc(t(`app.keyReview.greatWhy.${m.cls}`))}</div>`;
+        buttons = keyButton('line', showLineLabel(x.why.goodKind), { iconEnd: 'play' });
+      } else if (m.retry) {
+        if (x.why.bad) body += `<div class="why bad">${esc(displaySanInText(x.why.bad))}</div>`;
+        buttons = keyButton('retry', t('app.keyReview.retry'), { primary: true, iconName: 'undo-2', title: t('app.keyReview.retryTip') })
+          + keyButton('best', t('app.keyReview.showBest'));
+      } else {
+        if (x.bestSan) {
+          body += `<div class="why better">${better
+            ? t('app.keyReview.shouldHaveWhy', { move: esc(x.bestSan), text: esc(better) })
+            : t('app.keyReview.shouldHave', { move: esc(x.bestSan) })}</div>`;
+        }
+        if (m.missedBy != null) {
+          const reply = mainMoves()[m.missedBy];
+          const replyLabel = moveLabel(mainFen(m.missedBy), reply.san);
+          body += `<div class="kr-missed">${esc(t(m.mine === false ? 'app.keyReview.notPunished' : 'app.keyReview.notPunishedSide', { move: replyLabel }))}
+            <button class="link-button" data-act="jump">${esc(t('app.keyReview.seeReply'))}</button></div>`;
+        }
+        if (x.bestSan) buttons = keyButton('line', showLineLabel(x.why.betterKind), { iconEnd: 'play' });
+      }
+      body += arrowLegend(m.ply);
+      buttons += keyButton('next', t('app.keyReview.next'), { primary: !m.retry, iconEnd: 'chevron-right', title: t('app.keyReview.nextTip') });
+    } else if (['searching', 'wrong', 'checking'].includes(r.state)) {
+      body = `<p class="kr-task">${kingIcon(colorName(m.color))}<span>${esc(t(`app.keyReview.find.${m.color}`))}</span></p>`;
+      if (r.state === 'checking') body += `<p class="kr-checking">${esc(t('app.keyReview.checking'))}</p>`;
+      if (r.state === 'wrong') body += `<p class="kr-wrong" data-icon="circle-x">${esc(t('app.keyReview.wrong'))}${r.why ? ` <span class="detail">${esc(r.why)}</span>` : ''}</p>`;
+      if (r.hints >= 1) {
+        const before = S.results[m.ply];
+        const kind = kindOf(x.why.betterKind, before?.score, m.color);
+        const n = before?.score?.mate != null ? Math.abs(before.score.mate) : null;
+        body += `<p class="kr-hint" data-icon="lightbulb">${esc(kind ? KINDS[kind].hint(n) : t('app.keyReview.hintGeneric'))}</p>`;
+        if (r.hints >= 2) body += `<p class="kr-hint">${t('app.practice.pieceHint', { square: esc(m.best.slice(0, 2)) })}</p>`;
+      }
+      const busy = r.state === 'checking';
+      buttons = keyButton('hint', t('app.keyReview.hint'), { iconName: 'lightbulb', disabled: busy || r.hints >= 2 })
+        + keyButton('best', t('app.keyReview.showBest'), { disabled: busy })
+        + keyButton('next', t('app.keyReview.skip'), { iconEnd: 'chevron-right', disabled: busy });
+    } else if (r.state === 'right') {
+      const same = r.attempt === m.best;
+      body = `<p class="kr-right" data-icon="circle-check"><strong>${esc(t('app.keyReview.right'))}</strong></p>`;
+      if (!same) body = `<p class="kr-right" data-icon="circle-check">${t('app.keyReview.rightOther', { move: esc(x.bestSan) })}</p>`;
+      if (better) body += `<div class="why better">${t('app.keyReview.betterWhy', { move: esc(x.bestSan), text: esc(better) })}</div>`;
+      buttons = keyButton('next', t('app.keyReview.next'), { primary: true, iconEnd: 'chevron-right', title: t('app.keyReview.nextTip') });
+    } else if (r.state === 'solution') {
+      body = title + `<div class="why better">${better
+        ? t('app.keyReview.solutionWhy', { move: esc(x.bestSan), text: esc(better) })
+        : t('app.keyReview.solution', { move: esc(x.bestSan) })}</div>`;
+      buttons = keyButton('next', t('app.keyReview.next'), { primary: true, iconEnd: 'chevron-right', title: t('app.keyReview.nextTip') });
+    }
+  }
+  $('keyReviewBody').innerHTML = body;
+  $('keyReviewButtons').innerHTML = buttons;
+}
+
+async function practiceKeyMistakes() {
+  await saveNow();
+  S.keys = null;
+  practiceGame(S.game.id);
+}
+
+$('keyReviewCard').addEventListener('click', e => {
+  const chip = e.target.closest('[data-filter]');
+  if (chip) {
+    S.keys = Review.setFilter(S.keys, chip.dataset.filter);
+    return showMoment({ focus: false });
+  }
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled || !S.keys) return;
+  const m = keyMoment();
+  switch (b.dataset.act) {
+    case 'retry': S.keys = Review.retry(S.keys); return showMoment();
+    case 'best': S.keys = Review.showBest(S.keys); return showMoment();
+    case 'hint': S.keys = Review.hint(S.keys); refresh(); return focusKeyReview();
+    case 'next': S.keys = Review.next(S.keys); return showMoment();
+    case 'jump': S.keys = Review.jump(S.keys, m.missedBy); return showMoment();
+    case 'back': S.keys = Review.back(S.keys); return showMoment();
+    case 'repeat': S.keys = Review.repeat(S.keys); return showMoment();
+    case 'practice': return practiceKeyMistakes();
+    case 'exit': return exitKeyReview();
+    case 'line': {
+      // Great move: the line it starts; opponent's mistake: what they should have played
+      const pv = m.kind === 'great' ? [mainMoves()[m.ply].uci, ...(S.results[m.ply + 1]?.pv || [])] : (S.analysis.info[m.ply].bestPv || [m.best]);
+      S.variation = null;
+      S.ply = m.ply;
+      return playLine(pv.slice(0, 10));
+    }
+    default:
+  }
+});
+$('btnKeyExit').onclick = exitKeyReview;
+
+// Compact summary (design.md §5.2): in the place of "Analyze" once the whole game is analyzed
+function renderKeySummary() {
+  const box = $('keySummary');
+  const show = !!S.analysis && S.game.moves.length > 0 && isFullyAnalyzed(S.game) && !S.review?.running;
+  box.classList.toggle('hidden', !show);
+  $('btnImport').classList.toggle('primary', !show); // one main button: "Review key moments"
+  if (!show) return;
+  const yours = myColors(S.game);
+  const moments = gameMoments() || [];
+  const c = Review.momentCounts(moments, yours);
+  const acc = S.analysis.accuracy;
+  $('keyAcc').innerHTML = `<span class="label">${esc(t('app.summary.accuracy'))}</span>` + ['w', 'b'].map(col => `<span class="key-acc-side">${kingIcon(colorName(col))}<span class="who">${esc(sideName(S.game, col))}</span><strong class="acc-box ${colorName(col)}">${acc[col] != null ? formatNumber(acc[col]) : '–'}</strong></span>`).join('');
+  const opening = S.analysis.opening;
+  $('keyOpening').classList.toggle('hidden', !opening);
+  $('keyOpening').innerHTML = opening ? `${badge('book')} ${esc(openingName(opening))}` : '';
+  const btn = $('btnKeyReview');
+  btn.hidden = !c.total;
+  btn.textContent = t('app.keyReview.button', { count: c.total });
+  $('keyBreakdown').textContent = !c.total ? t('app.keyReview.none')
+    : c.mine != null ? t('app.keyReview.breakdownMine', { mine: c.mine, theirs: c.theirs, great: c.great })
+      : t('app.keyReview.breakdownColors', { w: c.mistakes.w, b: c.mistakes.b, great: c.great });
+  const full = $('btnFullSummary');
+  full.textContent = t(S.fullSummary ? 'app.keyReview.hideFull' : 'app.keyReview.seeFull');
+  full.setAttribute('aria-expanded', String(S.fullSummary));
+}
+$('btnKeyReview').onclick = startKeyReview;
+$('btnFullSummary').onclick = () => {
+  S.fullSummary = !S.fullSummary;
+  renderSummary();
+  renderKeySummary();
+  if (S.fullSummary) $('summaryCard').scrollIntoView({ block: 'nearest', behavior: motionReducedNow() ? 'auto' : 'smooth' });
+};
+
+// Hint against a bot, in steps with text (like Practice's): what to look for, which piece, the move
+function renderBotHint() {
+  const el = $('botHintText');
+  const step = S.bot.hint || 0;
+  const show = step > 0 && S.view === 'game' && playingBot() && atEnd();
+  el.classList.toggle('hidden', !show);
+  if (!show) return;
+  const fen = current().fen;
+  const line = S.live.fen === fen ? S.live.lines[0] : null;
+  const u = line?.pv?.[0];
+  if (!u) { el.textContent = t('app.botHint.thinking'); return; }
+  const color = turnOf(fen);
+  if (step === 1) {
+    const kind = kindOf(bestMoveKind({ fenBefore: fen, uci: u, pv: line.pv, color, score: line.score }), line.score, color);
+    const n = line.score?.mate != null ? Math.abs(line.score.mate) : null;
+    el.textContent = kind ? KINDS[kind].hint(n) : t('app.keyReview.hintGeneric');
+  } else if (step === 2) el.innerHTML = t('app.botHint.piece', { square: esc(u.slice(0, 2)) });
+  else el.innerHTML = t('app.botHint.move', { move: esc(displaySan(pvToSan(fen, [u])[0]?.san ?? u)) });
 }
 
 function renderGraph() {
@@ -1149,6 +1521,8 @@ function setGame(game, { ply = game.moves.length, orientation = null } = {}) {
   S.ply = ply;
   S.variation = null;
   S.live = {};
+  S.keys = null;
+  S.fullSummary = false;
   const humans = ['w', 'b'].filter(c => !isBot(c));
   S.orientation = orientation || (game.mine ? colorName(game.mine) : humans.length === 1 ? colorName(humans[0]) : S.orientation);
   // Playing a bot, the engine starts off so you don't see the solution
@@ -1628,8 +2002,10 @@ function refresh() {
   renderMoveList();
   renderVariation();
   renderComment();
+  renderKeyReview();
   renderGraph();
   renderSummary();
+  renderKeySummary();
   renderProgress();
   renderReviewButton();
   renderModeNotice();
@@ -1946,7 +2322,7 @@ async function showPracticeSolution() {
   }
   if (!recs.length) { cur.busy = false; return renderPractice(); }
   const lineText = () => recs.map((r, i) => (i === 0 || r.before.split(' ')[1] === 'w' ? moveLabel(r.before, r.san) : displaySan(r.san))).join(' ');
-  cur.shapes = [{ orig: recs[0].from, dest: recs[0].to, brush: 'green' }];
+  cur.shapes = [{ orig: recs[0].from, dest: recs[0].to, brush: 'best' }];
   cur.feedback = feedback('info', () => {
     const ex = cur.ex;
     const shown = esc(displaySan(recs[0].san));
@@ -2371,6 +2747,10 @@ $('btnLast').onclick = () => navigate('last');
 $('btnFlip').onclick = () => { S.orientation = S.orientation === 'white' ? 'black' : 'white'; refresh(); };
 
 function setEngine(on) {
+  if (on && keyHides()) {
+    $('engineToggle').checked = S.engineOn;
+    return toast(t('app.keyReview.engineWaits'));
+  }
   S.engineOn = $('engineToggle').checked = on;
   S.live = {};
   if (!on) stopEngine();
@@ -2436,7 +2816,9 @@ $('sideW').onchange = e => changeSide('w', e.target.value);
 $('sideB').onchange = e => changeSide('b', e.target.value);
 $('btnHint').onclick = () => {
   if (S.batch) return BATCH_BUSY();
-  S.bot.hint = true; S.live = {}; refresh();
+  if (!S.bot.hint) S.live = {}; // the first step asks the engine
+  S.bot.hint = Math.min(3, (S.bot.hint || 0) + 1);
+  refresh();
 };
 $('btnUndo').onclick = undoMove;
 $('btnResign').onclick = resign;
@@ -2834,6 +3216,10 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'Escape' && S.history.open && !anyDialogOpen() && !e.target.matches('.h-rename')) { e.preventDefault(); return toggleHistory(false); }
   if (typing || anyDialogOpen() || e.altKey) return;
+  if (e.key === 'Enter' && S.view === 'game' && !e.target.closest('button, a, summary, [role="button"], .move-list, .history')) {
+    const main = keyReviewShown() && $('keyReviewButtons').querySelector('button.primary');
+    if (main) { e.preventDefault(); main.click(); return; }
+  }
   if (e.key === 'Escape') {
     toggleHelp(false);
     if (S.edit?.brush) return setBrush(null);

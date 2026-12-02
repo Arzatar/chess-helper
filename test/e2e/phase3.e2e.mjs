@@ -201,8 +201,17 @@ export default async ({ app, page, ok, sleep, seed, text, visible, lang, tr, pat
   ok(await visible('#engineCollapsed') && await text('#engineCollapsed') === `${tr('app.engine.offWhilePlaying')} ${tr('app.engine.turnOn')}`.trim(), 'playing a bot, the engine card is one line with "Turn on"');
   ok(await visible('#btnImport') && !(await page.$eval('#btnReview', b => b.offsetParent !== null)) && !(await page.$eval('#reviewDepth', b => b.offsetParent !== null)), 'and the analysis card keeps only Import');
   ok((await text('#tagTop')).includes(tr('app.level.intermediate')), `the bot's level in words ("${await text('#tagTop')}")`);
+  // The hint in steps with text (Phase 4): what to look for, which piece, the move
+  await page.click('#btnHint');
+  await page.waitForFunction(t => { const e = document.querySelector('#botHintText'); return !e.classList.contains('hidden') && e.textContent !== t; }, { timeout: 20000 }, tr('app.botHint.thinking')).catch(() => {});
+  ok(await visible('#botHintText') && (await text('#botHintText')).length > 10, `hint, step 1: what to look for ("${await text('#botHintText')}")`);
+  ok(await text('#btnHint') === tr('app.botHint.more'), 'the button then asks "Which piece?"');
+  await page.click('#btnHint'); await sleep(300);
+  ok(pattern('app.botHint.piece', { square: '[a-h][1-8]' }, { anchored: true }).test(await text('#botHintText')), 'step 2: which piece');
+  await page.click('#btnHint'); await sleep(300);
+  ok(pattern('app.botHint.move', { move: '.+' }, { anchored: true }).test(await text('#botHintText')) && await page.$eval('#btnHint', b => b.disabled), 'step 3: the move, and no more steps');
   await page.click('#btnResign'); await sleep(500);
-  ok(await text('#playStatus') === tr('app.players.finished', { reason: tr('app.reason.resigned'), result: tr('app.result.blackWins') }), 'resign acts at once, without asking');
+  ok(await text('#playStatus') === tr('app.players.finished', { score: '0-1', reason: tr('app.reasonShort.resigned'), result: tr('app.result.blackWins') }), 'resign acts at once, without asking; the result in words');
   ok(await toastShown() && await text('#toastText') === tr('app.players.resigned') && await text('#toastAction') === tr('common.undo'), '"You resigned · Undo"');
   await page.click('#toastAction'); await sleep(500);
   ok(await text('#playStatus') === tr('app.players.turnYou.w') && !(await page.$eval('#btnResign', b => b.disabled)), 'Undo gives the turn back');

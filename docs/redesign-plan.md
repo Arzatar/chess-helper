@@ -14,7 +14,7 @@ References use the same notation as `design.md`: *[A7.1]* is item 1 of section 7
 | 1 | English codebase and i18n: code in English, interface in English or Spanish | L | 1.9.0 | **Done** |
 | 2 | Tokens and visual base: same look, no loose values, light theme prepared | L | 1.10.0 | **Done** (in review) |
 | 3 | Layout, navigation and Settings: full Settings page, blue board, themes, narrow window, keyboard, undo | L | 1.11.0 | **Done** (in review) |
-| 4 | Guided review of both players' key moments | M–L | 1.12.0 | |
+| 4 | Guided review of both players' key moments | M–L | 1.12.0 | **Done** (in review) |
 | 5 | Practice: spaced repetition and "Convert advantages" | M | 1.13.0 | |
 | 6 | First run and empty states | S–M | 1.14.0 | |
 | 7 | Polish: sounds, figurine notation, high contrast, board accessibility | M–L | 1.15.0 or later | |
@@ -304,6 +304,17 @@ Before release, the migration is tried on a **copy** of real data from 1.8.x.
 ---
 
 ## Phase 4 · Guided review of key moments
+
+**Status:** implemented (to be released as 1.12.0 after the owner's review). Notes on what differs from the plan below:
+- **Compact summary** sits at the bottom of the analysis card (accuracy of each side, the opening, "Review key moments (N)" and the breakdown). The full summary is closed by default and opens with "See full summary". While the compact summary is shown, Import stops being a primary button, so there is one main action.
+- **Review card** (`#keyReviewCard`) takes the place of the comment while the review is on screen; in "Left the review" and "End" the normal comment comes back. Any navigation on the main line (arrows, move list, chart) leaves the review; "Show line" opens a variation without leaving it. Enter triggers the card's main button (focus moves to it after each step); Tab reaches the others.
+- **States** live in `public/js/review.js` (pure): `keyMoments`, `startReview`, `retry`, `tryMove`, `verdict`, `hint`, `showBest`, `next`, `jump`, `leave`, `back`, `repeat`, `score`. A Retry's wrong move never touches the game: it is only drawn while it is checked. The acceptance rule is Practice's `judge` (6 points of winning chance), called with a non-mate kind, so any mate for you is accepted.
+- **Whose side** uses the same rule as Practice (`myColors`: the side marked "You", the import username, or the only human side). Unknown: texts say White/Black, the chip reads "Only mistakes" and every mistake can be retried; "Practice these mistakes" is only offered when the side is known (Practice needs it).
+- **Opponent's mistakes**: "They should have played…", the green arrow for their best move and the red arrow for your punishing reply; if your next move was a Miss, the card says so with "See that move".
+- **Arrows:** chessground's right-click `green` brush is now orange (`--arrow-mine`); the app draws with its own `best` (green) and `threat` (red, thinner) brushes, colors in `app.css`. The red arrow is drawn after a Mistake or Blunder (the reply that punishes it), in the comment and in the review, with a one-line legend when both are on the board. The legend for engine arrows plus the green arrow is not done.
+- **Comment:** a line with the change in evaluation in words from the mover's side ("You go from equal to losing (−10)", `format.js` `evalLevel`, thresholds of §7.6), only when the level changes. The "Show line" button is named after the tactic (`explain.js` now also returns `goodKind`). The result reads "0-1 · Black wins (resignation)". Opening names drop the ECO code everywhere they are shown and, in Spanish, families and common variations are translated from `chess.json` (`public/js/openings.js`); unknown names stay in English.
+- **Bot hint:** three steps on the same button: what to look for (Practice's texts, from `explain.js` `bestMoveKind`), "Which piece?" (green circle) and "Show the move" (green arrow), with the text under the buttons.
+- **Not done:** the checking state has text but no progress bar (an indeterminate bar would need a looping animation outside the guide's durations).
 
 **Goal:** after analyzing, the user has a clear path: see the summary, walk through the game's key moments — their own mistakes, the opponent's mistakes and the great moves of both — retry their own mistakes, and practice them. It is chess.com's "summary first, then walk-through" with its key moments [chesscom §1], combined with the retry loop of Lichess's "Learn from your mistakes" [lichess §1].
 

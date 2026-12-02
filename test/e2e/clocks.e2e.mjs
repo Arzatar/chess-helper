@@ -52,6 +52,7 @@ export default async ({ app, page, ok, sleep, text, visible, lang, tr, pattern, 
   await page.$eval('#moveList [data-ply="10"]', e => e.click());
   await sleep(300);
   ok(pattern('app.clock.note', { spent: `[\\d${dec}]+ s`, clock: '2:\\d\\d' }).test(await text('#commentCard')), 'a normal move says how long it took');
+  await page.click('#btnFullSummary'); await sleep(300); // the full summary opens from the compact one
   const rows = await page.$$eval('#summaryCard tr[data-row] .name', els => els.map(e => e.textContent.trim()));
   ok(rows.join('|') === [tr('app.summary.avgTime'), tr('app.summary.lowTimeMoves'), tr('app.summary.lowTimeErrors')].join('|'), 'the summary has the time rows');
 
