@@ -39,7 +39,7 @@ export default async ({ app, page, ok, sleep, text }) => {
   await page.keyboard.press('ArrowDown');
   await sleep(400);
   const bottom = await text('#tagBottom');
-  ok(/0:0\d,\d/.test(bottom), `White's clock shows tenths with a comma at the end ("${bottom}")`);
+  ok(/0:0\d[.,]\d/.test(bottom), `White's clock shows tenths at the end ("${bottom}")`);
   ok(await page.$eval('#tagBottom .clock', e => e.classList.contains('critical')), "White's clock turns red");
 
   await page.$eval('#moveList [data-ply="63"]', e => e.click());
@@ -47,7 +47,7 @@ export default async ({ app, page, ok, sleep, text }) => {
   ok(/⏱ Jugada con (poco tiempo|apuro de tiempo): la pensó con 0:1\d/.test(await text('#commentCard')), 'the comment warns about time pressure');
   await page.$eval('#moveList [data-ply="10"]', e => e.click());
   await sleep(300);
-  ok(/⏱ Usó [\d,]+ s · le quedaban 2:\d\d/.test(await text('#commentCard')), 'a normal move says how long it took');
+  ok(/⏱ Usó [\d.,]+ s · le quedaban 2:\d\d/.test(await text('#commentCard')), 'a normal move says how long it took');
   const summary = await text('#summaryCard');
   ok(/Tiempo medio por jugada/.test(summary) && /Jugadas con poco tiempo/.test(summary) && /Errores con poco tiempo/.test(summary), 'the summary has the time rows');
 

@@ -1,8 +1,12 @@
 // Revisión de partidas (public/js/eval.js): categorías, precisión y libro de aperturas.
+import { setLanguage } from '../public/js/i18n.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { analyzeGame, winPct, formatScore, CLASSES, CLASS_ORDER } from '../public/js/eval.js';
 import { REFERENCE_GAMES, loadFixture, openingBook, readExpected } from './helpers.js';
+
+// These checks use the Spanish texts (until the tests cover both languages)
+setLanguage('es');
 
 const book = openingBook();
 const expected = readExpected();

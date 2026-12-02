@@ -4,6 +4,7 @@ import { EngineClient } from './engine.js';
 import { winPct, formatScore, analyzeGame, CLASSES, CLASS_ORDER } from './eval.js';
 import { classIcon } from './icons.js';
 import { formatNumber, formatEval } from './format.js';
+import { t, setLanguage, language, onLanguageChange, LANGUAGES } from './i18n.js';
 import { explainMove } from './explain.js';
 import {
   createGame, addMove, undoMoves, setSide, setResult, setTitle, replay, fenAt, canOverwrite,
@@ -16,6 +17,40 @@ import { parseTimeControl, moveTimes, clocksAt, formatClock, formatSpent, pressu
 import { possibleCastling, buildFen, positionProblems, parseFenParts, pieceBudget, MAX_EXTRA, START_BOARD } from './position.js';
 
 const $ = id => document.getElementById(id);
+
+// ---------------------------------------------------------------- Language and settings
+// Settings live on the server (settings.json in the data folder), so they survive updates and the
+// desktop shell can read them too. Loaded before anything is drawn.
+let settings = { language: 'en' };
+try { settings = { ...settings, ...(await (await fetch('/api/settings')).json()) }; } catch { /* defaults */ }
+setLanguage(settings.language);
+
+/** Fills the fixed texts of index.html: data-i18n (text) and data-i18n-<attribute> (title, aria-label, placeholder). */
+function applyStaticTexts(root = document) {
+  document.documentElement.lang = language();
+  root.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  const ATTRS = { title: 'i18nTitle', 'aria-label': 'i18nAriaLabel', placeholder: 'i18nPlaceholder' };
+  for (const [attr, data] of Object.entries(ATTRS)) {
+    root.querySelectorAll(`[data-i18n-${attr}]`).forEach(el => el.setAttribute(attr, t(el.dataset[data])));
+  }
+}
+applyStaticTexts();
+
+async function saveSettings(changes) {
+  settings = { ...settings, ...changes };
+  try {
+    const r = await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(settings) });
+    if (!r.ok) throw new Error(r.status);
+  } catch (err) {
+    showError(t('app.settings.saveError', { error: err.message }));
+  }
+}
+
+function openSettings() {
+  document.querySelectorAll('#settingsDialog input[name="language"]').forEach(r => { r.checked = r.value === language(); });
+  $('settingsDialog').showModal();
+}
+
 const engine = new EngineClient();
 let status = null; // datos de /api/status
 let openingBook = null; // base de aperturas (Libro), se carga al iniciar
@@ -1966,6 +2001,27 @@ $('pgnInput').addEventListener('input', () => { renderPgnCount(); pgnError(''); 
 $('btnPgnFile').onclick = () => $('pgnFile').click();
 $('pgnFile').onchange = e => { loadPgnFile(e.target.files[0]); e.target.value = ''; };
 $('btnBatchStop').onclick = stopBatch;
+
+// Settings
+$('btnSettings').onclick = openSettings;
+$('settingsClose').onclick = () => $('settingsDialog').close();
+$('settingsDialog').addEventListener('change', e => {
+  if (e.target.name === 'language') {
+    setLanguage(e.target.value);
+    saveSettings({ language: e.target.value });
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.key === ',') { e.preventDefault(); openSettings(); }
+});
+// A language change redraws everything that has text, without reloading
+onLanguageChange(() => {
+  applyStaticTexts();
+  refresh();
+  renderHistory();
+  if (S.view === 'new') renderNewGame();
+  renderPractice();
+});
 $('btnPracticeHint').onclick = practiceHint;
 $('btnPracticeSolution').onclick = showPracticeSolution;
 $('btnPracticeNext').onclick = nextExercise;

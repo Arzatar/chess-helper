@@ -22,6 +22,7 @@
     <button class="ghost history-toggle" id="btnHistory" title="Historial de partidas (H)">☰ Historial</button>
     <div class="brand"><span class="brand-icon">♞</span> Chess Helper <small class="app-version" id="appVersion"></small></div>
     <!-- Solo en la app de escritorio -->
+    <button class="ghost icon-btn settings-btn" id="btnSettings" data-i18n-title="app.settings.open" data-i18n-aria-label="app.settings.open" aria-label="Settings">⚙</button>
     <div class="help-menu">
       <button class="ghost icon-btn" id="btnHelp" title="Ayuda" aria-haspopup="menu" aria-expanded="false">?</button>
       <div class="menu hidden" id="helpMenu" role="menu">
@@ -31,9 +32,9 @@
       </div>
     </div>
     <nav class="tabs">
-      <button data-view="game" class="active">Partida</button>
-      <button data-view="new">Nueva partida</button>
-      <button data-view="practice" title="Ejercicios con las posiciones donde te equivocaste en tus partidas">Practicar</button>
+      <button data-view="game" class="active" data-i18n="app.tabs.game">Game</button>
+      <button data-view="new" data-i18n="app.tabs.play">Play</button>
+      <button data-view="practice" data-i18n="app.tabs.practice" data-i18n-title="app.tabs.practiceTip">Practice</button>
     </nav>
     <div class="engine-status" id="engineStatus" title="Stockfish usa solo lo que tu PC tiene libre, con prioridad baja"><span class="dot"></span><span>Conectando…</span></div>
     <select id="maxCpu" class="cpu-limit" aria-label="Máximo de CPU para Stockfish" title="Máximo de CPU que puede usar Stockfish, aunque el PC esté libre">
@@ -247,6 +248,22 @@
   </main>
 
   <!-- ===== Importar ===== -->
+  <dialog id="settingsDialog" aria-labelledby="settingsTitle">
+    <div class="dialog-head">
+      <h2 id="settingsTitle" data-i18n="app.settings.title">Settings</h2>
+      <button class="ghost close" id="settingsClose" data-i18n-aria-label="common.close" aria-label="Close">✕</button>
+    </div>
+    <section class="settings-group">
+      <h3 data-i18n="app.settings.general">General</h3>
+      <fieldset class="settings-row">
+        <legend data-i18n="app.settings.language">Language</legend>
+        <label><input type="radio" name="language" value="en"> English</label>
+        <label><input type="radio" name="language" value="es"> Español</label>
+      </fieldset>
+      <p class="hint" data-i18n="app.settings.languageHint">Changes the language of the interface. Saved games and PGN files are not affected.</p>
+    </section>
+  </dialog>
+
   <dialog id="importDialog">
     <div class="dialog-head">
       <div class="tabs small" id="importTabs">

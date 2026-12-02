@@ -1,0 +1,22 @@
+{
+  "advantage": {
+    "unknown": "not evaluated",
+    "won": "won",
+    "lost": "lost",
+    "youMate": "you have mate",
+    "opponentMate": "your opponent has mate",
+    "equal": "equal position",
+    "slight": {
+      "you": "you are slightly better",
+      "opponent": "your opponent is slightly better"
+    },
+    "clear": {
+      "you": "you have a clear advantage",
+      "opponent": "your opponent has a clear advantage"
+    },
+    "winning": {
+      "you": "you are winning",
+      "opponent": "you are losing"
+    }
+  }
+}

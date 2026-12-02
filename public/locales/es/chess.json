@@ -1,0 +1,22 @@
+{
+  "advantage": {
+    "unknown": "sin evaluar",
+    "won": "ganada",
+    "lost": "perdida",
+    "youMate": "tienes mate",
+    "opponentMate": "el rival tiene mate",
+    "equal": "igualdad",
+    "slight": {
+      "you": "estás algo mejor",
+      "opponent": "el rival está algo mejor"
+    },
+    "clear": {
+      "you": "tienes ventaja clara",
+      "opponent": "el rival tiene ventaja clara"
+    },
+    "winning": {
+      "you": "vas ganando",
+      "opponent": "vas perdiendo"
+    }
+  }
+}

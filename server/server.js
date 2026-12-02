@@ -2,6 +2,7 @@ import express from 'express';
 import { WebSocketServer } from 'ws';
 import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { exec } from 'node:child_process';
@@ -152,6 +153,20 @@ export async function startServer({
   const { gamesDir, practiceFile } = await migrateDataDir(dataDir, { log: msg => console.log(msg) });
   app.use('/api/games', historyRouter(createHistory(gamesDir)));
   app.use('/api/practice', jsonFileRouter(practiceFile));
+  // User settings (language…). The first time, people who already have saved games (they used a
+  // Spanish-only version) keep Spanish; a fresh install starts in English. The choice is saved.
+  const settingsFile = join(dataDir, 'settings.json');
+  app.get('/api/settings', async (_req, res) => {
+    try {
+      res.json(JSON.parse(await readFile(settingsFile, 'utf8')));
+    } catch {
+      const used = (await readdir(gamesDir).catch(() => [])).some(f => f.endsWith('.json'));
+      const settings = { language: used ? 'es' : 'en' };
+      await writeFile(settingsFile, JSON.stringify(settings)).catch(() => {});
+      res.json(settings);
+    }
+  });
+  app.use('/api/settings', jsonFileRouter(settingsFile));
 
   app.get('/api/status', (_req, res) => {
     res.json({

@@ -1,8 +1,12 @@
 // Number and evaluation formatting (public/js/format.js): one style for every screen.
+import { setLanguage } from '../public/js/i18n.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { formatNumber, formatEval, formatEvalFor, advantageWords } from '../public/js/format.js';
 import { formatScore } from '../public/js/eval.js';
+
+// These checks use the Spanish texts (until the tests cover both languages)
+setLanguage('es');
 
 test('numbers use comma decimals and a real minus sign, never "−0,0"', () => {
   assert.equal(formatNumber(77.14), '77,1');

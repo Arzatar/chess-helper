@@ -1,0 +1,17 @@
+{
+  "tabs": {
+    "game": "Game",
+    "play": "Play",
+    "practice": "Practice",
+    "practiceTip": "Exercises from the positions where you went wrong in your games"
+  },
+  "settings": {
+    "open": "Settings (Ctrl+,)",
+    "title": "Settings",
+    "general": "General",
+    "language": "Language",
+    "languageHint": "Changes the language of the interface. Saved games and PGN files are not affected.",
+    "saved": "Saved",
+    "saveError": "Could not save the settings ({error})."
+  }
+}

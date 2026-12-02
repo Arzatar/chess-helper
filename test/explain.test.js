@@ -1,9 +1,13 @@
 // Explicaciones de jugadas (public/js/explain.js) sobre jugadas reales de las partidas de referencia.
+import { setLanguage } from '../public/js/i18n.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { analyzeGame } from '../public/js/eval.js';
 import { explainMove } from '../public/js/explain.js';
 import { loadFixture, openingBook } from './helpers.js';
+
+// These checks use the Spanish texts (until the tests cover both languages)
+setLanguage('es');
 
 const book = openingBook();
 function explain(id, ply) {

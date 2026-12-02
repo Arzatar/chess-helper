@@ -1,0 +1,17 @@
+{
+  "tabs": {
+    "game": "Partida",
+    "play": "Jugar",
+    "practice": "Practicar",
+    "practiceTip": "Ejercicios con las posiciones donde te equivocaste en tus partidas"
+  },
+  "settings": {
+    "open": "Ajustes (Ctrl+,)",
+    "title": "Ajustes",
+    "general": "General",
+    "language": "Idioma",
+    "languageHint": "Cambia el idioma de la interfaz. Las partidas guardadas y los archivos PGN no cambian.",
+    "saved": "Guardado",
+    "saveError": "No se pudieron guardar los ajustes ({error})."
+  }
+}

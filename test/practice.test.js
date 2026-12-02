@@ -1,5 +1,6 @@
 // "Practica tus errores" (public/js/practica.js): qué posiciones se vuelven ejercicio, cómo se juzga
 // una jugada y en qué orden salen.
+import { setLanguage } from '../public/js/i18n.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
@@ -8,6 +9,9 @@ import {
   exercisesFrom, dedupe, kindOf, quickGain, judge, statusOf, recordAttempt, countStatus, pickNext, KINDS, MAX_MATE, MIN_WIN,
 } from '../public/js/practice.js';
 import { loadFixture, openingBook, REFERENCE_GAMES } from './helpers.js';
+
+// These checks use the Spanish texts (until the tests cover both languages)
+setLanguage('es');
 
 const book = openingBook();
 function exercises(id, colors = ['w', 'b']) {

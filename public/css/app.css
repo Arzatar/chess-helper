@@ -703,3 +703,13 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 .imported-info b { color: var(--text); }
 .players-card.imported .side-row { display: none; }
 .cg-wrap coords.files, .cg-wrap coords.squares { text-transform: lowercase; }
+
+/* ---------- Settings ---------- */
+.settings-btn { font-size: 16px; }
+body:not(.desktop) .settings-btn { margin-left: -14px; }
+#settingsDialog { width: min(520px, calc(100vw - 32px)); }
+#settingsDialog h2 { margin: 0; font-size: 18px; }
+.settings-group h3 { margin: 4px 0 8px; font-size: 14px; color: var(--text-2); }
+.settings-row { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; gap: 18px; align-items: center; margin: 0; }
+.settings-row legend { padding: 0 6px; color: var(--muted); font-size: 13px; }
+.settings-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
