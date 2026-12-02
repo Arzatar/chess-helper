@@ -4,6 +4,7 @@
 import { Chess } from 'chess.js';
 import { winPct } from './eval.js';
 import { explainMove } from './explain.js';
+import { advantageWords, formatEvalFor } from './format.js';
 
 const mates = (score, color) => score?.mate != null && score.win === color;
 const mateIn = score => Math.abs(score.mate);
@@ -116,21 +117,20 @@ export function judge({ kind, color, n = null, target, after, tolerance = 6 }) {
       if (remaining <= n - 1) return { ok: true, remaining };
       return { ok: false, text: `Sigue habiendo mate, pero tarda más (en ${remaining + 1} en vez de ${n}). Hay uno más rápido.` };
     }
-    return { ok: false, text: `Con esa jugada ya no hay mate: ${scoreText(after, color)}.` };
+    return { ok: false, text: winFor(after, color) >= 70 ? 'Con esa jugada sigues ganando, pero ya no hay mate.' : `Con esa jugada ya no hay mate (${advantageWords(after, color)}).` };
   }
   if (mates(after, color)) return { ok: true };
   if (mates(after, other(color)) && !mates(target, other(color))) return { ok: false, text: 'Con esa jugada el rival te puede dar mate.' };
   const have = winFor(after, color), want = winFor(target, color);
   if (have >= want - tolerance) return { ok: true };
-  return { ok: false, text: `Con esa jugada tu posición queda en ${scoreText(after, color)}; la mejor dejaba ${scoreText(target, color)}.` };
+  return { ok: false, text: `Con esa jugada: ${advantageWords(after, color)} (${scoreText(after, color)}). Con la mejor: ${advantageWords(target, color)} (${scoreText(target, color)}).` };
 }
 
 /** Evaluación desde tu lado, para mostrar: "+2,4", "−0,8", "mate a tu favor", "mate en contra". */
 export function scoreText(score, color) {
   if (!score) return '?';
   if (score.mate != null) return score.win === color ? 'mate a tu favor' : 'mate en contra';
-  const v = (color === 'w' ? score.cp : -score.cp) / 100;
-  return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1).replace('.', ',')}`;
+  return formatEvalFor(score, color);
 }
 
 // ------------------------------------------------------------------ Progreso y repaso

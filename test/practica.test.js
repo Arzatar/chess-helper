@@ -80,12 +80,15 @@ test('juzgar una jugada distinta a la de Stockfish', () => {
   // Mate en 2: otra jugada que mantiene el mate en 1 sirve; una que lo alarga, no
   assert.deepEqual(judge({ kind: 'mate', color: 'w', n: 2, after: { mate: -1, win: 'w' } }), { ok: true, remaining: 1 });
   assert.match(judge({ kind: 'mate', color: 'w', n: 2, after: { mate: -3, win: 'w' } }).text, /tarda más \(en 4 en vez de 2\)/);
-  assert.match(judge({ kind: 'mate', color: 'w', n: 2, after: { cp: 900 } }).text, /ya no hay mate: \+9,0/);
+  assert.equal(judge({ kind: 'mate', color: 'w', n: 2, after: { cp: 900 } }).text, 'Con esa jugada sigues ganando, pero ya no hay mate.');
+  assert.equal(judge({ kind: 'mate', color: 'w', n: 2, after: { cp: 30 } }).text, 'Con esa jugada ya no hay mate (igualdad).');
+  // Con negras, la ventaja se cuenta desde su lado: +9 de las negras es "sigues ganando"
+  assert.equal(judge({ kind: 'mate', color: 'b', n: 2, after: { cp: -900 } }).text, 'Con esa jugada sigues ganando, pero ya no hay mate.');
   // Ganar material: vale si queda casi igual de bien
   assert.equal(judge({ kind: 'material', color: 'b', target: { cp: -400 }, after: { cp: -380 } }).ok, true);
   const bad = judge({ kind: 'material', color: 'b', target: { cp: -400 }, after: { cp: -40 } });
   assert.equal(bad.ok, false);
-  assert.equal(bad.text, 'Con esa jugada tu posición queda en +0,4; la mejor dejaba +4,0.');
+  assert.equal(bad.text, 'Con esa jugada: igualdad (+0,4). Con la mejor: tienes ventaja clara (+4,0).');
   // Una jugada que da mate siempre sirve
   assert.equal(judge({ kind: 'save', color: 'w', target: { cp: 100 }, after: { mate: -2, win: 'w' } }).ok, true);
   assert.equal(judge({ kind: 'save', color: 'w', target: { cp: 100 }, after: null }).ok, false);

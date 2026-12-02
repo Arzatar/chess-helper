@@ -1,5 +1,6 @@
 // Relojes de partidas importadas: lee el control de tiempo y los [%clk] del PGN, calcula el tiempo
 // que usó cada jugada y si se jugó con poco tiempo. Sin interfaz.
+import { formatNumber } from './format.js';
 
 /**
  * Control de tiempo del encabezado TimeControl del PGN.
@@ -35,7 +36,7 @@ export function readClocks(chess) {
 export function formatClock(sec) {
   if (sec == null) return '';
   const s = Math.max(0, sec);
-  if (s < 10) return `0:0${s.toFixed(1)}`;
+  if (s < 10) return `0:0${formatNumber(s, 1)}`;
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = Math.floor(s % 60);
   const mm = h ? String(m).padStart(2, '0') : String(m);
   return `${h ? `${h}:` : ''}${mm}:${String(r).padStart(2, '0')}`;
@@ -44,7 +45,7 @@ export function formatClock(sec) {
 /** Tiempo usado en una jugada: "0.4 s", "12 s", "1:05". */
 export function formatSpent(sec) {
   if (sec == null) return '';
-  if (sec < 10) return `${sec.toFixed(1)} s`;
+  if (sec < 10) return `${formatNumber(sec, 1)} s`;
   if (sec < 60) return `${Math.round(sec)} s`;
   return formatClock(sec);
 }

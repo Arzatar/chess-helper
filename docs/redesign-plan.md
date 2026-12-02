@@ -1,0 +1,411 @@
+# Redesign plan
+
+How to bring Chess Helper (version 1.8.2) in line with the shared guide (`../guia-diseno-apps`) and [design.md](design.md), in phases. Each phase is a version that is released on its own, can be used without waiting for the next one, and does not break what already works.
+
+References use the same notation as `design.md`: *[A7.1]* is item 1 of section 7 of the audit, *[P3]* is problem 3 in its priority table, and *[chesscom §N]*, *[lichess §N]* and *[conv §N]* are the research notes. The shared guide is written in Spanish, so its section titles are quoted in Spanish with an English gloss.
+
+**Sizes:** S = 1–2 work sessions · M = 3–5 sessions · L = 6–10 sessions.
+
+## Summary
+
+| Phase | Goal | Size | Suggested version | Status |
+|---|---|---|---|---|
+| 0 | Fix the audit's defects and accessibility failures | S–M | 1.8.3 | **Done** |
+| 1 | English codebase and i18n: code in English, interface in English or Spanish | L | 1.9.0 | Next |
+| 2 | Tokens and visual base: same look, no loose values, light theme prepared | L | 1.10.0 | |
+| 3 | Layout, navigation and Settings: full Settings page, blue board, themes, narrow window, keyboard, undo | L | 1.11.0 | |
+| 4 | Guided review of both players' key moments | M–L | 1.12.0 | |
+| 5 | Practice: spaced repetition and "Convert advantages" | M | 1.13.0 | |
+| 6 | First run and empty states | S–M | 1.14.0 | |
+| 7 | Polish: sounds, figurine notation, high contrast, board accessibility | M–L | 1.15.0 or later | |
+
+The order has a reason. First, what is broken gets fixed (Phase 0). Then the code moves to English and every text goes into a catalog (Phase 1): every later phase writes new texts, and writing them once in two catalogs is far cheaper than translating them afterwards. Then come the tokens, so everything new is built on them. New features come last. Phase 6 is cheap and can move earlier if testing with people shows someone gets lost at the start.
+
+## What does not change in any phase
+
+This is the "evolve, don't revolutionize" rule (Guide, rule 8; GUIA.md › *Los errores de rediseño que provocan rechazo* — "redesign mistakes that cause rejection"):
+
+- The board on the left and the panel on the right. The three tabs in the same place: Game · Play · Practice. Only the middle tab's name changes ("Nueva partida" becomes "Play" / "Jugar"), in Phase 1.
+- The history as a panel on the left, with its button and the H key.
+- Navigation with ← → ↑ ↓, the mouse wheel and F.
+- The green accent and the warm dark background as the default look. The board becomes blue by default (owner's decision), with today's brown one click away in Settings (Phase 3).
+- The names, colors and icons of the 10 categories.
+- **Classification and accuracy.** They are calibrated against chess.com, and the tests with `test/fixtures` must keep giving the same values. No design phase touches `eval.js` except to move colors out of it, and the Phase 1 renames must not change a single number.
+- What the audit asks to keep: plain-language explanations, the two-level hint, the multi-game analysis bar that does not block, the "engine off while you play" notice, and the green update arrow.
+- No target gets smaller.
+- **Saved games and practice progress keep working** across every update (see Phase 1).
+
+## How each phase is tested
+
+1. **Unit tests** with `npm test` (Node's test runner, `test/*.test.js`), which also run on GitHub before each release. Each phase adds its own, listed below.
+2. **End-to-end tests** with `npm run e2e` (puppeteer-core and the installed Chrome, scripts in `test/e2e/`), against `npm run web` and a temporary data folder. They run at 1600×1000, 1280×800, 960×1000 (half screen) and 900×700 (the window minimum). Any `prompt`, `confirm` or `alert` dialog counts as a failure. They do not run on GitHub because they need Chrome. **From Phase 1 on, the whole end-to-end suite runs twice: once in English and once in Spanish.**
+3. **By hand, in the installed app (Electron):** what the browser cannot reproduce, such as the title bar, Snap Layouts and native dialogs. That is how it was discovered that `prompt()` does not exist in Electron.
+4. **The guide's checklist** on the screens that were touched.
+5. **Testing with people** at the end of Phases 3 and 5 (Guide, rule 10): 3 to 5 people, including the app's second user, with written tasks and without helping them, and with at least one person using each language. For example: "Import your last game and find out which was your worst move" or "Solve three exercises". The three most serious problems are fixed before moving on.
+
+---
+
+## Phase 0 · Quick fixes — done
+
+**Status:** implemented. New code from this phase is already written in English: the shared formatting module `public/js/format.js` with its test `test/format.test.js`, and the end-to-end tests in `test/e2e/` (run with `npm run e2e`). The rest of the code it touched is still in Spanish and is migrated in Phase 1.
+
+**Goal:** fix the real defects and the accessibility failures that need no redesign. No area moves.
+
+**Tasks**
+
+1. **Main button contrast.** Text on the green becomes `--on-accent` (`#10140c`, 7.29:1). This affects the main button, active chips, the editor's active tool and the step numbers. The disabled main button looks neutral [P1, A2.4-1, A5.4, A14.3].
+2. **Collapsed chart.** `flex-shrink: 0` on the panel cards and a minimum height of 100 px for the chart [P4, A2.6-1].
+3. **History and keyboard.** When closed it is `inert`. Esc closes it even with focus in the search box, and on close focus returns to the "History" button. H no longer types an "h" in the search box [P2, A7.1–A7.3].
+4. **Rows that open with the keyboard.** History rows and Import results become `<button>` elements [P5, A7.5].
+5. **Own visible focus:** a 2 px outline in the accent across the whole app [A12, A14.4].
+6. **Accessible names.** `aria-label` on every icon button (⏮ ◀ ▶ ⏭ ⇅ ✕ ✎ 🗑 ?), a label on the six `<select>` elements, and a name and visible border (`--control-border`) on the engine switch [A14.4, A2.3-2, A8.3].
+7. **Errors out of the toasts.** The PGN is validated before the dialog closes and the error appears below the text area. Errors when saving, reading a file or from the engine go to a banner that is closed by hand (a minimal version of the component). Toasts are announced with `aria-live`, pause under the pointer and move to the top-right corner so they do not cover the board navigation [P3, A8.1, A9.1–A9.3].
+8. **"You / You" in imported games.** The card is replaced by a read-only line: "Imported from chess.com · name (White) vs name" [P7, A2.2-1].
+9. **Microcopy and numbers:**
+   - "de el" becomes "del" and "a el" becomes "al" [A2.5-1];
+   - a single formatting function (`format.js`) with a decimal comma and the − sign for accuracy, evaluations, lines and the clock [A2.1-5, P15]; Phase 1 makes it follow the interface language;
+   - mate is written "M3" [A2.1-3];
+   - in Practice, the evaluation is given from the user's side and in words [A6.1], and the task is not recalculated while a wrong answer is shown [A6.2];
+   - the editor counter appears only near the limit [A5.1];
+   - coordinates are lowercase [A2.1-4].
+10. **Minimum sizes.** Nothing below 12 px (evaluation bar label and time per move) [A2.1-3, A2.7-1]. `button.small` at least 28 px tall and engine-line moves at least 24 px [A13].
+11. **Summary counts** in `--text`; color stays only in the icon [A2.8-1].
+12. **Reduce motion:** the block from `tokens.css` is added [A14.1].
+13. **End-to-end tests in the repository.** The puppeteer scripts from earlier phases lived outside the project. They move to `test/e2e/` with an `npm run e2e` command, which does not run on GitHub because it needs Chrome.
+
+**What stays the same:** the whole look, except the green button's text, which goes from white to dark.
+
+**How it is tested**
+
+- *Unit:*
+  - new `format.test.js` (decimals, − sign, mate, clock, Elo without separator);
+  - in `explicaciones.test.js` (renamed in Phase 1), no explanation generated from the `test/fixtures` games contains "de el" or "a el";
+  - in `practica.test.js` (renamed in Phase 1), messages are given from the user's side;
+  - a contrast test (`contrast.test.js`) that reads the variables in `app.css` and requires 4.5:1 for text and 3:1 for controls for each pair in `design.md` §3.2. If it did not ship with Phase 0, it is added in Phase 2 together with the light theme.
+- *End-to-end:*
+  - the chart is taller than 0 px at 1600×1000 and 1280×800;
+  - 30 presses of Tab never enter the closed history;
+  - H opens the history without typing and Esc closes it;
+  - a saved game is opened with the keyboard only;
+  - an invalid PGN leaves the dialog open with the error visible;
+  - an `aria-live` region exists.
+
+---
+
+## Phase 1 · English codebase and i18n
+
+**Goal:** the whole project is in English, and the interface can be shown in English (default) or Spanish. For the user the visible change is the language; nothing moves and nothing is lost.
+
+### What "English codebase" means
+
+| Area | Rule |
+|---|---|
+| Code | Identifiers, file and folder names, and comments in English |
+| Tests | Test files, test names and messages in English |
+| Documents | README, CLAUDE.md and `docs/` in English (the docs already are) |
+| Commits and releases | Commit messages and release notes in English from this phase on |
+| Interface | No text written in the code: every text lives in the catalogs `en` and `es` |
+| User data | Saved games and files keep working (see "Saved data") |
+
+### File renames
+
+`public/js/explain.js`, `app.js`, `engine.js`, `eval.js`, `icons.js` and the new `format.js` keep their names. The rest:
+
+| Current name | New name |
+|---|---|
+| `public/js/partida.js` | `public/js/game.js` |
+| `public/js/posicion.js` | `public/js/position.js` |
+| `public/js/reloj.js` | `public/js/clock.js` |
+| `public/js/importar.js` | `public/js/import.js` |
+| `public/js/practica.js` | `public/js/practice.js` |
+| `server/historial.js` | `server/history.js` |
+| `scripts/sin-regulacion.ps1` | `scripts/no-throttling.ps1` (also update the two entries in `package.json` › build) |
+| `test/partida.test.js` | `test/game.test.js` |
+| `test/posicion.test.js` | `test/position.test.js` |
+| `test/reloj.test.js` | `test/clock.test.js` |
+| `test/importar.test.js` | `test/import.test.js` |
+| `test/practica.test.js` | `test/practice.test.js` |
+| `test/historial.test.js` | `test/history.test.js` |
+| `test/motor.test.js` | `test/engine.test.js` |
+| `test/explicaciones.test.js` | `test/explain.test.js` |
+| `test/revision.test.js` (tests `eval.js`: categories, accuracy, opening book) | `test/eval.test.js` |
+| `test/actualizar-esperados.mjs` | `test/update-expected.mjs` |
+| `test/fixtures/esperados.json` | `test/fixtures/expected.json` |
+| `test/fixtures/pN-analisis.json` | `test/fixtures/pN-analysis.json` (the `pN.pgn` files keep their names) |
+| `docs/diseno.md`, `docs/plan-rediseno.md` | `docs/design.md`, `docs/redesign-plan.md` (already done) |
+
+New files added in this phase: `public/js/i18n.js`, `public/js/notation.js`, `public/locales/en.json`, `public/locales/es.json`, and the tests listed below. Later phases also use English names (for example the guided review is `public/js/review.js` with `test/review.test.js`).
+
+Renames are done with `git mv` so the history of each file is kept, and in a separate commit from content changes, so each step is easy to review.
+
+### Saved data
+
+The data on disk belongs to the user and must keep working. What exists today:
+
+| What | Where | Plan |
+|---|---|---|
+| Games folder | `%APPDATA%\Chess Helper\partidas\` (one JSON file per game) | On first start of 1.9.0, rename the folder to `games\` (a single, instant rename on the same disk). If `games\` already exists or the rename fails, keep using `partidas\` and log it. The code keeps reading `partidas\` as a fallback for several versions. |
+| Practice progress | `%APPDATA%\Chess Helper\practica.json` | Same approach: rename to `practice.json`, with the old name as fallback. |
+| Fields inside a game file | Already English (`id`, `moves`, `sides`, `headers`, `analysis`, `result`…) | No change. |
+| Result reason | Stored today as Spanish text ("Jaque mate", "Te rendiste"…) | New games store a code (`checkmate`, `resigned`, `stalemate`, `timeout`, `repetition`, `fifty-moves`, `insufficient-material`, `agreement`) that each language translates. When reading an old file, known Spanish texts are mapped to their code; an unknown text is shown as it is. The game's `version` goes from 1 to 2 when saved; version 1 files are still read. |
+| Exercise kinds | Already English codes (`mate`, `material`, `fork`, `save`, `defend`) | No change; their hint texts move to the catalogs. |
+| Browser storage keys | `user-chesscom`, `user-lichess`, `maxCpu` | Already English; kept. |
+| Internal API routes | `/api/partidas`, `/api/practica` | Renamed to `/api/games` and `/api/practice`. The app and its server always ship together, so no compatibility is needed. |
+| App data folder | `%APPDATA%\Chess Helper\` | Unchanged. |
+| Opening names stored in game summaries | Already English (from Lichess's database) | Unchanged; the Spanish UI translates them when showing them (`design.md` §7.1). |
+
+Before release, the migration is tried on a **copy** of real data from 1.8.x.
+
+### The i18n layer
+
+1. **Catalogs:** `public/locales/en.json` and `es.json`, with keys grouped by screen (`review.retry`, `history.empty.title`…). English is the source. The Spanish catalog starts from today's Spanish texts, so Spanish users read the same words as before.
+2. **`i18n.js`:** `t(key, values)` with placeholders (`{n}`, `{piece}`), plural forms via `Intl.PluralRules`, the current language, and an English fallback for a missing key (which the tests forbid anyway).
+3. **Static HTML:** texts and accessible names in `index.html` are marked with `data-i18n` attributes and filled at start and on each language change. `<html lang>` follows the language.
+4. **Numbers and dates:** `format.js` (from Phase 0) takes the language and uses `Intl.NumberFormat` and `Intl.DateTimeFormat` (`design.md` §7.5): "77.1 · +1.5" in English, "77,1 · +1,5" in Spanish.
+5. **Notation:** `notation.js` turns standard moves into what is shown: English letters (Ng5) or Spanish letters (Cg5) by language. Only the piece letter changes, never the square. PGN and FEN stay in standard English. (Figurines come in Phase 7.)
+6. **Explanations:** `explain.js` keeps building sentences from verified facts, but through templates per language with small grammar helpers: Spanish articles, gender and "del/al"; English "a/an".
+7. **Server and Electron messages:** the server returns error codes (`user-not-found`) instead of Spanish sentences, and the page translates them. Native dialogs and title-bar tooltips use the same catalogs. Logs stay in English for diagnosis.
+8. **Language switch:** a first version of the Settings page (opened with a "Settings" button in the title bar and Ctrl+,) with **General › Language: English · Español**. It applies instantly and is remembered. Phase 3 completes the page.
+9. **Default language:** English. For people already using the app, see the open question at the end.
+10. **Tab rename:** the middle tab becomes "Play" (Spanish: "Jugar"), in the same place.
+11. **Translate README and CLAUDE.md.** CLAUDE.md points to `docs/design.md` and states the rule: code, comments, docs, tests and commits in English; interface texts only in the catalogs.
+12. Also in English: `package.json` description, the installer and the release notes.
+
+**Suggested order inside the phase** (tests pass after each step): first the catalogs and `i18n.js` with Spanish only (nothing changes on screen); then the renames and English comments; then the English catalog, the switch and English as default.
+
+**What stays the same:** every screen, position and behavior; the Spanish wording; the classification and accuracy numbers.
+
+**How it is tested**
+
+- *Unit:*
+  - new `i18n.test.js`: both catalogs have exactly the same keys, no empty texts, the same placeholders in each pair, and the plural forms each language needs;
+  - `format.test.js` covers every case in both languages (77.1 / 77,1; +1.5 / +1,5; −0.3 / −0,3; M3; 0:08.5 / 0:08,5; 75% / 75 %; 12,500 / 12.500; Elo 1500 without separator in both; May 12, 2025 / 12 may 2025);
+  - new `notation.test.js`: Nf3 → Cf3, Qxe6 → Dxe6, Bb5 → Ab5 (the b-file is untouched), Rxe1 → Txe1, Kg1 → Rg1, e8=Q+ → e8=D+, O-O-O and exd5 unchanged;
+  - `explain.test.js` generates the explanations for the fixture games in both languages: no missing keys or leftover `{placeholders}`, no "de el"/"a el" in Spanish, correct "a/an" in English;
+  - `eval.test.js` (the former `revision.test.js`) passes with `expected.json` unchanged: proof that the renames changed no numbers;
+  - new `saved-data.test.js`: a 1.8.x game file and practice file (copied into the fixtures with names replaced) load correctly; the `partidas` → `games` and `practica.json` → `practice.json` migration works in a temporary folder, including the fallback when the rename fails; old Spanish result reasons become codes;
+  - new `english-code.test.js`: scans `public/js`, `server`, `electron`, `scripts` and `test` and fails on Spanish leftovers (accented letters, ¿ ¡ ñ) outside `es.json` and a short list of justified exceptions (the migration's mapping of old Spanish texts).
+- *End-to-end:*
+  - the whole suite in English and again in Spanish;
+  - switching the language in Settings changes visible texts, accessible names, `lang`, move letters and number formats without reloading, and the choice survives a restart;
+  - at 960×1000 and 900×700, in both languages, no button, tab or label overflows or is cut off;
+  - after starting with a copy of 1.8.x data, every old game opens and practice progress is intact.
+- *By hand (Electron):* title-bar tooltips, update arrow label, native file dialogs and an error banner coming from the server (user not found), in both languages.
+
+---
+
+## Phase 2 · Tokens and visual base
+
+**Goal:** `app.css` uses only variables from the guide and from `design.md`, with a result that **looks nearly identical**. It is a tidying phase, not a style phase. Both theme color sets are defined here, though the light theme is only offered in Phase 3.
+
+**Tasks**
+
+1. Copy `tokens.css` to `public/css/tokens.css`, load it before `app.css`, and add the color roles from `design.md` §3.2 (dark) and §3.3 (light), including the new `--accent-text` and `--cls-ring` roles.
+2. Replace the 92 loose hex colors and 17 loose `rgba()` values [P8, A14.1]. Category colors become `--cls-*` in CSS with a single source of truth for the JS. The SVG chart uses variables [A2.6].
+3. Radius 4 / 8 / 12 (the dialog goes from 12 to 8 px), spacing in multiples of 4, type scale 12/14/18/20/28 with weights 400 and 600 (no 700 or 800) and the "Segoe UI Variable Text" font [A14.1, A2.8-2].
+4. Durations and curves from the guide. The update arrow animation drops to 300 ms or less, and the board animates at 200 ms [A14.1].
+5. **Icons:** a single SVG family (Lucide) instead of Unicode characters and emojis. This includes the bot avatars, the circle next to the player's name (becomes a king icon), the logo and the favicon [P9, A14.6, A4.3, A2.1-1, A1.5, A6.6].
+6. **Category icons:** a thin dark outline on the white symbol, and the `--cls-ring` ring for the light theme (`design.md` §3.5; a new finding, not in the audit).
+7. 48 px title bar and the "Update" label next to the green arrow [A1.4, A1.7].
+8. Unify the button variants (main, secondary, tertiary, icon) and create the inline notice component with its 4 types [A14.7]. "Show line" and "Stop" become secondary buttons [A2.5-3, A10.2]. Fields and selects get `--control-border` [A14.3].
+
+**What stays the same:** the position of everything, the recognizable colors, the category icons and the target sizes.
+
+**How it is tested**
+
+- *Unit:* new `styles.test.js`, which walks `app.css` and fails on any color, radius, duration or font size outside the theme blocks (with a short list of justified exceptions, such as chessground's own colors). `contrast.test.js` covers every role in **both themes** and the category icons against `--panel` (3:1 or more, with the ring in light).
+- *End-to-end:*
+  - in the three views, no computed text is smaller than 12 px and no weight other than 400 or 600;
+  - every button has an accessible name;
+  - every target is at least 24×24;
+  - before/after screenshots at the 4 widths, compared by eye: the change should not be noticeable except for the icons;
+  - screenshots with the light theme forced, at the 4 widths, to check nothing is unreadable before it is offered.
+
+---
+
+## Phase 3 · Layout, navigation and Settings
+
+**Goal:** everything can be found and used without a mouse, the app works at half screen, nothing is lost with one click, and the owner's appearance choices (board, theme) are in place.
+
+**Tasks**
+
+1. **Full Settings page** (`design.md` §5.9), building on the first version from Phase 1. Categories and a search box:
+   - *General:* Language (from Phase 1), Theme (**Dark** · Light · Follow Windows; the title bar is recolored with it).
+   - *Board:* Board color (**Blue** · Brown · Green, with previews), coordinates on every square, piece animation.
+   - *Analysis:* analysis quality with a label, engine lines, engine depth, engine arrows.
+   - *Performance:* maximum processor use (leaves the title bar; the old `maxCpu` value is carried over).
+   - *Accessibility:* reduce motion, single-key shortcuts on/off.
+   - *About:* version, check for updates, logs, copy diagnostics.
+
+   Each option applies instantly and has "Reset" [P11, A1.2, A2.3-1, A2.4-2]. Options from later phases (Sounds, Move notation) are added to this page when they arrive.
+2. **Blue board by default.** A small stylesheet with the Blue and Green boards (chessground only ships brown); colors and checks in `design.md` §4.1. Because this changes what existing users see, a one-time tip after the update says: "The board is now blue. You can switch back to brown in Settings › Board." (Guide, rule 8: leave a way back.)
+3. **Engine status in words** in the title bar, with details in the tooltip and in Settings [A1.1, A1.6].
+4. **Help menu**, labeled and navigable with arrow keys, with Keyboard shortcuts, About (version, logs, copy diagnostics) and Check for updates [A1.3, A11].
+5. **Narrow window:** two columns from 900 px, with a 300–340 px panel [P10, A14.4]. The panel order is that of `design.md` §5.2, with the mode notice and its button inside [A2.2-2].
+6. **Analysis of a game:** can be cancelled and shows how long is left. "Game analyzed ✓" is a state, not a disabled button, and "Analyze 1 new move" only appears when needed [P12, A2.4-3, A2.4-4, A10.1].
+7. **Undo instead of confirm.** Deleting a game acts at once and shows "Game deleted · Undo", with a 30-day trash (a `trash` folder). Resigning shows "You resigned · Undo". Every `confirm()` disappears [P6, A4.1, A7.4].
+8. **History:** each game's result from the user's side, Ctrl+F to search, and a more opaque scrim [A7.8, A7.9].
+9. **Against a bot:** the engine and analysis cards collapse during the game, and the bot's level is given in words [A4.4, A4.5].
+10. **Editor (Play tab):** the palette becomes keyboard-friendly buttons, the tools' active state is a border, problems are explained in one sentence with "Why?", and the editor actions go below the board [A5.2, A5.3, A5.5, A5.7].
+11. **Keyboard:**
+    - the move list can be walked with the keyboard [A2.7-2];
+    - the new shortcuts from `design.md` §8: Home/End, Ctrl+Z, Ctrl+F, Ctrl+O, Ctrl+,, ? and Ctrl+/;
+    - a shortcut sheet;
+    - a switch to turn off single-letter shortcuts.
+12. **Remember** the window's size, position and last view [A14.8].
+
+**What stays the same:** the tabs, the history on the left, the H key, all the arrow keys and the location of existing cards. Settings gathers options but does not remove buttons used every day.
+
+**How it is tested**
+
+- *Unit:* in `history.test.js`, delete, restore and empty the trash after 30 days with a simulated clock. Settings are saved and reset; the old `maxCpu` value is carried over.
+- *End-to-end (both languages):*
+  - at 960×1000, the move comment is visible next to the board without scrolling;
+  - a change in Settings applies without reloading and is still there after reloading;
+  - theme: Dark, Light and Follow Windows (emulated) change colors instantly; contrast is checked in both;
+  - board color: Blue is the default on a fresh data folder; Brown and Green apply instantly;
+  - delete then Undo brings the game back; resign then Undo gives the turn back;
+  - a full keyboard-only journey: open the history, open a game, walk the moves, open Settings and come back.
+- *By hand (Electron):* the title bar is recolored when the theme changes, including Follow Windows when Windows switches.
+- **Testing with people, first round.**
+
+---
+
+## Phase 4 · Guided review of key moments
+
+**Goal:** after analyzing, the user has a clear path: see the summary, walk through the game's key moments — their own mistakes, the opponent's mistakes and the great moves of both — retry their own mistakes, and practice them. It is chess.com's "summary first, then walk-through" with its key moments [chesscom §1], combined with the retry loop of Lichess's "Learn from your mistakes" [lichess §1].
+
+**Tasks**
+
+1. **Compact summary** in the place of "Analyze": each side's accuracy, the breakdown ("Your mistakes 3 · Opponent's mistakes 4 · Great moves 2") and the main button "Review key moments (N)". The full summary opens from there [chesscom §8 lesson 1; A2.8-4].
+2. **Key moments** (`design.md` §5.3): Mistake, Miss and Blunder by **either** player, plus Brilliant and Great by either player, in game order. Inaccuracies are not included. Chips in the header: **All** · Only my mistakes.
+3. **Review** as a pure module (`public/js/review.js`) with the states of `design.md` §5.3. Your mistakes offer **Retry** (explained, searching, checking, wrong, right, solution shown); the opponent's mistakes and the great moves show the explanation and the best move with "Show line" and "Next". Shared states: left the review, end. It shares with `practice.js` the rule for accepting moves almost as good as the best.
+4. **Whose side is yours:** taken from the import username or the side marked "You"; if unknown, texts say White/Black and Retry is offered for both sides.
+5. **Arrows:**
+   - in the review, only the green arrow;
+   - the engine's arrows, behind "Engine arrows";
+   - the opponent's reply, in red with its text;
+   - the user's drawings, in orange;
+   - a legend when two kinds are shown at once [P14, A2.1-2].
+6. **Comment:** the change in evaluation is given in words and from the side of whoever moved [A2.5-2]. Buttons carry the tactic's name ("Show the fork") [chesscom §1]. The result is given in words [A2.7-3] and the opening without ECO code, translated in the Spanish UI [A2.8-3].
+7. **The hint against a bot** gets two steps with text, like Practice's [A4.2].
+8. At the end of the review, "Practice these mistakes" opens Practice filtered to that game.
+
+**What stays the same:** each move's comment as it is, free navigation through the game (the review is an option, not a forced mode) and the classification.
+
+**How it is tested**
+
+- *Unit:* new `review.test.js`:
+  - which moments are chosen in the `test/fixtures` games, for each player, and with the "Only my mistakes" filter;
+  - "yours" when the side is known and when it is not;
+  - every transition of a Retry (searching → wrong → right, show the solution, skip, leave and come back, end);
+  - opponent moments and great moves never enter a searching state;
+  - the wrong move is removed from the game;
+  - the threshold for accepting a move.
+
+  `eval.test.js` must keep passing unchanged.
+- *End-to-end (both languages):* a full review with the keyboard only (Enter for Next), going through at least one moment of each kind. While searching, no evaluation bar or arrows are visible and L does not turn the engine on.
+
+---
+
+## Phase 5 · Practice
+
+**Goal:** exercises come back when it is time to review them, and there is a module for learning to win games that were already won.
+
+**Tasks**
+
+1. **Spaced repetition,** adapting Chessable's schedule [conv §3]. Each exercise moves up a level when solved (1 day → 3 days → 1 week → 2 weeks → 1 month) and goes back to the start when failed. Reaching "1 month" marks it as mastered. The header says "Due today: N · Mastered: N", and the ones due today come first, then new ones. Existing progress is migrated without loss: what was solved starts at level 1 and what was failed is due today.
+2. **"Convert advantages"** (new filter). It takes positions from the user's games where they were winning (more than +3 from their side) and did not win, and plays them from there against Stockfish. The exercise is passed by winning or by keeping the advantage for a fixed number of moves. It is Aimchess's "Advantage Capitalization" module [conv §3] and reuses the bots.
+3. The empty state has buttons: [Import games] and [Analyze the missing ones] [A6.3, P13].
+4. **Buttons:** Next is the main button only after solving, and Skip becomes tertiary [A6.5]. "Open the game at this move" is a button [A6.4]. The board controls stay visible [A6.7].
+5. When an exercise is mastered, a discreet notice. No streaks, lives or scores (`design.md`, principle 5).
+
+**What stays the same:** the two-level hint, the inline answer with ✓/✗, the filters, each exercise's origin, and accepting equally good moves.
+
+**How it is tested**
+
+- *Unit:* in `practice.test.js`:
+  - the schedule with simulated dates;
+  - back to the start on failure;
+  - migration of old progress;
+  - which `test/fixtures` positions enter "Convert advantages".
+- *End-to-end (both languages):* solve an exercise and check it does not come back before its date; fail it and check it comes back today; play a "Convert advantages" exercise to the end.
+- **Testing with people, second round.**
+
+---
+
+## Phase 6 · First run and empty states
+
+**Goal:** someone who opens the app for the first time knows what to do without being told. There will be no card tutorial (GUIA.md › *Estados vacíos y primera ejecución* — "empty states and first run").
+
+**Tasks**
+
+1. **Empty states** with a headline, a sentence and a button in the move list, the history and Practice [P13, A3, A7.7].
+2. **First time in Game:** a "Start here" block with [Import my games] · [Play a bot] · [Set up a position]. It disappears as soon as there is a game.
+3. The empty board is called "Free analysis", the engine draws no arrows until asked, and "Undo" is not shown without moves [A3].
+4. **"What's new" card** after an update: it can be closed and appears only once [A1.7, A14.8].
+5. **Category legend** ("What does each category mean?") [A14.5].
+6. **Import:** errors suggest a fix and the results list has "Import all (N)" [A8.2, A8.5].
+7. **One-time tips** for what is hidden today: the wheel over the board, clicking the chart, and right-click to draw [A12].
+
+**What stays the same:** the help texts of the editor and of Practice, which the audit marks as good.
+
+**How it is tested**
+
+- *End-to-end* (both languages) with an empty data folder: each empty state has a button that goes to the right place; "Start here" disappears after importing; "What's new" appears once after a version change and does not return after closing it.
+
+---
+
+## Phase 7 · Polish
+
+**Goal:** add the remaining decided options and finish the checklist and board accessibility.
+
+**Tasks**
+
+1. **Sounds** (`design.md` §4.3): move, capture and check while playing, in Practice and during a Retry; never while navigating. Settings › General › Sounds, **on by default**. Files bundled with the app under a license compatible with GPL-3.0, noted in the README.
+2. **Figurine notation** (`design.md` §7.4): Settings › Board › Move notation: **Letters** · Figurines, with a live example. Figurines are drawn with the board's piece set; copying and screen readers get the letter of the interface language.
+3. **Windows high contrast** (`forced-colors`) [A14.2], with the board and category icons keeping their colors.
+4. "Type your move" field (English and Spanish letters in either language, with a preview in words), screen-reader announcements of each move, and "Describe the position" (`design.md` §9).
+5. "Show threat" button (X), with the red arrow [chesscom §4; lichess §1].
+6. Check Snap Layouts and 200 % zoom by hand (checklist › Desktop).
+
+**How it is tested**
+
+- *Unit:* the typed-move parser accepts "Cf3", "Nf3", "e4" and "O-O", resolves "R" by interface language (rook in English, king in Spanish), and rejects illegal moves with a message. Notation with figurines produces the right piece for each move. One sound per move, with the right priority (check > capture > move), and none while navigating.
+- *End-to-end:*
+  - with sounds on, playing a bot triggers the move/capture/check sounds (checked through the audio calls); stepping with the arrow keys triggers none; with sounds off, none;
+  - the notation setting changes the move list, lines and comments instantly and is remembered;
+  - with `forced-colors` and `prefers-reduced-motion` emulated, the board is still visible and there are no transitions;
+  - a whole game played by typing the moves, in each language.
+
+---
+
+## Decisions
+
+### Decided
+
+| # | Topic | Decision | Where it applies |
+|---|---|---|---|
+| 1 | Language | Whole project in English. Interface in English by default, with Spanish in Settings (interface only). | Phase 1; `design.md` §7 |
+| 2 | Move notation | Letters by interface language (Ng5 / Cg5) by default; figurines (♞g5) as an option. PGN/FEN always in standard English. | Phase 1 (letters), Phase 7 (figurines); `design.md` §7.4 |
+| 3 | Default board color | Blue, with Brown and Green in Settings. | Phase 3; `design.md` §4.1 |
+| 4 | Light theme | Yes: Dark (default), Light, Follow Windows. | Phase 2 (colors), Phase 3 (option); `design.md` §3.3 |
+| 5 | Sounds | Move, capture and check while playing and practicing; on by default, with a switch. | Phase 7; `design.md` §4.3 |
+| 6 | Guided review scope | Key moments of both players (both sides' mistakes, plus Brilliant and Great moves), with Retry for your own mistakes. | Phase 4; `design.md` §5.3 |
+| 7 | Settings page | Yes, a page with categories, search and instant changes. | Phase 1 (first version), Phase 3 (complete); `design.md` §5.9 |
+| 8 | "Nueva partida" tab | Renamed "Play" (Spanish: "Jugar"), same place. | Phase 1; `design.md` §5.5 |
+| 9 | Phase 0 | Implemented as planned; new code written in English. | Done |
+
+### Still open
+
+1. **Language for people already using the app.** English is the default, but today's users read the app in Spanish; switching them to English on update would be a surprise (Guide, rule 8).
+   - a) Everyone gets English after the update; a one-time tip says "Español disponible en Ajustes · Cambiar a español".
+   - b) New installs start in English; installs that already have saved games keep Spanish after the update.
+
+   *I recommend b:* nobody's app changes language under their feet, and every new install follows the decision. It needs no extra screen.
+
+2. **Inaccuracies in the review.** The plan leaves them out of the key moments (there are many and they distract).
+   - a) Leave them out.
+   - b) Add an "Include inaccuracies" chip, off by default.
+
+   *I recommend a* for the first version, and b later if testing shows people want it.

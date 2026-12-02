@@ -3,6 +3,7 @@
 // (pieza sin defensa, amenaza no atendida, doble ataque, mate, material ganado o perdido).
 // Las puntuaciones vienen desde el punto de vista de las blancas: { cp } o { mate, win }.
 import { Chess } from 'chess.js';
+import { formatEvalFor } from './format.js';
 
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 const NAME = { p: 'peón', n: 'caballo', b: 'alfil', r: 'torre', q: 'dama', k: 'rey' };
@@ -134,9 +135,13 @@ function targetsText(ts) {
 function fromSide(score, color) {
   if (!score) return '?';
   if (score.mate != null) return score.win === color ? 'mate a tu favor' : 'mate en contra';
-  const v = (color === 'w' ? score.cp : -score.cp) / 100;
-  return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1).replace('.', ',')}`;
+  return formatEvalFor(score, color);
 }
+
+// Spanish contractions: the sentences are built from pieces ("de" + "el caballo"), so the final
+// text is fixed up here: "de el" → "del", "a el" → "al".
+const contract = text => (typeof text === 'string' ? text.replace(/\b([Dd])e el\b/g, '$1el').replace(/\b([Aa]) el\b/g, '$1l') : text);
+const contractAll = obj => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, contract(v)]));
 
 /** Por qué la jugada hecha es mala (segunda persona: "Dejas…", "Pierdes…"). */
 function whyBad({ fenBefore, uci, color, cls, before, after }) {
@@ -278,12 +283,12 @@ export function explainMove({ fenBefore, uci, color, cls, before, after }) {
   if (!before || !after) return {};
   try {
     if (['inaccuracy', 'mistake', 'miss', 'blunder'].includes(cls)) {
-      return {
+      return contractAll({
         bad: whyBad({ fenBefore, uci, color, cls, before, after }),
         better: before.best && before.best !== uci
           ? whatItDoes({ fenBefore, uci: before.best, pv: before.pv, color, score: before.score, played: uci, compare: after.score })
           : null,
-      };
+      });
     }
     if (['brilliant', 'great'].includes(cls)) {
       const isBest = uci === before.best;
@@ -291,7 +296,7 @@ export function explainMove({ fenBefore, uci, color, cls, before, after }) {
       // Tras la jugada, el mate se cuenta desde el turno del rival: hay que sumar la jugada hecha
       const score = isBest ? before.score
         : after.score?.mate != null ? { ...after.score, mate: mateIn(after.score) + 1 } : after.score;
-      return { good: whatItDoes({ fenBefore, uci, pv, color, score, concreteOnly: true }) };
+      return contractAll({ good: whatItDoes({ fenBefore, uci, pv, color, score, concreteOnly: true }) });
     }
   } catch {
     // una explicación que falla nunca debe romper la revisión

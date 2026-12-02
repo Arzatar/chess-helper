@@ -1,7 +1,7 @@
 {
   "name": "chess-helper",
   "productName": "Chess Helper",
-  "version": "1.8.2",
+  "version": "1.8.3",
   "description": "Analizador de partidas y bots de ajedrez con Stockfish local",
   "author": "Arzatar",
   "license": "GPL-3.0-or-later",
@@ -20,7 +20,8 @@
     "icon": "electron scripts/generate-icon.mjs",
     "dist": "electron-builder",
     "dist:publish": "electron-builder --publish always",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "e2e": "node test/e2e/run.mjs"
   },
   "dependencies": {
     "chess.js": "^1.4.0",
@@ -31,7 +32,8 @@
   },
   "devDependencies": {
     "electron": "^45.5.0",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "puppeteer-core": "^25.19.0"
   },
   "build": {
     "appId": "com.arzatar.chesshelper",

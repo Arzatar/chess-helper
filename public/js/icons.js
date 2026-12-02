@@ -21,11 +21,21 @@ const GLYPHS = {
   blunder: question(6.5) + question(13.5),
 };
 
+// Thin dark outline under the white glyph: white on the yellow/light-green circles is only
+// 1.6–2.2:1, and the glyph is what tells the categories apart without color (color-blind users).
+const OUTLINE = 'rgba(0,0,0,.55)';
+function outline(glyph) {
+  return glyph
+    .replace(/stroke-width="([\d.]+)"/g, (_, w) => `stroke-width="${(+w + 1.6).toFixed(1)}"`)
+    .replace(/<circle([^>]*?)fill="#fff"\/>/g, `<circle$1fill="${OUTLINE}" stroke="${OUTLINE}" stroke-width="1.6"/>`)
+    .replace(/#fff/g, OUTLINE);
+}
+
 /** SVG del ícono de una categoría (tamaño en píxeles; sin tamaño ocupa todo su contenedor). */
 export function classIcon(cls, { size, x = 0, y = 0 } = {}) {
   const dims = size ? `x="${x}" y="${y}" width="${size}" height="${size}"` : 'width="100%" height="100%"';
   return `<svg ${dims} viewBox="0 0 20 20" aria-hidden="true">` +
     `<circle cx="10" cy="10" r="9.1" fill="${CLASSES[cls].color}" stroke="rgba(0,0,0,.45)" stroke-width="1.2"/>` +
     `<circle cx="10" cy="10" r="8.2" fill="none" stroke="rgba(255,255,255,.28)" stroke-width=".8"/>` +
-    GLYPHS[cls] + '</svg>';
+    outline(GLYPHS[cls]) + GLYPHS[cls] + '</svg>';
 }

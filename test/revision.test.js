@@ -69,9 +69,9 @@ test('probabilidad de ganar y formato de evaluaciones', () => {
   assert.ok(Math.abs(winPct({ cp: 300 }) + winPct({ cp: -300 }) - 100) < 1e-9);
   assert.equal(winPct({ mate: 3, win: 'w' }), 100);
   assert.equal(winPct({ mate: 3, win: 'b' }), 0);
-  assert.equal(formatScore({ cp: 123 }), '+1.23');
-  assert.equal(formatScore({ cp: -50 }, 1), '-0.5');
-  assert.equal(formatScore({ mate: 2, win: 'b' }), '#-2');
+  assert.equal(formatScore({ cp: 123 }), '+1,23');
+  assert.equal(formatScore({ cp: -50 }, 1), '−0,5');
+  assert.equal(formatScore({ mate: 2, win: 'b' }), '−M2');
   assert.equal(formatScore({ mate: 0, win: 'w' }), '1-0');
 });
 

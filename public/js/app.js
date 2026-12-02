@@ -3,6 +3,7 @@ import { Chessground } from 'chessground';
 import { EngineClient } from './engine.js';
 import { winPct, formatScore, analyzeGame, CLASSES, CLASS_ORDER } from './eval.js';
 import { classIcon } from './icons.js';
+import { formatNumber, formatEval } from './format.js';
 import { explainMove } from './explain.js';
 import {
   createGame, addMove, undoMoves, setSide, setResult, setTitle, replay, fenAt, canOverwrite,
@@ -112,13 +113,25 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': 
 const badge = cls => `<span class="badge" title="${CLASSES[cls].label}">${classIcon(cls)}</span>`;
 const eloLabel = elo => (elo === 'max' ? 'máx' : elo);
 
+// Short confirmations ("PGN copiado"). Errors never go here: they use showError (stays until closed).
 function toast(text, ms = 2600) {
   const t = $('toast');
   t.textContent = text;
   t.classList.remove('hidden');
+  toast.ms = ms;
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => t.classList.add('hidden'), ms);
 }
+$('toast').addEventListener('mouseenter', () => clearTimeout(toast.timer));
+$('toast').addEventListener('mouseleave', () => { toast.timer = setTimeout(() => $('toast').classList.add('hidden'), 1500); });
+
+// Errors and messages that need the user: a banner that stays until it is closed.
+function showError(text) {
+  $('bannerText').textContent = text;
+  $('banner').classList.remove('hidden');
+}
+const hideError = () => $('banner').classList.add('hidden');
+$('bannerClose').onclick = hideError;
 
 // ---------------------------------------------------------------- Partida actual (derivados)
 const mainMoves = () => replay(S.game); // { san, uci, from, to, color, fen }
@@ -181,6 +194,9 @@ function badgeSvg(cls) {
 }
 
 function updateShapes() {
+  // Arrows and badges belong to the game view: in Practice they would give away the solution
+  if (S.view === 'practice') return cg.setAutoShapes(S.practice.cur?.shapes || []);
+  if (S.edit) return cg.setAutoShapes([]);
   const shapes = [];
   const fen = current().fen;
   const liveHere = S.live.fen === fen;
@@ -334,7 +350,7 @@ async function botMove(color, fen, n) {
   try {
     uci = await engine.botMove(fen, bot.elo);
   } catch (err) {
-    toast('Error del motor: ' + err.message);
+    showError(`El bot no pudo elegir jugada (${err.message}). Pulsa ⏸ y ▶ o vuelve a abrir la partida.`);
   }
   // Pausa mínima para que se vea natural (más larga entre dos bots, para poder seguir la partida)
   const wait = (hasHuman() ? 450 : 900) - (performance.now() - t0);
@@ -405,7 +421,17 @@ function sideValue(side) {
   return { value, extra: [value, `⚙️ ${side.bot.name} (${eloLabel(side.bot.elo)})`] };
 }
 
+const SITE_NAME = site => (/chess\.com/i.test(site || '') ? 'chess.com' : /lichess/i.test(site || '') ? 'Lichess' : null);
+
 function renderPlayers() {
+  const imported = !canOverwrite(S.game);
+  $('importedInfo').classList.toggle('hidden', !imported);
+  document.querySelector('.players-card').classList.toggle('imported', imported);
+  if (imported) {
+    const h = S.game.headers, site = SITE_NAME(h.Site);
+    const who = c => `<b>${esc(sideName(S.game, c))}</b>${h[c === 'w' ? 'WhiteElo' : 'BlackElo'] ? ` (${esc(h[c === 'w' ? 'WhiteElo' : 'BlackElo'])})` : ''}`;
+    $('importedInfo').innerHTML = `Partida importada${site ? ` de ${site}` : ''} · ${who('w')} con blancas contra ${who('b')} con negras`;
+  }
   for (const color of ['w', 'b']) {
     const { value, extra } = sideValue(sideOf(color));
     const sel = $(color === 'w' ? 'sideW' : 'sideB');
@@ -534,7 +560,7 @@ function renderEvalBar() {
   bar.classList.toggle('flipped', S.orientation === 'black');
   const w = sc ? winPct(sc) : 50;
   $('evalFill').style.height = `${w}%`;
-  label.textContent = sc ? formatScore(sc, 1).replace('+', '').replace('-', '') : '';
+  label.textContent = sc ? formatEval(sc, 1).replace(/^[+\u2212]/, '') : '';
   // La etiqueta va del lado del bando que lleva ventaja
   const whiteAhead = w >= 50;
   const atBottom = whiteAhead === (S.orientation === 'white');
@@ -666,12 +692,12 @@ function renderSummary() {
     ${opening ? `<div class="opening">${badge('book')} ${esc(opening)}</div>` : ''}
     <div class="summary-players">
       <div class="who">${esc(sideName(S.game, 'w'))}</div><div></div><div class="who">${esc(sideName(S.game, 'b'))}</div>
-      <div class="acc-box white">${st.w.accuracy?.toFixed(1) ?? '–'}</div><div class="label">Precisión</div><div class="acc-box black">${st.b.accuracy?.toFixed(1) ?? '–'}</div>
+      <div class="acc-box white">${st.w.accuracy != null ? formatNumber(st.w.accuracy) : '–'}</div><div class="label">Precisión</div><div class="acc-box black">${st.b.accuracy != null ? formatNumber(st.b.accuracy) : '–'}</div>
     </div>
     <table class="summary-table">${CLASS_ORDER.map(cls => `
-      <tr><td class="count" style="color:${CLASSES[cls].color}">${st.w.counts[cls] || 0}</td>
+      <tr><td class="count">${st.w.counts[cls] || 0}</td>
       <td class="name">${badge(cls)} ${CLASSES[cls].label}</td>
-      <td class="count" style="color:${CLASSES[cls].color}">${st.b.counts[cls] || 0}</td></tr>`).join('')}
+      <td class="count">${st.b.counts[cls] || 0}</td></tr>`).join('')}
     ${st.timed ? `
       <tr class="time-row first"><td class="count">${formatSpent(st.w.avg)}</td><td class="name">⏱ Tiempo medio por jugada</td><td class="count">${formatSpent(st.b.avg)}</td></tr>
       <tr class="time-row"><td class="count">${st.w.pressured}</td><td class="name">⏱ Jugadas con poco tiempo</td><td class="count">${st.b.pressured}</td></tr>
@@ -694,7 +720,7 @@ function renderComment() {
   const moverCp = s => (s?.mate != null ? (s.win === m.color ? 10000 : -10000) : (m.color === 'w' ? s?.cp : -s?.cp));
   const cpBefore = moverCp(before), cpAfter = moverCp(after);
   if (['excellent', 'good'].includes(inf.cls) && Math.abs(cpBefore) >= 500 && cpBefore - cpAfter >= 50) {
-    const lost = cpAfter <= -9000 ? 'permitir un mate' : `perder ${((cpBefore - cpAfter) / 100).toFixed(1)} peones`;
+    const lost = cpAfter <= -9000 ? 'permitir un mate' : `perder ${formatNumber((cpBefore - cpAfter) / 100)} peones`;
     html += `<div class="line">${cpBefore > 0 ? 'Ya ibas ganando' : 'La posición ya estaba perdida'} (${formatScore(before)}), así que ${lost} casi no cambia el resultado.</div>`;
   }
   // Por qué: causas concretas sacadas de las líneas del motor (pieza sin defensa, mate, material…)
@@ -853,7 +879,7 @@ function renderTags() {
     const name = side.type === 'bot' ? `${side.bot.avatar || ''} ${side.bot.name}` : sideName(S.game, color);
     const rating = Number.isFinite(r[color]) ? (side.type === 'bot' && side.bot.elo === 'max' ? 'máx' : r[color]) : null;
     const acc = st?.[color].accuracy;
-    return `<span class="swatch ${colorName(color)}"></span>${esc(name)}${rating ? ` <span class="rating">(${esc(rating)})</span>` : ''}<span class="tag-right">${acc != null ? `<span class="acc">Precisión ${acc.toFixed(1)}</span>` : ''}${clock(color)}</span>`;
+    return `<span class="swatch ${colorName(color)}"></span>${esc(name)}${rating ? ` <span class="rating">(${esc(rating)})</span>` : ''}<span class="tag-right">${acc != null ? `<span class="acc">Precisión ${formatNumber(acc)}</span>` : ''}${clock(color)}</span>`;
   };
   const [top, bottom] = S.orientation === 'white' ? ['b', 'w'] : ['w', 'b'];
   $('tagTop').innerHTML = tag(top);
@@ -950,7 +976,7 @@ async function saveNow() {
     if (!r.ok) throw new Error((await r.json()).error || r.status);
     if (S.history.open) refreshHistory();
   } catch (err) {
-    toast(`No se pudo guardar la partida: ${err.message}`);
+    showError(`No se pudo guardar la partida (${err.message}). Lo que hiciste sigue en pantalla; vuelve a intentarlo más tarde.`);
   }
 }
 
@@ -977,7 +1003,7 @@ async function openSaved(id, { orientation = null } = {}) {
     setGame(game, { ply: game.source === 'import' ? 0 : game.moves.length, orientation });
     toggleHistory(false);
   } catch (err) {
-    toast(`No se pudo abrir la partida: ${err.message}`);
+    showError(`No se pudo abrir la partida (${err.message}).`);
   }
 }
 
@@ -1010,7 +1036,7 @@ async function renameSaved(id, text) {
     const w = await fetch(`/api/partidas/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) });
     if (!w.ok) throw new Error(w.status);
   } catch (err) {
-    toast(`No se pudo cambiar el nombre: ${err.message}`);
+    showError(`No se pudo cambiar el nombre (${err.message}).`);
   }
   refreshHistory();
 }
@@ -1054,10 +1080,10 @@ function renderHistory() {
   $('btnAnalyzeMissing').textContent = `★ Analizar las que faltan (${missing})`;
   $('historyList').innerHTML = items.length ? items.map(e => `
     <div class="history-item ${e.id === S.game.id ? 'current' : ''}" data-id="${esc(e.id)}">
-      <div class="h-title" title="${esc(e.title)}">${esc(e.title)}</div>
+      <div class="h-title"><button class="h-open" title="Abrir: ${esc(e.title)}">${esc(e.title)}</button></div>
       <div class="h-actions">
-        <button class="ghost" data-act="rename" title="Cambiar el nombre">✎</button>
-        <button class="ghost" data-act="delete" title="Borrar">🗑</button>
+        <button class="ghost" data-act="rename" title="Cambiar el nombre" aria-label="Cambiar el nombre de ${esc(e.title)}">✎</button>
+        <button class="ghost" data-act="delete" title="Borrar" aria-label="Borrar ${esc(e.title)}">🗑</button>
       </div>
       <div class="h-meta">
         <span>${SOURCE_LABEL[e.source] || ''}</span>
@@ -1071,7 +1097,10 @@ function renderHistory() {
 }
 
 function toggleHistory(open = !S.history.open) {
+  const wasOpen = S.history.open;
   S.history.open = open;
+  $('historyPanel').inert = !open;
+  if (wasOpen && !open && $('historyPanel').contains(document.activeElement)) $('btnHistory').focus();
   $('historyPanel').classList.toggle('open', open);
   $('historyPanel').setAttribute('aria-hidden', String(!open));
   $('historyBackdrop').classList.toggle('hidden', !open);
@@ -1197,9 +1226,15 @@ function renderEditor() {
   $('editTurn').value = S.edit.turn;
 
   const budget = pieceBudget(S.edit.board);
+  // Only worth showing once a side has pieces beyond a normal game's set
   $('pieceBudget').innerHTML = [['w', 'Blancas'], ['b', 'Negras']].map(([c, name]) => {
-    const { used } = budget[c];
-    return `<span class="${used > MAX_EXTRA ? 'over' : ''}" title="Stockfish acepta hasta 8 piezas además de las de una partida normal (1 dama, 2 torres, 2 alfiles y 2 caballos); cada peón cuenta como una.">${name}: <b>${used}</b> de ${MAX_EXTRA} piezas extra</span>`;
+    const { used, pawns } = budget[c];
+    if (used - pawns <= 0) return '';
+    const left = MAX_EXTRA - used;
+    const tip = 'Stockfish acepta hasta 8 piezas además de las de una partida normal (1 dama, 2 torres, 2 alfiles y 2 caballos); cada peón que quede en el tablero cuenta como una.';
+    return left >= 0
+      ? `<span title="${tip}">${name}: puedes añadir ${left} ${left === 1 ? 'pieza más' : 'piezas más'}</span>`
+      : `<span class="over" title="${tip}">${name}: sobran ${-left} ${left === -1 ? 'pieza' : 'piezas'}</span>`;
   }).join('');
 
   const fen = editFen();
@@ -1493,7 +1528,7 @@ function saveAttempt(id, firstTry) {
   practiceSaveTimer = setTimeout(() => {
     fetch('/api/practica', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ exercises: P.progress }) })
       .then(r => { if (!r.ok) throw new Error(r.status); })
-      .catch(err => toast(`No se pudo guardar tu progreso: ${err.message}`));
+      .catch(err => showError(`No se pudo guardar tu progreso en Practicar (${err.message}).`));
   }, 300);
 }
 
@@ -1536,7 +1571,7 @@ function renderPractice() {
   const day = new Date(`${ex.when}T12:00`).toLocaleDateString('es', { dateStyle: 'medium' });
   $('practiceSource').textContent = `De tu partida contra ${ex.opponent} · ${day} · jugada ${ex.moveNumber}`;
   $('practiceTask').innerHTML = cur.done ? ''
-    : `Juegas con <strong>${ex.color === 'w' ? 'blancas' : 'negras'}</strong>. ${cur.fen === ex.fen ? 'Encuentra la mejor jugada.' : `Sigue hasta dar mate (mate en ${cur.n}).`}`;
+    : `Juegas con <strong>${ex.color === 'w' ? 'blancas' : 'negras'}</strong>. ${cur.stepFen === ex.fen ? 'Encuentra la mejor jugada.' : `Sigue hasta dar mate (mate en ${cur.n}).`}`;
   const fb = cur.feedback;
   $('practiceFeedback').className = `practice-feedback ${fb?.type || ''}`;
   $('practiceFeedback').innerHTML = fb?.html || '';
@@ -1715,7 +1750,7 @@ async function searchGames(user) {
       const me = g.white.name.toLowerCase() === lower ? g.white : g.black.name.toLowerCase() === lower ? g.black : null;
       const res = !me ? '' : me.result === 'win' ? 'win' : ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient', 'draw'].includes(me.result) ? 'draw' : 'loss';
       const resText = { win: 'Victoria', loss: 'Derrota', draw: 'Tablas' }[res] || '';
-      return `<div class="game-item ${res}" data-game="${i}">
+      return `<button type="button" class="game-item ${res}" data-game="${i}">
         <div class="players">♔ ${esc(g.white.name)} <span class="r">(${g.white.rating ?? '?'})</span> vs ♚ ${esc(g.black.name)} <span class="r">(${g.black.rating ?? '?'})</span></div>
         <div class="res">${resText}</div>
         <div class="meta">${speeds[g.speed] || g.speed} · ${new Date(g.date).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' })}</div>
@@ -1736,7 +1771,7 @@ async function loadImported(i) {
     const pgn = /\[Link "/.test(g.pgn) || !g.url ? g.pgn : `[Link "${g.url}"]\n${g.pgn}`;
     if (await importPgn(pgn, { orientation })) startReview();
   } catch (err) {
-    toast('No se pudo leer la partida: ' + err.message);
+    showError(`No se pudo leer la partida (${err.message}).`);
   }
 }
 
@@ -1756,13 +1791,25 @@ async function loadPgnFile(file) {
     renderPgnCount();
     $('pgnFileName').textContent = file.name;
   } catch (err) {
-    toast(`No se pudo leer el archivo: ${err.message}`);
+    showError(`No se pudo leer el archivo (${err.message}). Comprueba que sea un archivo .pgn de texto.`);
   }
+}
+
+function pgnError(text) {
+  $('pgnError').textContent = text || '';
+  $('pgnError').classList.toggle('hidden', !text);
 }
 
 async function loadPgnFromDialog(review) {
   const text = $('pgnInput').value.trim();
-  if (!text) return;
+  pgnError('');
+  if (!text) return pgnError('Pega primero el PGN o el FEN, o abre un archivo .pgn.');
+  // Check it before closing, so a mistake can be fixed right there
+  if (!validateFen(text).ok) {
+    const bad = splitPgn(text).findIndex(p => { try { gameFromPgn(p); return false; } catch { return true; } });
+    const n = splitPgn(text).length;
+    if (n <= 1 && bad === 0) return pgnError('Esto no es un PGN ni un FEN válido. Copia la partida completa: el PGN empieza con líneas como [Event "…"] y sigue con las jugadas (1. e4 e5…).');
+  }
   if (!validateFen(text).ok && splitPgn(text).length > 1) {
     $('importDialog').close();
     return importMany(text, { analyze: review });
@@ -1776,7 +1823,8 @@ async function loadPgnFromDialog(review) {
     $('importDialog').close();
     if (await importPgn(text) && review) startReview();
   } catch {
-    toast('PGN o FEN no válido');
+    $('importDialog').showModal();
+    pgnError('Esto no es un PGN ni un FEN válido. Copia la partida completa: el PGN empieza con líneas como [Event "…"] y sigue con las jugadas (1. e4 e5…).');
   }
 }
 
@@ -1809,7 +1857,7 @@ $('gameTitle').onkeydown = e => {
 };
 $('gameTitle').onfocus = e => e.target.select();
 $('btnCopyPgn').onclick = async () => {
-  try { await navigator.clipboard.writeText(buildPgn()); toast('PGN copiado'); } catch { toast('No se pudo copiar'); }
+  try { await navigator.clipboard.writeText(buildPgn()); toast('PGN copiado'); } catch { showError('No se pudo copiar el PGN al portapapeles.'); }
 };
 
 $('moveList').addEventListener('click', e => {
@@ -1909,7 +1957,7 @@ $('userForm').onsubmit = e => { e.preventDefault(); const u = $('userInput').val
 $('gameList').addEventListener('click', e => { const g = e.target.closest('[data-game]'); if (g) loadImported(+g.dataset.game); });
 $('btnLoadPgn').onclick = () => loadPgnFromDialog(true);
 $('btnLoadPgnOnly').onclick = () => loadPgnFromDialog(false);
-$('pgnInput').addEventListener('input', renderPgnCount);
+$('pgnInput').addEventListener('input', () => { renderPgnCount(); pgnError(''); });
 $('btnPgnFile').onclick = () => $('pgnFile').click();
 $('pgnFile').onchange = e => { loadPgnFile(e.target.files[0]); e.target.value = ''; };
 $('btnBatchStop').onclick = stopBatch;
@@ -1927,13 +1975,13 @@ $('btnAnalyzeMissing').onclick = () => analyzeAll(S.history.list.filter(needsAna
 
 // Teclado y rueda del ratón
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && S.history.open && !$('importDialog').open && !e.target.matches('.h-rename')) { e.preventDefault(); return toggleHistory(false); }
   if (e.target.matches('input, textarea, select') || $('importDialog').open) return;
   if (e.key === 'Escape' && S.edit?.brush) return setBrush(null);
   const keys = { ArrowLeft: 'prev', ArrowRight: 'next', ArrowUp: 'first', ArrowDown: 'last' };
   if (keys[e.key] && S.view === 'game') { e.preventDefault(); navigate(keys[e.key]); }
   else if (e.key === 'f' || e.key === 'F') $('btnFlip').click();
-  else if (e.key === 'h' || e.key === 'H') toggleHistory();
-  else if (e.key === 'Escape' && S.history.open) toggleHistory(false);
+  else if (e.key === 'h' || e.key === 'H') { e.preventDefault(); toggleHistory(); }
 });
 document.querySelector('.board-wrap').addEventListener('wheel', e => {
   if (S.view !== 'game') return;
@@ -2002,7 +2050,7 @@ async function installUpdate() {
   await saveNow(); // que no se pierda la partida abierta
   if (!(await desktop.installUpdate())) {
     btn.disabled = false;
-    toast('No se pudo instalar la actualización. Inténtalo de nuevo más tarde.', 5000);
+    showError('No se pudo instalar la actualización. Se volverá a intentar al cerrar la app.');
   }
 }
 

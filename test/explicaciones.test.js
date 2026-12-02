@@ -86,3 +86,19 @@ test('las jugadas normales no llevan explicación', () => {
 test('sin datos del motor no explica nada ni falla', () => {
   assert.deepEqual(explainMove({ fenBefore: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', uci: 'e2e4', color: 'w', cls: 'blunder' }), {});
 });
+
+test('las explicaciones usan las contracciones "del" y "al"', () => {
+  let checked = 0;
+  for (const id of ['p0', 'p1', 'p2', 'p3', 'p5', 'p6']) {
+    const { game } = loadFixture(id);
+    game.moves.forEach((_, ply) => {
+      const e = explain(id, ply);
+      for (const text of Object.values(e)) {
+        if (!text) continue;
+        checked++;
+        assert.ok(!/\bde el\b|\ba el\b/i.test(text), `${id} jugada ${ply}: ${text}`);
+      }
+    });
+  }
+  assert.ok(checked > 20, `se revisaron ${checked} explicaciones`);
+});

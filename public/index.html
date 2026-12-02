@@ -36,7 +36,7 @@
       <button data-view="practice" title="Ejercicios con las posiciones donde te equivocaste en tus partidas">Practicar</button>
     </nav>
     <div class="engine-status" id="engineStatus" title="Stockfish usa solo lo que tu PC tiene libre, con prioridad baja"><span class="dot"></span><span>Conectando…</span></div>
-    <select id="maxCpu" class="cpu-limit" title="Máximo de CPU que puede usar Stockfish, aunque el PC esté libre">
+    <select id="maxCpu" class="cpu-limit" aria-label="Máximo de CPU para Stockfish" title="Máximo de CPU que puede usar Stockfish, aunque el PC esté libre">
       <option value="0.5">Máx. 50% CPU</option>
       <option value="0.75" selected>Máx. 75% CPU</option>
       <option value="0.9">Máx. 90% CPU</option>
@@ -50,10 +50,10 @@
   </header>
 
   <!-- ===== Historial (panel desplegable a la izquierda) ===== -->
-  <aside class="history" id="historyPanel" aria-hidden="true">
+  <aside class="history" id="historyPanel" aria-hidden="true" aria-label="Historial de partidas" inert>
     <div class="history-head">
       <strong>Historial</strong>
-      <button class="ghost small" id="historyClose" title="Cerrar">✕</button>
+      <button class="ghost small" id="historyClose" title="Cerrar" aria-label="Cerrar el historial">✕</button>
     </div>
     <button class="primary hidden" id="btnAnalyzeMissing" title="Analiza con Stockfish, una tras otra, las partidas importadas o terminadas que todavía no tienen revisión">★ Analizar las que faltan</button>
     <input type="search" id="historySearch" placeholder="Buscar por jugador, apertura…" autocomplete="off">
@@ -76,11 +76,11 @@
       </div>
       <div class="player-tag" id="tagBottom"></div>
       <div class="board-controls">
-        <button id="btnFirst" title="Inicio (↑)">⏮</button>
-        <button id="btnPrev" title="Anterior (←)">◀</button>
-        <button id="btnNext" title="Siguiente (→)">▶</button>
-        <button id="btnLast" title="Final (↓)">⏭</button>
-        <button id="btnFlip" title="Girar tablero (F)">⇅</button>
+        <button id="btnFirst" title="Inicio (↑)" aria-label="Ir al inicio">⏮</button>
+        <button id="btnPrev" title="Anterior (←)" aria-label="Jugada anterior">◀</button>
+        <button id="btnNext" title="Siguiente (→)" aria-label="Jugada siguiente">▶</button>
+        <button id="btnLast" title="Final (↓)" aria-label="Ir al final">⏭</button>
+        <button id="btnFlip" title="Girar tablero (F)" aria-label="Girar el tablero">⇅</button>
       </div>
     </section>
 
@@ -113,13 +113,14 @@
     <!-- ===== Partida: jugar y analizar ===== -->
     <aside class="panel" id="panelGame">
       <div class="card players-card">
+        <div class="imported-info hidden" id="importedInfo"></div>
         <div class="side-row">
           <span class="swatch white"></span><span class="side-label">Blancas</span>
-          <select id="sideW" title="Quién lleva las blancas (se puede cambiar a mitad de partida)"></select>
+          <select id="sideW" aria-label="Quién lleva las blancas" title="Quién lleva las blancas (se puede cambiar a mitad de partida)"></select>
         </div>
         <div class="side-row">
           <span class="swatch black"></span><span class="side-label">Negras</span>
-          <select id="sideB" title="Quién lleva las negras (se puede cambiar a mitad de partida)"></select>
+          <select id="sideB" aria-label="Quién lleva las negras" title="Quién lleva las negras (se puede cambiar a mitad de partida)"></select>
         </div>
         <div class="play-status" id="playStatus"></div>
         <div class="btn-row" id="playButtons">
@@ -133,20 +134,20 @@
       <div class="card engine-card">
         <div class="card-head">
           <label class="switch" title="Encender/apagar motor">
-            <input type="checkbox" id="engineToggle" checked><span></span>
+            <input type="checkbox" id="engineToggle" checked aria-label="Motor de análisis encendido"><span></span>
           </label>
           <div class="engine-title">
             <strong id="engineName">Stockfish</strong>
             <small id="engineMeta">—</small>
           </div>
           <div class="engine-opts">
-            <select id="multipv" title="Número de líneas">
+            <select id="multipv" title="Número de líneas" aria-label="Número de líneas del motor">
               <option value="1">1 línea</option>
               <option value="2">2 líneas</option>
               <option value="3" selected>3 líneas</option>
               <option value="5">5 líneas</option>
             </select>
-            <select id="liveDepth" title="Profundidad máxima">
+            <select id="liveDepth" title="Profundidad máxima" aria-label="Profundidad máxima del motor">
               <option value="24">Prof. 24</option>
               <option value="30" selected>Prof. 30</option>
               <option value="40">Prof. 40</option>
@@ -161,7 +162,7 @@
         <div class="btn-row">
           <button id="btnImport" class="primary">⤓ Importar</button>
           <button id="btnReview" title="Analiza solo las jugadas que todavía no están analizadas">★ Analizar</button>
-          <select id="reviewDepth" title="Profundidad de la revisión">
+          <select id="reviewDepth" title="Profundidad de la revisión" aria-label="Profundidad del análisis">
             <option value="16">Rápida</option>
             <option value="20" selected>Normal</option>
             <option value="24">Profunda</option>
@@ -253,7 +254,7 @@
         <button data-src="lichess">Lichess</button>
         <button data-src="pgn">PGN / FEN</button>
       </div>
-      <button class="ghost close" id="importClose">✕</button>
+      <button class="ghost close" id="importClose" title="Cerrar" aria-label="Cerrar">✕</button>
     </div>
     <div id="importUser">
       <form class="user-form" id="userForm">
@@ -268,7 +269,8 @@
         <input type="file" id="pgnFile" accept=".pgn,.txt" hidden>
         <span id="pgnFileName" class="file-name">o pega el texto abajo</span>
       </div>
-      <textarea id="pgnInput" placeholder="Pega aquí el PGN de una o varias partidas, o una posición FEN…"></textarea>
+      <textarea id="pgnInput" aria-label="PGN o FEN" aria-describedby="pgnError" placeholder="Pega aquí el PGN de una o varias partidas, o una posición FEN…"></textarea>
+      <p id="pgnError" class="field-error hidden" role="alert"></p>
       <p id="pgnCount" class="pgn-count"></p>
       <div class="btn-row">
         <button class="primary" id="btnLoadPgn">Cargar y revisar</button>
@@ -284,6 +286,12 @@
     <button class="ghost small" id="btnBatchStop" title="Detiene el análisis; lo ya analizado queda guardado">Detener</button>
   </div>
 
-  <div class="toast hidden" id="toast"></div>
+  <div class="banner hidden" id="banner" role="alert">
+    <span class="banner-icon" aria-hidden="true">⚠</span>
+    <span class="banner-text" id="bannerText"></span>
+    <button class="ghost small" id="bannerClose" aria-label="Cerrar el aviso">✕</button>
+  </div>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

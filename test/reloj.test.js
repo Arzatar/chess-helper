@@ -79,9 +79,9 @@ test('partida que empieza con las negras', () => {
 
 test('formatos de tiempo', () => {
   assert.equal(formatClock(161), '2:41');
-  assert.equal(formatClock(4.25), '0:04.3');
+  assert.equal(formatClock(4.25), '0:04,3');
   assert.equal(formatClock(3723), '1:02:03');
-  assert.equal(formatSpent(0.9), '0.9 s');
+  assert.equal(formatSpent(0.9), '0,9 s');
   assert.equal(formatSpent(22.5), '23 s');
   assert.equal(formatSpent(164.9), '2:44');
 });

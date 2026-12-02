@@ -2,6 +2,7 @@
 // Las puntuaciones vienen siempre desde el punto de vista de las blancas: { cp } o { mate, win }.
 // Las reglas imitan la revisión de chess.com (cuyo algoritmo no es público); se calibraron con
 // partidas revisadas en chess.com.
+import { formatEval } from './format.js';
 import { Chess } from 'chess.js';
 
 const WIN_K = 0.00368208;  // curva centipeones → probabilidad de ganar (la de Lichess)
@@ -37,14 +38,9 @@ export function winPct(score) {
   return 50 + 50 * (2 / (1 + Math.exp(-WIN_K * score.cp)) - 1);
 }
 
+/** Evaluation as text from White's side ("+0,22", "−1,5", "M3"); see format.js. */
 export function formatScore(score, decimals = 2) {
-  if (!score) return '…';
-  if (score.mate != null) {
-    if (score.mate === 0) return score.win === 'w' ? '1-0' : '0-1';
-    return (score.win === 'w' ? '#' : '#-') + Math.abs(score.mate);
-  }
-  const v = score.cp / 100;
-  return (v > 0 ? '+' : '') + v.toFixed(decimals);
+  return formatEval(score, decimals);
 }
 
 // Los íconos de cada categoría están en icons.js
