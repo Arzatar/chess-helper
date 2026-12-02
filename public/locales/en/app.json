@@ -229,7 +229,12 @@
     "notAnalyzed": "Not analyzed",
     "playedOn": "Played on {date}",
     "noMatch": "No game matches.",
-    "empty": "There are no saved games yet. They are saved by themselves when you play, import or analyze."
+    "empty": "There are no saved games yet. They are saved by themselves when you play, import or analyze.",
+    "exercises": {
+      "one": "{count} exercise · solved: {solved}",
+      "other": "{count} exercises · solved: {solved}"
+    },
+    "practiceTip": "Practice only the exercises from this game"
   },
   "newGame": {
     "step": "Who plays each side?",
@@ -355,7 +360,12 @@
     "reset": "Start over",
     "resetTip": "Mark every exercise as not tried, to practice them all again",
     "resetDone": "Your progress was reset: all exercises are new again.",
-    "undo": "Undo"
+    "undo": "Undo",
+    "onlyGame": "Exercises from: {title}",
+    "allGames": "See all",
+    "resetGame": "Practice this game again",
+    "resetGameTip": "Mark the exercises of this game as not tried, so they come back with all the others",
+    "resetGameDone": "The exercises of this game are new again."
   },
   "import": {
     "title": "Import games",

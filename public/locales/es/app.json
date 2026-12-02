@@ -229,7 +229,12 @@
     "notAnalyzed": "Sin analizar",
     "playedOn": "Jugada el {date}",
     "noMatch": "Ninguna partida coincide.",
-    "empty": "Todavía no hay partidas guardadas. Se guardan solas al jugar, importar o analizar."
+    "empty": "Todavía no hay partidas guardadas. Se guardan solas al jugar, importar o analizar.",
+    "exercises": {
+      "one": "{count} ejercicio · resueltos: {solved}",
+      "other": "{count} ejercicios · resueltos: {solved}"
+    },
+    "practiceTip": "Practicar solo los ejercicios de esta partida"
   },
   "newGame": {
     "step": "¿Quién juega cada lado?",
@@ -355,7 +360,12 @@
     "reset": "Empezar de nuevo",
     "resetTip": "Marca todos los ejercicios como no intentados, para practicarlos todos otra vez",
     "resetDone": "Se reinició tu progreso: todos los ejercicios vuelven a estar sin intentar.",
-    "undo": "Deshacer"
+    "undo": "Deshacer",
+    "onlyGame": "Ejercicios de: {title}",
+    "allGames": "Ver todos",
+    "resetGame": "Volver a practicar esta partida",
+    "resetGameTip": "Marca los ejercicios de esta partida como no intentados, para que vuelvan a salir junto a todos los demás",
+    "resetGameDone": "Los ejercicios de esta partida vuelven a estar sin intentar."
   },
   "import": {
     "title": "Importar partidas",

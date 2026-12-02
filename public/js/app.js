@@ -14,7 +14,7 @@ import {
   defaultTitle, sideName, importKey, playedDate, endReason, botSide, HUMAN, START_FEN, gameClocks,
 } from './game.js';
 import { splitPgn, gameFromPgn, ownerOf, colorOf } from './import.js';
-import { exercisesFrom, dedupe, judge, KINDS, recordAttempt, countStatus, inGroup, pickNext } from './practice.js';
+import { exercisesFrom, dedupe, judge, KINDS, recordAttempt, countStatus, inGroup, pickNext, statusOf } from './practice.js';
 import { parseTimeControl, moveTimes, clocksAt, formatClock, formatSpent, pressureLimits, pressureText } from './clock.js';
 import { possibleCastling, buildFen, positionProblems, parseFenParts, pieceBudget, MAX_EXTRA, START_BOARD } from './position.js';
 
@@ -1212,6 +1212,7 @@ function renderHistory() {
   const missing = S.history.list.filter(needsAnalysis).length;
   $('btnAnalyzeMissing').classList.toggle('hidden', !missing || !!S.batch);
   $('btnAnalyzeMissing').textContent = t('app.history.analyzeMissing', { count: missing });
+  const byGame = exercisesByGame();
   $('historyList').innerHTML = items.length ? items.map(e => {
     const title = esc(historyTitle(e));
     return `
@@ -1228,6 +1229,7 @@ function renderHistory() {
         ${e.accuracy ? `<span class="h-acc">${esc(t('app.history.accuracy', { w: formatNumber(e.accuracy.w), b: formatNumber(e.accuracy.b) }))}</span>` : needsAnalysis(e) ? `<span class="h-pending">${esc(t('app.history.notAnalyzed'))}</span>` : ''}
         <span>${esc(e.played ? t('app.history.playedOn', { date: dayText(e.played) }) : dateText(new Date(e.updatedAt), true))}</span>
       </div>
+      ${byGame.get(e.id) ? `<button class="h-practice small" data-act="practice" data-icon="play" title="${esc(t('app.history.practiceTip'))}">${esc(t('app.history.exercises', { count: byGame.get(e.id).total, solved: byGame.get(e.id).solved }))}</button>` : ''}
     </div>`;
   }).join('')
     : `<div class="history-empty">${esc(t(q ? 'app.history.noMatch' : 'app.history.empty'))}</div>`;
@@ -1241,7 +1243,12 @@ function toggleHistory(open = !S.history.open) {
   $('historyPanel').classList.toggle('open', open);
   $('historyPanel').setAttribute('aria-hidden', String(!open));
   $('historyBackdrop').classList.toggle('hidden', !open);
-  if (open) { renderHistory(); refreshHistory(); $('historySearch').focus(); }
+  if (open) {
+    renderHistory();
+    refreshHistory();
+    $('historySearch').focus();
+    ensureExercises().then(renderHistory); // how many exercises each game has
+  }
 }
 
 // ---------------------------------------------------------------- "Play" panel
@@ -1483,7 +1490,8 @@ async function enterPractice() {
   await loadExercises();
   if (S.view !== 'practice') return;
   const P = S.practice;
-  if (!P.cur || !P.list.some(ex => ex.id === P.cur.ex.id)) startExercise(pickNext(P.list, P.progress, { group: P.group }));
+  if (P.gameId && !P.list.some(ex => ex.gameId === P.gameId)) P.gameId = null; // that game has no exercises now
+  if (!P.cur || !scopedList().some(ex => ex.id === P.cur.ex.id)) startExercise(pickNext(scopedList(), P.progress, { group: P.group }));
   else renderPractice();
 }
 
@@ -1509,7 +1517,43 @@ function startExercise(ex) {
   renderPractice();
 }
 
-const nextExercise = () => startExercise(pickNext(S.practice.list || [], S.practice.progress || {}, { group: S.practice.group, exclude: S.practice.cur?.ex.id }));
+// The exercises being practiced: all of them, or only those of one game (S.practice.gameId)
+const inScope = ex => !S.practice.gameId || ex.gameId === S.practice.gameId;
+const scopedList = () => (S.practice.list || []).filter(inScope);
+const nextExercise = () => startExercise(pickNext(scopedList(), S.practice.progress || {}, { group: S.practice.group, exclude: S.practice.cur?.ex.id }));
+
+// Exercises per game, for the history: Map gameId → { total, solved }
+function exercisesByGame() {
+  const map = new Map();
+  const progress = S.practice.progress || {};
+  for (const ex of S.practice.list || []) {
+    const m = map.get(ex.gameId) || { total: 0, solved: 0 };
+    m.total++;
+    if (['solved', 'mastered'].includes(statusOf(progress[ex.id]))) m.solved++;
+    map.set(ex.gameId, m);
+  }
+  return map;
+}
+
+// Loads the exercises once (the history shows how many each game has) without opening Practice
+let exercisesLoading = null;
+function ensureExercises() {
+  if (S.practice.list) return Promise.resolve();
+  exercisesLoading ||= loadExercises().finally(() => { exercisesLoading = null; });
+  return exercisesLoading;
+}
+
+// Practice only the exercises of one game (from its button in the history), or all again (null)
+function practiceGame(gameId) {
+  S.practice.gameId = gameId;
+  S.practice.group = 'all';
+  S.practice.undoProgress = null;
+  if (gameId) toggleHistory(false);
+  if (S.view !== 'practice') {
+    S.practice.cur = null; // enterPractice picks the first exercise of the new scope
+    switchView('practice');
+  } else nextExercise();
+}
 
 function applyPracticeBoard() {
   const cur = S.practice.cur;
@@ -1698,12 +1742,15 @@ async function showPracticeSolution() {
   renderPractice();
 }
 
-// Start over: all exercises become "not tried" again. It can be undone right after.
+// Start over: the exercises being practiced (all, or those of the chosen game) become "not tried"
+// again, so they come back with the others. It can be undone right after.
+const scopedProgressIds = () => scopedList().map(ex => ex.id).filter(id => S.practice.progress?.[id]);
 function resetPracticeProgress() {
   const P = S.practice;
-  if (!P.progress || !Object.keys(P.progress).length) return;
+  const ids = P.gameId ? scopedProgressIds() : Object.keys(P.progress || {});
+  if (!ids.length) return;
   P.undoProgress = P.progress;
-  P.progress = {};
+  P.progress = Object.fromEntries(Object.entries(P.progress).filter(([id]) => !ids.includes(id)));
   putPracticeProgress();
   renderPractice();
 }
@@ -1764,14 +1811,21 @@ function renderPractice() {
   const show = (id, on) => $(id).classList.toggle('hidden', !on);
   show('practiceResetDone', !!P.undoProgress);
   show('btnPracticeReset', !P.undoProgress);
-  $('btnPracticeReset').disabled = !P.progress || !Object.keys(P.progress).length;
+  $('btnPracticeReset').disabled = P.gameId ? !scopedProgressIds().length : !P.progress || !Object.keys(P.progress).length;
+  $('btnPracticeReset').textContent = t(P.gameId ? 'app.practice.resetGame' : 'app.practice.reset');
+  $('btnPracticeReset').title = t(P.gameId ? 'app.practice.resetGameTip' : 'app.practice.resetTip');
+  $('practiceResetText').textContent = t(P.gameId ? 'app.practice.resetGameDone' : 'app.practice.resetDone');
+  // Which game is being practiced, with the way back to all of them
+  const entry = P.gameId && S.history.list.find(e => e.id === P.gameId);
+  show('practiceGame', !!P.gameId);
+  $('practiceGameText').textContent = P.gameId ? t('app.practice.onlyGame', { title: entry ? historyTitle(entry) : '…' }) : '';
   if (!P.list) {
     $('practiceStats').textContent = t('app.practice.searching');
     delete $('practiceStats').dataset.total;
     show('practiceBox', false);
     return;
   }
-  const c = countStatus(P.list.filter(ex => inGroup(ex, P.group)), P.progress);
+  const c = countStatus(scopedList().filter(ex => inGroup(ex, P.group)), P.progress);
   $('practiceStats').dataset.total = c.total;
   $('practiceStats').innerHTML = c.total
     ? t('app.practice.stats', { count: c.total, solved: c.solved + c.mastered, review: c.review, new: c.new })
@@ -2190,7 +2244,8 @@ $('historyList').addEventListener('click', e => {
   const item = e.target.closest('[data-id]');
   if (!item) return;
   const act = e.target.closest('[data-act]')?.dataset.act;
-  if (act === 'delete') deleteSaved(item.dataset.id);
+  if (act === 'practice') practiceGame(item.dataset.id);
+  else if (act === 'delete') deleteSaved(item.dataset.id);
   else if (act === 'rename') startHistoryRename(item);
   else if (e.target.closest('.h-rename')) return;
   else openSaved(item.dataset.id);
@@ -2239,6 +2294,7 @@ $('btnPracticeHint').onclick = practiceHint;
 $('btnPracticeSolution').onclick = showPracticeSolution;
 $('btnPracticeReset').onclick = resetPracticeProgress;
 $('btnPracticeUndoReset').onclick = undoPracticeReset;
+$('btnPracticeAllGames').onclick = () => practiceGame(null);
 $('btnPracticeNext').onclick = nextExercise;
 $('btnPracticeOpen').onclick = openExerciseGame;
 $('practiceFilter').addEventListener('click', e => {

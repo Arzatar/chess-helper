@@ -115,4 +115,20 @@ export default async ({ app, page, ok, sleep, seed, text, lang, tr, pattern }) =
   ok(!(await page.$eval('#practiceResetDone', e => e.classList.contains('hidden'))), 'and offers Undo');
   await page.click('#btnPracticeUndoReset'); await sleep(800);
   ok(Object.keys((await (await fetch(`${app.base}/api/practice`)).json()).exercises).length > 0, 'Undo brings the progress back');
+
+  // Per game: the history says how many exercises each game has, and opens Practice with only those
+  await page.click('#btnHistory');
+  await page.waitForSelector('.history-item .h-practice', { timeout: 60000 });
+  const perGame = await page.$$eval('.history-item', els => els.map(e => ({ id: e.dataset.id, label: e.querySelector('.h-practice')?.textContent.trim() })));
+  const target = perGame.find(g => g.label);
+  const expected = all.filter(x => x.gameId === target.id).length;
+  ok(target.label.startsWith(`${expected} `) && target.label === tr('app.history.exercises', { count: expected, solved: target.label.match(/(\d+)$/)?.[1] }), `the history shows the exercises of a game ("${target.label}")`);
+  await page.$eval(`.history-item[data-id="${target.id}"] .h-practice`, b => b.click());
+  await sleep(1200);
+  ok(!(await page.$eval('#practiceGame', e => e.classList.contains('hidden'))), 'Practice shows which game is being practiced');
+  ok(+(await page.$eval('#practiceStats', e => e.dataset.total)) === expected, `only that game's exercises (${expected})`);
+  const shownId = await page.$eval('#practiceSource', e => e.dataset.exercise);
+  ok(all.find(x => x.id === shownId)?.gameId === target.id, 'the exercise is from that game');
+  await page.click('#btnPracticeAllGames'); await sleep(800);
+  ok(await page.$eval('#practiceGame', e => e.classList.contains('hidden')) && +(await page.$eval('#practiceStats', e => e.dataset.total)) === all.length, 'See all goes back to every exercise');
 };

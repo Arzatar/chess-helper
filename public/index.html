@@ -93,6 +93,10 @@
     <aside class="panel hidden" id="panelPractice">
       <div class="card practice-head">
         <h2 data-i18n="app.practice.heading">Practice your mistakes</h2>
+        <div class="notice info hidden practice-game" id="practiceGame">
+          <span id="practiceGameText"></span>
+          <button id="btnPracticeAllGames" class="small" data-i18n="app.practice.allGames">See all</button>
+        </div>
         <p class="practice-stats" id="practiceStats"></p>
         <div class="chips" id="practiceFilter" data-i18n-title="app.practice.filterTip" title="Which kind of exercises you want">
           <button data-group="all" class="active" data-i18n="app.practice.group.all">All</button>
@@ -103,7 +107,7 @@
         <div class="practice-reset">
           <button id="btnPracticeReset" class="small" data-i18n="app.practice.reset" data-i18n-title="app.practice.resetTip" title="Mark every exercise as not tried, to practice them all again">Start over</button>
           <div class="notice success hidden" id="practiceResetDone" role="status">
-            <span data-i18n="app.practice.resetDone">Your progress was reset: all exercises are new again.</span>
+            <span id="practiceResetText">Your progress was reset: all exercises are new again.</span>
             <button id="btnPracticeUndoReset" class="small" data-i18n="app.practice.undo">Undo</button>
           </div>
         </div>
