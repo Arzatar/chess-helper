@@ -4,7 +4,7 @@ import { EngineClient } from './engine.js';
 import { winPct, formatScore, analyzeGame, CLASSES, CLASS_ORDER } from './eval.js';
 import { classIcon } from './icons.js';
 import { icon, kingIcon, installIcons } from './ui-icons.js';
-import { formatNumber, formatEval, formatEvalFor, evalLevel, evalLevelText } from './format.js';
+import { formatNumber, formatEval, formatEvalFor, evalLevel, evalLevelText, advantageWords } from './format.js';
 import { openingName } from './openings.js';
 import { t, has, setLanguage, language, intlLocale, onLanguageChange, LANGUAGES } from './i18n.js';
 import { displaySan, displaySanInText } from './notation.js';
@@ -15,7 +15,10 @@ import {
   defaultTitle, sideName, importKey, playedDate, endReason, botSide, HUMAN, START_FEN, gameClocks,
 } from './game.js';
 import { splitPgn, gameFromPgn, ownerOf, colorOf } from './import.js';
-import { exercisesFrom, dedupe, judge, KINDS, kindOf, recordAttempt, countStatus, inGroup, pickNext, statusOf } from './practice.js';
+import {
+  exercisesFrom, convertFrom, judgeConvert, scoreText, CONVERT_MOVES, MASTERED, dedupe, judge, KINDS, kindOf, recordAttempt,
+  countStatus, inGroup, pickNext, nextReview, statusOf, migrateProgress, entryOf, dayKey, daysBetween,
+} from './practice.js';
 import * as Review from './review.js';
 import { parseTimeControl, moveTimes, clocksAt, formatClock, formatSpent, pressureLimits, pressureText } from './clock.js';
 import { possibleCastling, buildFen, positionProblems, parseFenParts, pieceBudget, MAX_EXTRA, START_BOARD } from './position.js';
@@ -2060,7 +2063,7 @@ async function loadExercises() {
   P.loading = true;
   renderPractice();
   if (!P.progress) {
-    try { P.progress = (await (await fetch('/api/practice')).json()).exercises || {}; } catch { P.progress = {}; }
+    try { P.progress = migrateProgress((await (await fetch('/api/practice')).json()).exercises); } catch { P.progress = {}; }
   }
   const all = [];
   for (const e of (await fetchHistory()).filter(x => x.accuracy)) {
@@ -2076,8 +2079,11 @@ async function loadExercises() {
           const moves = replay(game);
           const info = analyzeGame({ startFen: game.startFen, moves, ratings: ratings(game) }, results, openingBook).info;
           const when = playedDate(game) || new Date(game.createdAt).toISOString().slice(0, 10);
-          list = exercisesFrom({ gameId: game.id, startFen: game.startFen, moves, results, info, colors })
-            .map(x => ({ ...x, opponent: sideName(game, other(x.color)), when }));
+          const result = game.result?.result || game.headers?.Result;
+          list = [
+            ...exercisesFrom({ gameId: game.id, startFen: game.startFen, moves, results, info, colors }),
+            ...convertFrom({ gameId: game.id, startFen: game.startFen, moves, results, colors, result, ratings: ratings(game) }),
+          ].map(x => ({ ...x, opponent: sideName(game, other(x.color)), when }));
         }
       } catch (err) {
         console.error(`[practice] ${e.id}: ${err.message}`);
@@ -2115,10 +2121,14 @@ async function relocalizePractice() {
 }
 
 function startExercise(ex) {
+  S.practice.flipped = false;
   S.practice.cur = ex && {
     ex, fen: ex.fen, last: undefined, stepFen: ex.fen, stepLast: undefined,
     n: ex.mateIn, pv: ex.pv, pvIdx: 0, target: ex.score, moves: [],
     wrong: 0, hint: 0, done: false, busy: false, shapes: [], feedback: null,
+    // Convert advantages: the game from the exercise on, your moves so far, the last evaluation,
+    // Stockfish's move for the position on the board (when known) and whether a move was shown
+    ...(ex.kind === 'convert' ? { chess: new Chess(ex.fen), turns: 0, score: ex.score, bestHere: ex.best, bestFen: ex.fen, helped: false } : {}),
   };
   updateBoard();
   renderPractice();
@@ -2127,7 +2137,8 @@ function startExercise(ex) {
 // The exercises being practiced: all of them, or only those of one game (S.practice.gameId)
 const inScope = ex => !S.practice.gameId || ex.gameId === S.practice.gameId;
 const scopedList = () => (S.practice.list || []).filter(inScope);
-const nextExercise = () => startExercise(pickNext(scopedList(), S.practice.progress || {}, { group: S.practice.group, exclude: S.practice.cur?.ex.id }));
+// ahead: "Keep practicing" was chosen, so exercises whose day has not come keep coming
+const nextExercise = () => startExercise(pickNext(scopedList(), S.practice.progress || {}, { group: S.practice.group, exclude: S.practice.cur?.ex.id, ahead: S.practice.ahead }));
 
 // Exercises per game, for the history: Map gameId → { total, solved }
 function exercisesByGame() {
@@ -2154,6 +2165,7 @@ function ensureExercises() {
 function practiceGame(gameId) {
   S.practice.gameId = gameId;
   S.practice.group = 'all';
+  S.practice.ahead = false;
   S.practice.undoProgress = null;
   if (gameId) toggleHistory(false);
   if (S.view !== 'practice') {
@@ -2173,7 +2185,7 @@ function applyPracticeBoard() {
   const turn = colorName(c.turn());
   const canMove = !cur.done && !cur.busy && c.turn() === cur.ex.color;
   cg.set({
-    fen: cur.fen, orientation: colorName(cur.ex.color), turnColor: turn, lastMove: cur.last,
+    fen: cur.fen, orientation: colorName(S.practice.flipped ? other(cur.ex.color) : cur.ex.color), turnColor: turn, lastMove: cur.last,
     check: c.inCheck() ? turn : false,
     movable: { free: false, color: canMove ? turn : undefined, dests: canMove ? legalDests(c) : new Map() },
   });
@@ -2197,6 +2209,7 @@ const feedback = (type, render) => ({ type, render });
 async function practiceMove(rec) {
   const cur = S.practice.cur;
   if (!cur || cur.done || cur.busy) return updateBoard();
+  if (cur.ex.kind === 'convert') return convertMove(rec);
   cur.fen = rec.fen;
   cur.last = [rec.from, rec.to];
   cur.shapes = [];
@@ -2288,7 +2301,7 @@ function solvePractice() {
   cur.feedback = feedback('ok', () => {
     const ex = cur.ex;
     const why = ex.better ? esc(t('app.practice.why', { move: displaySan(ex.bestSan), text: displaySanInText(ex.better) })) : '';
-    return `<strong>${esc(t('app.practice.correct'))}</strong>${firstTry ? '' : ` ${esc(t('app.practice.comeBack'))}`}`
+    return `<strong>${esc(t('app.practice.correct'))}</strong> ${esc(comeBackText(ex.id))}`
       + (why ? `<p>${sameAsBest ? why : t('app.practice.otherMove', { why })}</p>` : '')
       + playedNote(ex);
   });
@@ -2301,6 +2314,7 @@ function solvePractice() {
 async function showPracticeSolution() {
   const cur = S.practice.cur;
   if (!cur || cur.done || cur.busy) return;
+  if (cur.ex.kind === 'convert') return convertShowMove();
   cur.done = true;
   cur.busy = true;
   saveAttempt(cur.ex.id, false);
@@ -2373,6 +2387,7 @@ function undoPracticeReset() {
 function practiceHint() {
   const cur = S.practice.cur;
   if (!cur || cur.done || cur.busy) return;
+  if (cur.ex.kind === 'convert') return convertHint();
   cur.hint++;
   const move = cur.pv?.[cur.pvIdx];
   if (cur.hint >= 2 && move) {
@@ -2382,6 +2397,160 @@ function practiceHint() {
     const n = cur.n;
     cur.feedback = feedback('info', () => esc(KINDS[cur.ex.kind].hint(n)));
   }
+  updateBoard();
+  renderPractice();
+}
+
+// When a just-practiced exercise comes back, in words (from its saved progress)
+function comeBackText(id) {
+  const e = entryOf(S.practice.progress?.[id]);
+  if (!e || !e.level) return t('app.practice.comeBack');
+  if (e.level >= MASTERED) return t('app.practice.mastered');
+  return t('app.practice.comesBack', { when: t('app.practice.inDays', { count: daysBetween(dayKey(), e.due) }) });
+}
+
+// ---------------------------------------------------------------- Practice: convert advantages
+// You play on from a position of your game where you were winning, against a bot at your opponent's
+// level (practice.js convertBotElo). After each of your moves Stockfish checks that the advantage
+// is still there (judgeConvert); it is passed by winning or keeping it for CONVERT_MOVES moves.
+const convertProgress = (cur, turns, score) => t('app.practice.convert.progress', {
+  n: turns, total: CONVERT_MOVES, advantage: advantageWords(score, cur.ex.color), score: scoreText(score, cur.ex.color),
+});
+
+function drawText(chess) {
+  const reason = chess.isStalemate() ? 'stalemate' : chess.isInsufficientMaterial() ? 'insufficient-material'
+    : chess.isThreefoldRepetition() ? 'repetition' : 'fifty-moves';
+  return t('app.practice.convert.draw', { reason: t(`app.reasonShort.${reason}`) });
+}
+
+async function convertMove(rec) {
+  const cur = S.practice.cur;
+  // Without Stockfish the move cannot be checked: the board goes back and it says why
+  if (!engineFree()) {
+    cur.feedback = feedback('info', () => esc(t('app.practice.convert.busy')));
+    updateBoard();
+    return renderPractice();
+  }
+  const color = cur.ex.color;
+  cur.chess.move(uciToObj(rec.uci));
+  cur.fen = cur.stepFen = rec.fen;
+  cur.last = cur.stepLast = [rec.from, rec.to];
+  cur.shapes = [];
+  cur.moves.push(rec.san);
+  const turns = ++cur.turns;
+  if (cur.chess.isCheckmate()) return endConvert(true, () => t('app.practice.convert.mate'));
+  if (cur.chess.isDraw()) return endConvert(false, () => drawText(cur.chess));
+  cur.busy = true;
+  cur.feedback = feedback('info', () => esc(t('app.practice.checking')));
+  updateBoard();
+  renderPractice();
+  const res = await evalFen(rec.fen, 14);
+  if (S.practice.cur !== cur) return;
+  const score = res?.score || cur.score;
+  const verdict = () => judgeConvert({ color, start: cur.ex.score, after: res?.score, done: turns });
+  const v = verdict();
+  cur.score = score;
+  if (v.state === 'failed') return endConvert(false, () => t('app.practice.convert.failed', { text: verdict().text }));
+  if (v.state === 'passed') {
+    return endConvert(true, () => t('app.practice.convert.passed', {
+      moves: CONVERT_MOVES, advantage: advantageWords(score, color), score: scoreText(score, color),
+    }));
+  }
+  // The bot replies
+  cur.feedback = feedback('ok', () => esc(`${convertProgress(cur, turns, score)} ${t('app.practice.convert.thinking')}`));
+  renderPractice();
+  const t0 = performance.now();
+  let uci = null, error = null;
+  for (let attempt = 0; attempt < 2 && !uci && !error; attempt++) {
+    try { uci = await engine.botMove(rec.fen, cur.ex.botElo); } catch (err) { error = err; }
+  }
+  const wait = 500 - (performance.now() - t0);
+  if (wait > 0) await sleep(wait);
+  if (S.practice.cur !== cur) return;
+  const reply = uci && applyMove(rec.fen, uci);
+  cur.busy = false;
+  if (!reply) {
+    // The exercise cannot go on: it is not counted, and it can be tried again
+    cur.done = true;
+    cur.feedback = feedback('bad', () => esc(t('app.practice.convert.botError', { error: error ? engineErrorText(error) : '?' })));
+    updateBoard();
+    return renderPractice();
+  }
+  cur.chess.move(uciToObj(uci));
+  cur.fen = cur.stepFen = reply.fen;
+  cur.last = cur.stepLast = [reply.from, reply.to];
+  cur.moves.push(reply.san);
+  // Stockfish's line already says what to play next when the bot chose its move
+  cur.bestHere = res?.pv?.[0] === uci ? res.pv[1] || null : null;
+  cur.bestFen = reply.fen;
+  if (cur.chess.isCheckmate()) return endConvert(false, () => t('app.practice.convert.mated'));
+  if (cur.chess.isDraw()) return endConvert(false, () => drawText(cur.chess));
+  cur.feedback = feedback('ok', () => esc(`${convertProgress(cur, turns, score)} ${t('app.practice.convert.opponentPlayed', { move: displaySan(reply.san) })}`));
+  updateBoard();
+  renderPractice();
+}
+
+const convertPlayedNote = ex => `<p class="played-note">${t(ex.result === '1/2-1/2' ? 'app.practice.convert.playedDraw' : 'app.practice.convert.playedLoss', { move: esc(moveLabel(ex.fen, ex.playedSan)) })}</p>`;
+
+function endConvert(passed, text) {
+  const cur = S.practice.cur;
+  cur.done = true;
+  cur.busy = false;
+  cur.passed = passed;
+  saveAttempt(cur.ex.id, passed && cur.hint < 2 && !cur.helped);
+  cur.feedback = feedback(passed ? 'ok' : 'bad', () => `<strong>${esc(text())}</strong> ${esc(comeBackText(cur.ex.id))}${convertPlayedNote(cur.ex)}`);
+  updateBoard();
+  renderPractice();
+}
+
+// Stockfish's move for the position on the board (asked only when not known yet)
+async function convertBestHere(cur) {
+  if (cur.bestHere && cur.bestFen === cur.fen) return cur.bestHere;
+  if (!engineFree()) {
+    cur.feedback = feedback('info', () => esc(t('app.practice.convert.busy')));
+    renderPractice();
+    return null;
+  }
+  cur.busy = true;
+  cur.feedback = feedback('info', () => esc(t('app.practice.checking')));
+  updateBoard();
+  renderPractice();
+  const res = await evalFen(cur.fen, 14);
+  if (S.practice.cur !== cur) return null;
+  cur.busy = false;
+  cur.bestHere = res?.pv?.[0] || null;
+  cur.bestFen = cur.fen;
+  return cur.bestHere;
+}
+
+// First what to look for (the same for every move), then which piece to move in this position
+async function convertHint() {
+  const cur = S.practice.cur;
+  if (!cur.hint) {
+    cur.hint = 1;
+    cur.feedback = feedback('info', () => esc(KINDS.convert.hint()));
+    return renderPractice();
+  }
+  const move = await convertBestHere(cur);
+  if (!move || S.practice.cur !== cur) return renderPractice();
+  cur.hint = 2;
+  cur.hintFen = cur.fen;
+  cur.shapes = [{ orig: move.slice(0, 2), brush: 'yellow' }];
+  cur.feedback = feedback('info', () => t('app.practice.pieceHint', { square: move.slice(0, 2) }));
+  updateBoard();
+  renderPractice();
+}
+
+// A good move for this position, as a green arrow (the exercise then comes back today)
+async function convertShowMove() {
+  const cur = S.practice.cur;
+  const move = await convertBestHere(cur);
+  if (!move || S.practice.cur !== cur) return renderPractice();
+  const rec = applyMove(cur.fen, move);
+  if (!rec) return renderPractice();
+  cur.helped = true;
+  cur.shapes = [{ orig: rec.from, dest: rec.to, brush: 'best' }];
+  cur.feedback = feedback('info', () => t('app.practice.convert.goodMove', { move: esc(displaySan(rec.san)) }));
   updateBoard();
   renderPractice();
 }
@@ -2432,36 +2601,59 @@ function renderPractice() {
     show('practiceBox', false);
     return;
   }
-  const c = countStatus(scopedList().filter(ex => inGroup(ex, P.group)), P.progress);
+  const pool = scopedList().filter(ex => inGroup(ex, P.group));
+  const c = countStatus(pool, P.progress);
   $('practiceStats').dataset.total = c.total;
-  $('practiceStats').innerHTML = c.total
-    ? t('app.practice.stats', { count: c.total, solved: c.solved + c.mastered, review: c.review, new: c.new })
-    : '';
+  $('practiceStats').innerHTML = c.total ? t('app.practice.stats', { due: c.due, mastered: c.mastered }) : '';
+  $('practiceTotal').textContent = c.total ? t('app.practice.total', { count: c.total, new: c.new }) : '';
   show('practiceBox', true);
   show('practiceButtons', !!cur);
   show('btnPracticeOpen', !!cur);
+  show('practiceEmpty', !cur);
   if (!cur) {
+    // No exercises at all: where they come from, with the way to get them. None left today: when
+    // the next ones come, and the way to keep practicing anyway.
+    const missing = S.history.list.filter(needsAnalysis).length;
+    const doneToday = P.list.length > 0 && c.total > 0;
+    const next = doneToday && nextReview(scopedList(), P.progress, { group: P.group });
     $('practiceSource').textContent = '';
-    $('practiceTask').innerHTML = t(P.list.length ? 'app.practice.noneOfType' : 'app.practice.noneYet');
+    $('practiceTask').innerHTML = !P.list.length ? t('app.practice.noneYet') : !c.total ? t('app.practice.noneOfType')
+      : `${esc(t('app.practice.doneToday'))}${next ? ` ${esc(t('app.practice.nextReview', { count: next.count, when: t('app.practice.inDays', { count: daysBetween(dayKey(), next.due) }) }))}` : ''}`;
+    $('practiceFeedback').className = 'practice-feedback';
     $('practiceFeedback').innerHTML = '';
+    show('btnPracticeImport', !P.list.length);
+    show('btnPracticeAnalyze', !P.list.length && missing > 0);
+    $('btnPracticeAnalyze').textContent = t('app.practice.analyzeMissing', { count: missing });
+    $('btnPracticeAnalyze').disabled = !!S.batch;
+    show('btnPracticeAhead', doneToday);
     return;
   }
   const ex = cur.ex;
   const src = $('practiceSource');
   src.textContent = t('app.practice.source', { opponent: ex.opponent, date: dayText(ex.when), n: ex.moveNumber });
-  Object.assign(src.dataset, { exercise: ex.id });
+  Object.assign(src.dataset, { exercise: ex.id, kind: ex.kind });
+  $('practiceBox').dataset.fen = cur.fen; // the position on the board, for the end-to-end tests
   $('practiceTask').dataset.step = cur.done ? 'done' : cur.stepFen === ex.fen ? 'first' : 'continue';
+  const convert = ex.kind === 'convert';
   $('practiceTask').innerHTML = cur.done ? ''
-    : `${t(`app.practice.youPlay.${ex.color}`)} ${esc(cur.stepFen === ex.fen ? t('app.practice.findBest') : t('app.practice.continueMate', { n: cur.n }))}`;
+    : convert ? `${t(`app.practice.youPlay.${ex.color}`)} ${esc(t('app.practice.convert.task', {
+      advantage: advantageWords(cur.score, ex.color), score: scoreText(cur.score, ex.color), moves: CONVERT_MOVES,
+    }))} <span class="practice-bot">${esc(t('app.practice.convert.bot', { elo: eloLabel(ex.botElo), level: levelText(ex.botElo) }))}</span>`
+      : `${t(`app.practice.youPlay.${ex.color}`)} ${esc(cur.stepFen === ex.fen ? t('app.practice.findBest') : t('app.practice.continueMate', { n: cur.n }))}`;
   const fb = cur.feedback;
   // Inline notice: ok → success, bad → error, info (hints, checking) → info
   const NOTICE = { ok: 'success', bad: 'error', info: 'info' };
   $('practiceFeedback').className = `practice-feedback notice ${NOTICE[fb?.type] || ''} ${fb?.type || ''}`;
   $('practiceFeedback').dataset.state = cur.done ? 'done' : fb?.type || '';
   $('practiceFeedback').innerHTML = fb ? fb.render() : '';
-  $('btnPracticeHint').disabled = cur.done || cur.busy || cur.hint >= 2;
+  $('btnPracticeHint').disabled = cur.done || cur.busy || (cur.hint >= 2 && (!convert || cur.hintFen === cur.fen));
   $('btnPracticeSolution').disabled = cur.done || cur.busy;
-  $('btnPracticeNext').textContent = t(cur.done ? 'app.practice.next' : 'app.practice.skip');
+  $('btnPracticeSolution').textContent = t(convert ? 'app.practice.convert.showMove' : 'app.practice.solutionButton');
+  $('btnPracticeSolution').title = t(convert ? 'app.practice.convert.showMoveTip' : 'app.practice.solutionTip');
+  // Next is the main action only once it is over; until then, Skip (tertiary) leaves it for later
+  show('btnPracticeNext', cur.done);
+  show('btnPracticeSkip', !cur.done);
+  show('btnPracticeRetry', convert && cur.done);
 }
 
 // ---------------------------------------------------------------- Importing and analyzing many games
@@ -2537,6 +2729,7 @@ async function analyzeAll(ids) {
   if (S.history.open) refreshHistory();
   S.live = {};
   refresh();
+  if (S.view === 'practice') enterPractice();
 }
 
 async function analyzeSaved(id, batch) {
@@ -2744,7 +2937,11 @@ $('btnFirst').onclick = () => navigate('first');
 $('btnPrev').onclick = () => navigate('prev');
 $('btnNext').onclick = () => navigate('next');
 $('btnLast').onclick = () => navigate('last');
-$('btnFlip').onclick = () => { S.orientation = S.orientation === 'white' ? 'black' : 'white'; refresh(); };
+$('btnFlip').onclick = () => {
+  if (S.view === 'practice') { S.practice.flipped = !S.practice.flipped; return updateBoard(); }
+  S.orientation = S.orientation === 'white' ? 'black' : 'white';
+  refresh();
+};
 
 function setEngine(on) {
   if (on && keyHides()) {
@@ -3186,11 +3383,17 @@ $('btnPracticeReset').onclick = resetPracticeProgress;
 $('btnPracticeUndoReset').onclick = undoPracticeReset;
 $('btnPracticeAllGames').onclick = () => practiceGame(null);
 $('btnPracticeNext').onclick = nextExercise;
+$('btnPracticeSkip').onclick = nextExercise;
+$('btnPracticeRetry').onclick = () => startExercise(S.practice.cur?.ex);
+$('btnPracticeImport').onclick = openImport;
+$('btnPracticeAnalyze').onclick = () => analyzeAll(S.history.list.filter(needsAnalysis).map(e => e.id));
+$('btnPracticeAhead').onclick = () => { S.practice.ahead = true; nextExercise(); };
 $('btnPracticeOpen').onclick = openExerciseGame;
 $('practiceFilter').addEventListener('click', e => {
   const b = e.target.closest('[data-group]');
   if (!b || b.dataset.group === S.practice.group) return;
   S.practice.group = b.dataset.group;
+  S.practice.ahead = false;
   nextExercise();
 });
 $('btnAnalyzeMissing').onclick = () => analyzeAll(S.history.list.filter(needsAnalysis).map(e => e.id));

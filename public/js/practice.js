@@ -23,8 +23,9 @@ export const KINDS = {
   fork: { group: 'material', hint: () => t('practice.hint.fork') },
   save: { group: 'defend', hint: () => t('practice.hint.save') },
   defend: { group: 'defend', hint: () => t('practice.hint.defend') },
+  convert: { group: 'convert', hint: () => t('practice.hint.convert') },
 };
-export const GROUPS = ['all', 'mate', 'material', 'defend'];
+export const GROUPS = ['all', 'mate', 'material', 'defend', 'convert'];
 
 // What the best move achieved (explain.js's `betterKind`, the same in every language) → exercise
 // kind. 'mate' comes from the score instead; 'resist' (only delays a mate) is not an exercise.
@@ -96,11 +97,11 @@ export function exercisesFrom({ gameId, startFen, moves, results, info, colors }
   return out;
 }
 
-/** Removes duplicates (the same position with the same solution in several games). */
+/** Removes duplicates (the same position with the same solution and the same task in several games). */
 export function dedupe(list) {
   const seen = new Set();
   return list.filter(ex => {
-    const key = `${ex.fen.split(' ').slice(0, 4).join(' ')} ${ex.best}`;
+    const key = `${ex.fen.split(' ').slice(0, 4).join(' ')} ${ex.best} ${ex.kind === 'convert' ? 'convert' : ''}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -147,45 +148,181 @@ export function scoreText(score, color) {
   return formatEvalFor(score, color);
 }
 
-// ------------------------------------------------------------------ Progress and review
+// ------------------------------------------------------------------ Convert advantages
+// Positions from your games where you were winning (+3 or more, design.md §7.6 "winning") and did
+// not win. The exercise is played from there against a bot: it is passed by winning or by keeping
+// the advantage for CONVERT_MOVES of your moves; it is failed when Stockfish sees that a move let a
+// large part of it slip (more than CONVERT_DROP points of winning chance below the start).
 
-/** Status of an exercise: 'new' | 'review' (failed last time) | 'solved' | 'mastered' (2 in a row at the first try). */
+export const CONVERT_MIN = 300;   // centipawns from your side to count as "winning"
+export const CONVERT_MOVES = 10;  // your moves to keep the advantage
+export const CONVERT_DROP = 15;   // winning-chance points you may give away from the start
+
+const advantageOf = (score, color) => (score?.mate != null
+  ? (score.win === color ? Infinity : -Infinity)
+  : score?.cp == null ? -Infinity : color === 'w' ? score.cp : -score.cp);
+
+/**
+ * Strength of the bot that defends in "Convert advantages": your opponent's rating in that game, but
+ * never below 1000 (weaker bots give pieces back and there is nothing left to learn); 1350
+ * (Intermediate) when it is not known; full Stockfish for ratings above what it can imitate.
+ */
+export function convertBotElo(rating) {
+  if (!(rating > 0)) return 1350;
+  if (rating >= 2850) return 'max';
+  return Math.max(1000, Math.round(rating));
+}
+
+/**
+ * "Convert advantages" exercises of a game: for each side you played that did not win a finished
+ * game, the last position where it was your turn and you were winning (the moment it started to
+ * slip away). result: '1-0' | '0-1' | '1/2-1/2' (unfinished games give none). ratings: { w, b }.
+ */
+export function convertFrom({ gameId, startFen, moves, results, colors, result, ratings = {} }) {
+  if (!['1-0', '0-1', '1/2-1/2'].includes(result)) return [];
+  const out = [];
+  for (const color of colors) {
+    if (result === (color === 'w' ? '1-0' : '0-1')) continue;
+    let i = moves.length - 1;
+    while (i >= 0 && !(moves[i].color === color && advantageOf(results[i]?.score, color) >= CONVERT_MIN)) i--;
+    if (i < 0) continue;
+    const fen = i === 0 ? startFen : moves[i - 1].fen;
+    const before = results[i];
+    out.push({
+      id: `${gameId}:c${i}`, gameId, ply: i, fen, color, kind: 'convert', mateIn: null,
+      best: before.best || null, bestSan: null, pv: before.pv?.length ? before.pv : before.best ? [before.best] : [],
+      score: before.score, played: moves[i].uci, playedSan: moves[i].san, cls: null, bad: null, better: null,
+      result, botElo: convertBotElo(ratings[other(color)]), moveNumber: +fen.split(' ')[5] || 1,
+    });
+  }
+  return out;
+}
+
+/**
+ * Checks one of your moves in "Convert advantages". start: the evaluation at the start of the
+ * exercise; after: Stockfish's evaluation after your move; done: how many of your moves were played.
+ * Returns { state: 'going' | 'passed' | 'failed', text (failed: why, in the interface language) }.
+ */
+export function judgeConvert({ color, start, after, done }) {
+  if (!after) return { state: 'going' };
+  if (mates(after, other(color))) return { state: 'failed', text: t('practice.judge.allowsMate') };
+  const have = winFor(after, color), had = winFor(start, color);
+  if (have < had - CONVERT_DROP) {
+    return {
+      state: 'failed',
+      text: t('practice.judge.slipped', {
+        now: advantageWords(after, color), nowScore: scoreText(after, color),
+        start: advantageWords(start, color), startScore: scoreText(start, color),
+      }),
+    };
+  }
+  return { state: done >= CONVERT_MOVES ? 'passed' : 'going' };
+}
+
+// ------------------------------------------------------------------ Progress: spaced repetition
+// Each exercise has a level (design.md §5.6, adapting Chessable's schedule): solving it moves it up
+// one level, and it comes back after that level's days (1 day → 3 days → 1 week → 2 weeks →
+// 1 month); reaching the last level marks it as mastered (it still comes back a month later, to
+// check it is remembered). A failure sends it back to the start (level 0), due again today.
+// Saved per exercise: { level, due ('YYYY-MM-DD', local day), tries, last (ms) }.
+
+export const INTERVALS = [1, 3, 7, 14, 30]; // days to wait after reaching levels 1…5
+export const MASTERED = INTERVALS.length;
+
+const pad = n => String(n).padStart(2, '0');
+/** The local day of a moment, as 'YYYY-MM-DD' (strings in this form sort like dates). */
+export const dayKey = (ms = Date.now()) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+/** The day `n` days after `key`. */
+export function addDays(key, n) {
+  const [y, m, d] = key.split('-').map(Number);
+  const x = new Date(Date.UTC(y, m - 1, d + n));
+  return `${x.getUTCFullYear()}-${pad(x.getUTCMonth() + 1)}-${pad(x.getUTCDate())}`;
+}
+/** Whole days from `from` to `to` (both 'YYYY-MM-DD'). */
+export function daysBetween(from, to) {
+  const ms = k => { const [y, m, d] = k.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  return Math.round((ms(to) - ms(from)) / 864e5);
+}
+
+/**
+ * One exercise's progress in the current form. Progress saved before 1.13 ({ tries, streak, last })
+ * is carried over without loss: solved (streak ≥ 1) starts at level 1, due the day after its last
+ * attempt; failed (streak 0) stays at level 0, due today.
+ */
+export function entryOf(p) {
+  if (!p) return null;
+  if (p.level != null && p.due) return p;
+  const last = p.last || 0;
+  const solved = p.streak > 0;
+  return { level: solved ? 1 : 0, due: solved ? addDays(dayKey(last), 1) : dayKey(last), tries: p.tries || 1, last };
+}
+
+/** The whole progress in the current form (see entryOf). */
+export const migrateProgress = progress => Object.fromEntries(Object.entries(progress || {}).map(([id, p]) => [id, entryOf(p)]));
+
+/**
+ * Status of an exercise: 'new' (never tried) | 'review' (failed last time) | 'solved' (levels 1–4)
+ * | 'mastered' (level 5).
+ */
 export function statusOf(p) {
-  if (!p) return 'new';
-  if (!p.streak) return 'review';
-  return p.streak >= 2 ? 'mastered' : 'solved';
+  const e = entryOf(p);
+  if (!e) return 'new';
+  if (!e.level) return 'review';
+  return e.level >= MASTERED ? 'mastered' : 'solved';
 }
 
-/** Records an attempt. firstTry: solved without a wrong move and without seeing the solution. */
-export function recordAttempt(progress, id, firstTry, now = Date.now()) {
-  const p = progress[id] || { tries: 0, streak: 0 };
-  return { ...progress, [id]: { tries: p.tries + 1, streak: firstTry ? p.streak + 1 : 0, last: now } };
+/** Is it due on day `today` (it was tried and its day has come)? */
+export const isDue = (p, today = dayKey()) => { const e = entryOf(p); return !!e && e.due <= today; };
+
+/** Records an attempt. ok: solved without a wrong move, without the second hint and without the solution. */
+export function recordAttempt(progress, id, ok, now = Date.now()) {
+  const p = entryOf(progress[id]) || { level: 0, tries: 0 };
+  const level = ok ? Math.min(p.level + 1, MASTERED) : 0;
+  const due = ok ? addDays(dayKey(now), INTERVALS[level - 1]) : dayKey(now);
+  return { ...progress, [id]: { level, due, tries: p.tries + 1, last: now } };
 }
 
-/** How many there are of each status: { total, new, review, solved, mastered }. */
-export function countStatus(list, progress) {
-  const c = { total: list.length, new: 0, review: 0, solved: 0, mastered: 0 };
-  for (const ex of list) c[statusOf(progress[ex.id])]++;
+/** How many there are of each status, plus how many are due today: { total, new, review, solved, mastered, due }. */
+export function countStatus(list, progress, today = dayKey()) {
+  const c = { total: list.length, new: 0, review: 0, solved: 0, mastered: 0, due: 0 };
+  for (const ex of list) {
+    c[statusOf(progress[ex.id])]++;
+    if (isDue(progress[ex.id], today)) c.due++;
+  }
   return c;
 }
 
 export const inGroup = (ex, group) => group === 'all' || KINDS[ex.kind]?.group === group;
 
+const dueOrder = progress => (a, b) => {
+  const x = entryOf(progress[a.id]), y = entryOf(progress[b.id]);
+  return x.due.localeCompare(y.due) || (x.last || 0) - (y.last || 0);
+};
+
 /**
- * Next exercise: first the failed ones (oldest first), then the new ones (at random), then the
- * solved ones and finally the mastered ones (those not seen for the longest time).
+ * Next exercise: first the ones due today (the longest-waiting first), then new ones (at random).
+ * When there are none, null, unless `ahead` is set: then the one whose day comes soonest.
  */
-export function pickNext(list, progress, { group = 'all', exclude = null, random = Math.random } = {}) {
+export function pickNext(list, progress, { group = 'all', exclude = null, random = Math.random, today = dayKey(), ahead = false } = {}) {
   let pool = list.filter(ex => inGroup(ex, group));
   if (pool.length > 1) pool = pool.filter(ex => ex.id !== exclude);
   if (!pool.length) return null;
-  const by = s => pool.filter(ex => statusOf(progress[ex.id]) === s);
-  const oldest = arr => arr.sort((a, b) => (progress[a.id]?.last || 0) - (progress[b.id]?.last || 0))[0];
-  const review = by('review');
-  if (review.length) return oldest(review);
-  const fresh = by('new');
+  const due = pool.filter(ex => isDue(progress[ex.id], today)).sort(dueOrder(progress));
+  if (due.length) return due[0];
+  const fresh = pool.filter(ex => !progress[ex.id]);
   if (fresh.length) return fresh[Math.floor(random() * fresh.length)];
-  return oldest(by('solved')) || oldest(by('mastered'));
+  return ahead ? pool.sort(dueOrder(progress))[0] : null;
+}
+
+/** The next review among those not due today: { due ('YYYY-MM-DD'), count } or null. */
+export function nextReview(list, progress, { group = 'all', today = dayKey() } = {}) {
+  const days = list.filter(ex => inGroup(ex, group) && progress[ex.id] && !isDue(progress[ex.id], today)).map(ex => entryOf(progress[ex.id]).due);
+  if (!days.length) return null;
+  const due = days.sort()[0];
+  return { due, count: days.filter(d => d === due).length };
 }
 
 export { other as opponent };

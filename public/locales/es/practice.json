@@ -4,7 +4,8 @@
     "material": "Puedes ganar material: busca una pieza del rival sin defensa o una captura que salga bien.",
     "fork": "Hay un ataque doble: una pieza tuya puede atacar dos cosas a la vez.",
     "save": "Una de tus piezas está amenazada: ponla a salvo.",
-    "defend": "El rival te amenaza con mate: encuentra la defensa."
+    "defend": "El rival te amenaza con mate: encuentra la defensa.",
+    "convert": "Antes de cada jugada, mira qué amenaza el rival. Mantén tus piezas defendidas y cambia piezas cuando puedas: cuantas menos queden, más fácil es ganar."
   },
   "judge": {
     "unchecked": "No se pudo comprobar la jugada.",
@@ -12,7 +13,8 @@
     "noMateStillWinning": "Con esa jugada sigues ganando, pero ya no hay mate.",
     "noMate": "Con esa jugada ya no hay mate ({advantage}).",
     "allowsMate": "Con esa jugada el rival te puede dar mate.",
-    "worse": "Con esa jugada: {played} ({playedScore}). Con la mejor: {best} ({bestScore})."
+    "worse": "Con esa jugada: {played} ({playedScore}). Con la mejor: {best} ({bestScore}).",
+    "slipped": "Con esa jugada: {now} ({nowScore}). Al empezar: {start} ({startScore})."
   },
   "score": {
     "mateFor": "mate a tu favor",

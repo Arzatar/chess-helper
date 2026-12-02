@@ -410,7 +410,8 @@
       "all": "All",
       "mate": "Checkmate",
       "material": "Win material",
-      "defend": "Defend"
+      "defend": "Defend",
+      "convert": "Convert advantages"
     },
     "hint": "Hint",
     "hintTip": "First it tells you what to look for; the second time, which piece to move",
@@ -419,12 +420,31 @@
     "next": "Next",
     "skip": "Skip",
     "openGame": "Open the game at this move",
-    "intro": "The exercises come from your analyzed games: positions where there was something concrete (a mate, a piece to win, a threat to stop) and something else was played. Move on the board; if you find another move that is just as good, it counts too. The ones you miss come back first.",
+    "openGameTip": "Opens the game this exercise comes from, at this move",
+    "intro": "The exercises come from your analyzed games: positions where there was something concrete (a mate, a piece to win, a threat to stop) and something else was played. Move on the board; if you find another move that is just as good, it counts too. Each exercise you solve comes back later (in 1 day, then 3 days, a week, two weeks and a month, when it is mastered); the ones you miss come back today. In Convert advantages you play on from a position you were winning, against a bot.",
     "searching": "Looking for exercises in your games…",
-    "stats": {
-      "one": "{count} exercise · <strong>{solved}</strong> solved · {review} to review · {new} not tried",
-      "other": "{count} exercises · <strong>{solved}</strong> solved · {review} to review · {new} not tried"
+    "stats": "Due today: <strong>{due}</strong> · Mastered: <strong>{mastered}</strong>",
+    "total": {
+      "one": "{count} exercise · {new} not tried yet",
+      "other": "{count} exercises · {new} not tried yet"
     },
+    "doneToday": "You are done for today.",
+    "nextReview": {
+      "one": "The next review is {when}: {count} exercise.",
+      "other": "The next review is {when}: {count} exercises."
+    },
+    "inDays": {
+      "one": "tomorrow",
+      "other": "in {count} days"
+    },
+    "keepGoing": "Keep practicing",
+    "keepGoingTip": "Practice the exercises whose day has not come yet (it does not change when they come back)",
+    "importGames": "Import games",
+    "analyzeMissing": {
+      "one": "Analyze the missing one",
+      "other": "Analyze the missing ones ({count})"
+    },
+    "analyzeMissingTip": "Analyzes with Stockfish the games in your history that are not analyzed yet, to find exercises in them",
     "noneOfType": "There are no exercises of this kind yet. Choose another kind above.",
     "noneYet": "There are no exercises yet. They come from your analyzed games: in the <strong>Game</strong> tab, import your games or play against a bot and press <strong>Analyze</strong>.",
     "source": "From your game against {opponent} · {date} · move {n}",
@@ -441,7 +461,9 @@
     "opponentPlayed": "Good! Your opponent played {move}. Keep going: mate in {n}.",
     "wrong": "{text} Try again.",
     "correct": "Correct!",
-    "comeBack": "Since it didn't work at the first try, it will come back so you can review it.",
+    "comeBack": "Since it didn't work at the first try, it will come back today.",
+    "comesBack": "It will come back {when}.",
+    "mastered": "Mastered! It will come back in a month, to check you still remember it.",
     "why": "{move} {text}.",
     "otherMove": "You found another move that also works. Stockfish preferred {why}",
     "played": "In the game, <strong>{move}</strong> was played.",
@@ -459,7 +481,29 @@
     "allGames": "See all",
     "resetGame": "Practice this game again",
     "resetGameTip": "Mark the exercises of this game as not tried, so they come back with all the others",
-    "resetGameDone": "The exercises of this game are new again."
+    "resetGameDone": "The exercises of this game are new again.",
+    "skipTip": "Leave this exercise for later without counting it",
+    "convert": {
+      "task": "Right now {advantage} ({score}). Keep the advantage for {moves} moves, or win the game.",
+      "bot": "Your opponent: a bot at {elo} ({level}).",
+      "progress": "Move {n} of {total}: {advantage} ({score}).",
+      "thinking": "Your opponent is thinking…",
+      "opponentPlayed": "Your opponent played {move}.",
+      "busy": "Stockfish is analyzing your games and this exercise needs it to check your moves. You can play it when the analysis finishes.",
+      "passed": "Well done! You kept the advantage for {moves} moves: {advantage} ({score}).",
+      "mate": "Checkmate! You won the game.",
+      "failed": "{text} The advantage slipped away.",
+      "mated": "Your opponent gave checkmate.",
+      "draw": "The game ended in a draw ({reason}).",
+      "playedLoss": "In your game, <strong>{move}</strong> was played here, and you lost.",
+      "playedDraw": "In your game, <strong>{move}</strong> was played here, and it ended in a draw.",
+      "retry": "Try again",
+      "retryTip": "Play this exercise again from the start",
+      "showMove": "Show a good move",
+      "showMoveTip": "Stockfish shows a good move for this position (the exercise comes back today)",
+      "goodMove": "A good move here is <strong>{move}</strong>.",
+      "botError": "Your opponent could not move ({error})."
+    }
   },
   "import": {
     "title": "Import games",

@@ -79,7 +79,8 @@ export default async ({ app, page, ok, sleep, seed, text, lang, other, textIn, t
   const practiceText = async l => {
     const total = +(await page.$eval('#practiceStats', e => e.dataset.total));
     if (!total) return await text('#practiceTask') === tr[l]('app.practice.noneYet');
-    return textPattern(l, 'app.practice.stats', { count: total }, { anchored: true }).test(await text('#practiceStats'))
+    return textPattern(l, 'app.practice.stats', {}, { anchored: true }).test(await text('#practiceStats'))
+      && textPattern(l, 'app.practice.total', { count: total }, { anchored: true }).test(await text('#practiceTotal'))
       && textPattern(l, 'app.practice.source').test(await text('#practiceSource'))
       && await text('#btnPracticeHint') === tr[l]('app.practice.hint');
   };

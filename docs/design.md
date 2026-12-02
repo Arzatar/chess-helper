@@ -343,6 +343,8 @@ The tab is called **Play** (Spanish: **Jugar**). It keeps the structure that wor
 ### 5.6 Practice
 
 - Header: "Due today: 6 · Mastered: 12", plus the filters as chips (All · Checkmate · Win material · Defend · Convert advantages).
+- Spaced repetition: a solved exercise comes back in 1 day, then 3 days, 1 week, 2 weeks and 1 month (mastered); a failed one goes back to the start and comes back the same day. When nothing is left for the day, the card says when the next review is and offers "Keep practicing".
+- Convert advantages: from the last position of a game you did not win where you were winning (+3), you play on against a bot at your opponent's level; it is passed by winning or by keeping the advantage for 10 moves, and the card says after each move how it is going, in words.
 - Exercise card: where it comes from ("From your game on May 12, 2025 · move 34"), the task ("You play Black. Find the best move.") and the answer inline, with ✓/✗ and text, without blaming the user [A6].
 - Buttons: Hint (secondary) · Show solution (secondary) · **Next** (main, only once solved). Skip is a tertiary button [A6.5].
 - "Open the game at this move" is a secondary button, not a link [A6.4].

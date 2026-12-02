@@ -410,7 +410,8 @@
       "all": "Todos",
       "mate": "Dar mate",
       "material": "Ganar material",
-      "defend": "Defenderse"
+      "defend": "Defenderse",
+      "convert": "Convertir ventajas"
     },
     "hint": "Pista",
     "hintTip": "Primero te dice qué buscar; la segunda vez, qué pieza mover",
@@ -419,12 +420,31 @@
     "next": "Siguiente",
     "skip": "Saltar",
     "openGame": "Abrir la partida en esta jugada",
-    "intro": "Los ejercicios salen de tus partidas analizadas: posiciones donde había algo concreto (un mate, una pieza para ganar, una amenaza que frenar) y se jugó otra cosa. Mueve en el tablero; si encuentras otra jugada igual de buena, también vale. Los que falles vuelven a salir primero.",
+    "openGameTip": "Abre la partida de la que sale este ejercicio, en esta jugada",
+    "intro": "Los ejercicios salen de tus partidas analizadas: posiciones donde había algo concreto (un mate, una pieza para ganar, una amenaza que frenar) y se jugó otra cosa. Mueve en el tablero; si encuentras otra jugada igual de buena, también vale. Cada ejercicio que resuelves vuelve más adelante (en 1 día, luego en 3 días, una semana, dos semanas y un mes, cuando queda dominado); los que falles vuelven hoy. En Convertir ventajas sigues jugando contra un bot desde una posición que tenías ganada.",
     "searching": "Buscando ejercicios en tus partidas…",
-    "stats": {
-      "one": "{count} ejercicio · <strong>{solved}</strong> resueltos · {review} por repasar · {new} sin intentar",
-      "other": "{count} ejercicios · <strong>{solved}</strong> resueltos · {review} por repasar · {new} sin intentar"
+    "stats": "Para hoy: <strong>{due}</strong> · Dominados: <strong>{mastered}</strong>",
+    "total": {
+      "one": "{count} ejercicio · {new} sin intentar todavía",
+      "other": "{count} ejercicios · {new} sin intentar todavía"
     },
+    "doneToday": "Ya terminaste por hoy.",
+    "nextReview": {
+      "one": "El próximo repaso es {when}: {count} ejercicio.",
+      "other": "El próximo repaso es {when}: {count} ejercicios."
+    },
+    "inDays": {
+      "one": "mañana",
+      "other": "dentro de {count} días"
+    },
+    "keepGoing": "Seguir practicando",
+    "keepGoingTip": "Practica los ejercicios a los que todavía no les toca (no cambia cuándo vuelven)",
+    "importGames": "Importar partidas",
+    "analyzeMissing": {
+      "one": "Analizar la que falta",
+      "other": "Analizar las que faltan ({count})"
+    },
+    "analyzeMissingTip": "Analiza con Stockfish las partidas de tu historial que aún no están analizadas, para buscar ejercicios en ellas",
     "noneOfType": "No hay ejercicios de este tipo todavía. Elige otro tipo arriba.",
     "noneYet": "Todavía no hay ejercicios. Salen de tus partidas analizadas: en la pestaña <strong>Partida</strong>, importa tus partidas o juega contra un bot y pulsa <strong>Analizar</strong>.",
     "source": "De tu partida contra {opponent} · {date} · jugada {n}",
@@ -441,7 +461,9 @@
     "opponentPlayed": "¡Bien! El rival jugó {move}. Sigue: mate en {n}.",
     "wrong": "{text} Prueba otra vez.",
     "correct": "¡Correcto!",
-    "comeBack": "Como no salió a la primera, volverá a aparecer para repasarlo.",
+    "comeBack": "Como no salió a la primera, volverá a salir hoy.",
+    "comesBack": "Volverá a salir {when}.",
+    "mastered": "¡Dominado! Volverá dentro de un mes, para comprobar que lo sigues recordando.",
     "why": "{move} {text}.",
     "otherMove": "Encontraste otra jugada que también sirve. Stockfish prefería {why}",
     "played": "En la partida se jugó <strong>{move}</strong>.",
@@ -459,7 +481,29 @@
     "allGames": "Ver todos",
     "resetGame": "Volver a practicar esta partida",
     "resetGameTip": "Marca los ejercicios de esta partida como no intentados, para que vuelvan a salir junto a todos los demás",
-    "resetGameDone": "Los ejercicios de esta partida vuelven a estar sin intentar."
+    "resetGameDone": "Los ejercicios de esta partida vuelven a estar sin intentar.",
+    "skipTip": "Deja este ejercicio para luego sin contarlo",
+    "convert": {
+      "task": "Ahora mismo {advantage} ({score}). Mantén la ventaja durante {moves} jugadas, o gana la partida.",
+      "bot": "Tu rival: un bot de {elo} ({level}).",
+      "progress": "Jugada {n} de {total}: {advantage} ({score}).",
+      "thinking": "El rival está pensando…",
+      "opponentPlayed": "El rival jugó {move}.",
+      "busy": "Stockfish está analizando tus partidas y este ejercicio lo necesita para comprobar tus jugadas. Podrás jugarlo cuando termine el análisis.",
+      "passed": "¡Muy bien! Mantuviste la ventaja durante {moves} jugadas: {advantage} ({score}).",
+      "mate": "¡Jaque mate! Ganaste la partida.",
+      "failed": "{text} La ventaja se escapó.",
+      "mated": "El rival te dio jaque mate.",
+      "draw": "La partida terminó en tablas ({reason}).",
+      "playedLoss": "En tu partida se jugó aquí <strong>{move}</strong>, y perdiste.",
+      "playedDraw": "En tu partida se jugó aquí <strong>{move}</strong>, y terminó en tablas.",
+      "retry": "Reintentar",
+      "retryTip": "Vuelve a jugar este ejercicio desde el principio",
+      "showMove": "Ver una buena jugada",
+      "showMoveTip": "Stockfish muestra una buena jugada para esta posición (el ejercicio volverá a salir hoy)",
+      "goodMove": "Una buena jugada aquí es <strong>{move}</strong>.",
+      "botError": "El rival no pudo mover ({error})."
+    }
   },
   "import": {
     "title": "Importar partidas",

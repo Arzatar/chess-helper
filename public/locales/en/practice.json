@@ -4,7 +4,8 @@
     "material": "You can win material: look for an undefended piece of your opponent's or a capture that works.",
     "fork": "There is a fork: one of your pieces can attack two things at once.",
     "save": "One of your pieces is under attack: move it to safety.",
-    "defend": "Your opponent threatens mate: find the defense."
+    "defend": "Your opponent threatens mate: find the defense.",
+    "convert": "Before each move, look at what your opponent threatens. Keep your pieces protected and trade pieces when you can: the fewer pieces left, the easier it is to win."
   },
   "judge": {
     "unchecked": "The move could not be checked.",
@@ -12,7 +13,8 @@
     "noMateStillWinning": "With that move you are still winning, but there is no mate anymore.",
     "noMate": "With that move there is no mate anymore ({advantage}).",
     "allowsMate": "With that move your opponent can mate you.",
-    "worse": "With that move: {played} ({playedScore}). With the best: {best} ({bestScore})."
+    "worse": "With that move: {played} ({playedScore}). With the best: {best} ({bestScore}).",
+    "slipped": "With that move: {now} ({nowScore}). At the start: {start} ({startScore})."
   },
   "score": {
     "mateFor": "mate for you",

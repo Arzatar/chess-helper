@@ -886,9 +886,14 @@ body.editing .board-controls .editor-only { display: inline-flex; flex: 2; }
 .batch-bar .batch-text { font: var(--text-caption) var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- Practice ---------- */
-body.practicing .player-tag, body.practicing .board-controls, body.practicing .evalbar { visibility: hidden; }
+/* The evaluation bar and the game's tags keep their space; of the board controls only Flip applies */
+body.practicing .player-tag, body.practicing .evalbar, body.practicing .board-controls > :not(#btnFlip) { visibility: hidden; }
 .practice-head h2 { margin-bottom: var(--space-1); }
-.practice-stats { margin: 0 0 var(--space-2); color: var(--muted); }
+.practice-stats { margin: 0; color: var(--text-2); }
+.practice-total { margin: 0 0 var(--space-2); color: var(--muted); font: var(--text-caption) var(--font-ui); }
+.practice-total:empty { display: none; }
+.practice-bot { display: block; margin-top: var(--space-1); color: var(--muted); font: var(--text-caption) var(--font-ui); }
+.practice-open { align-self: flex-start; }
 .practice-stats strong { color: var(--accent-text); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .chips button { min-height: 32px; border-radius: var(--radius-pill); padding: var(--space-1) var(--space-3); }

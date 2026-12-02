@@ -353,6 +353,22 @@ Before release, the migration is tried on a **copy** of real data from 1.8.x.
 
 ## Phase 5 · Practice
 
+**Status:** implemented (to be released as 1.13.0 after the owner's review). Notes on what differs from the plan below:
+- **Schedule** (`practice.js`): each exercise saves `{ level, due, tries, last }`, with `due` as a local day (`YYYY-MM-DD`), so "today" follows the user's calendar, not 24-hour periods. A clean solve (no wrong move, no second hint, no solution) moves it up one level (1 → 3 → 7 → 14 → 30 days); anything else sends it back to level 0, due today. Mastered exercises (level 5) still come back a month later, and solving them keeps them mastered. Skip records nothing.
+- **Header:** "Due today: N · Mastered: N" as decided; "Due today" counts only exercises already tried whose day has come. A smaller line below adds the total and how many were never tried ("12 exercises · 5 not tried yet"), because a first-time user would otherwise read "Due today: 0" with nothing else. Order: due ones (the longest-waiting first), then new ones at random.
+- **Nothing left for today:** instead of repeating solved exercises as before, the card says "You are done for today. The next review is tomorrow: 3 exercises." with a **Keep practicing** button that serves those not due yet (soonest first) without changing their dates.
+- **Migration:** progress from before 1.13 (`{ tries, streak, last }`) is converted when Practice loads it and saved in the new form with the next attempt. Solved (streak ≥ 1, including the old "mastered") → level 1, due the day after its last attempt; failed → level 0, due today. Nothing is dropped.
+- **Mastered notice:** a line in the success message ("Mastered! It will come back in a month…"), not a separate toast. Every solve says when the exercise comes back ("It will come back in 3 days").
+- **Convert advantages** (`convertFrom`, `judgeConvert`, `convertBotElo`). The open points were settled like this (owner can change them; they are constants in `practice.js`):
+  - *Which position:* per game you did not win (loss or draw; unfinished games are left out), the **last** position where it was your turn and you were winning (+3 or more, the "winning" level of §7.6, or a mate for you), the moment the advantage started to slip. One per game and side.
+  - *Passing:* checkmate, or **10 of your moves** with the advantage kept. *Failing:* after any of your moves Stockfish (depth 14) sees that you gave away more than **15 points of winning chance** compared with the start (from +3 the limit is about +1.1; from +5, about +2.5; from +8, about +3.8), or allowed a mate, or the game ends in a draw or a loss. A relative limit was chosen over a fixed one so that going from +8 to +3.5 counts as letting it slip, while normal swings of a few tenths do not.
+  - *Bot:* your **opponent's rating in that game**, never below 1000 (weaker bots hand pieces back and nothing is learned); 1350 (Intermediate) if unknown; full Stockfish above 2850. The card says it: "Your opponent: a bot at 1000 (Intermediate)."
+  - *Help:* Hint gives the general idea first, then marks the piece to move in the current position; "Show a good move" (in the place of Show solution) draws Stockfish's move as the green arrow. Either one (second hint or a shown move) makes the result count as not clean, so it comes back today. When it ends: "Try again" and Next, and a line recalling what was played in the real game and how it ended.
+  - It needs Stockfish to check every move: while the games are being analyzed, the move is taken back and the card says why.
+- **Empty state:** [Import games] and, when there are history games not analyzed yet, [Analyze the missing ones (N)], which uses the same batch analysis as the history; Practice looks for exercises again when it ends.
+- **Buttons:** Next appears (as the main button) only when the exercise is over; until then Skip is a tertiary button. "Open the game at this move" is a secondary button with an icon. The board controls row stays in Practice with only Flip usable (the move-navigation buttons keep their space but are hidden); Flip and F turn only the exercise board.
+- **Not done:** sounds wait for Phase 7, as planned. Testing with people, second round, is still to do. The version in `package.json` was not changed.
+
 **Goal:** exercises come back when it is time to review them, and there is a module for learning to win games that were already won.
 
 **Tasks**
@@ -439,6 +455,7 @@ Before release, the migration is tried on a **copy** of real data from 1.8.x.
 | 8 | "Nueva partida" tab | Renamed "Play" (Spanish: "Jugar"), same place. | Phase 1; `design.md` §5.5 |
 | 9 | Phase 0 | Implemented as planned; new code written in English. | Done |
 | 10 | Update indicator | Only the bare green arrow next to the window buttons, no box and no "Update" label, shown only when an update is ready. | Phase 2 |
+| 11 | Inaccuracies in the review | Not key moments: the guided review leaves them out (owner's decision). | Phase 4; `design.md` §5.3 |
 
 ### Still open
 
@@ -447,9 +464,3 @@ Before release, the migration is tried on a **copy** of real data from 1.8.x.
    - b) New installs start in English; installs that already have saved games keep Spanish after the update.
 
    *I recommend b:* nobody's app changes language under their feet, and every new install follows the decision. It needs no extra screen.
-
-2. **Inaccuracies in the review.** The plan leaves them out of the key moments (there are many and they distract).
-   - a) Leave them out.
-   - b) Add an "Include inaccuracies" chip, off by default.
-
-   *I recommend a* for the first version, and b later if testing shows people want it.

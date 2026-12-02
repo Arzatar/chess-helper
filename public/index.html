@@ -104,11 +104,13 @@
           <button id="btnPracticeAllGames" class="small" data-i18n="app.practice.allGames">See all</button>
         </div>
         <p class="practice-stats" id="practiceStats"></p>
+        <p class="practice-total" id="practiceTotal"></p>
         <div class="chips" id="practiceFilter" data-i18n-title="app.practice.filterTip" title="Which kind of exercises you want">
           <button data-group="all" class="active" data-i18n="app.practice.group.all">All</button>
           <button data-group="mate" data-i18n="app.practice.group.mate">Checkmate</button>
           <button data-group="material" data-i18n="app.practice.group.material">Win material</button>
           <button data-group="defend" data-i18n="app.practice.group.defend">Defend</button>
+          <button data-group="convert" data-i18n="app.practice.group.convert">Convert advantages</button>
         </div>
         <div class="practice-reset">
           <button id="btnPracticeReset" class="small" data-i18n="app.practice.reset" data-i18n-title="app.practice.resetTip" title="Mark every exercise as not tried, to practice them all again">Start over</button>
@@ -122,12 +124,19 @@
         <div class="practice-source" id="practiceSource"></div>
         <div class="practice-task" id="practiceTask"></div>
         <div class="practice-feedback" id="practiceFeedback"></div>
+        <div class="btn-row hidden" id="practiceEmpty">
+          <button id="btnPracticeImport" class="primary" data-icon="download" data-i18n="app.practice.importGames">Import games</button>
+          <button id="btnPracticeAnalyze" class="hidden" data-icon="star" data-i18n-title="app.practice.analyzeMissingTip" title="Analyzes with Stockfish the games in your history that are not analyzed yet, to find exercises in them"></button>
+          <button id="btnPracticeAhead" class="hidden" data-i18n="app.practice.keepGoing" data-i18n-title="app.practice.keepGoingTip" title="Practice the exercises whose day has not come yet (it does not change when they come back)">Keep practicing</button>
+        </div>
         <div class="btn-row" id="practiceButtons">
           <button id="btnPracticeHint" data-icon="lightbulb" data-i18n="app.practice.hint" data-i18n-title="app.practice.hintTip" title="First it tells you what to look for; the second time, which piece to move">Hint</button>
           <button id="btnPracticeSolution" data-i18n="app.practice.solutionButton" data-i18n-title="app.practice.solutionTip" title="Shows the right move (the exercise comes back later)">Show solution</button>
-          <button id="btnPracticeNext" class="primary" data-icon-end="chevron-right" data-i18n="app.practice.next">Next</button>
+          <button id="btnPracticeRetry" class="hidden" data-icon="rotate-ccw" data-i18n="app.practice.convert.retry" data-i18n-title="app.practice.convert.retryTip" title="Play this exercise again from the start">Try again</button>
+          <button id="btnPracticeNext" class="primary hidden" data-icon-end="chevron-right" data-i18n="app.practice.next">Next</button>
+          <button id="btnPracticeSkip" class="tertiary" data-i18n="app.practice.skip" data-i18n-title="app.practice.skipTip" title="Leave this exercise for later without counting it">Skip</button>
         </div>
-        <button class="link-button" id="btnPracticeOpen" data-i18n="app.practice.openGame">Open the game at this move</button>
+        <button id="btnPracticeOpen" class="practice-open" data-icon="external-link" data-i18n="app.practice.openGame" data-i18n-title="app.practice.openGameTip" title="Opens the game this exercise comes from, at this move">Open the game at this move</button>
       </div>
       <p class="hint" data-i18n="app.practice.intro">The exercises come from your analyzed games: positions where there was something concrete (a mate, a piece to win, a threat to stop) and something else was played. Move on the board; if you find another move that is just as good, it counts too. The ones you miss come back first.</p>
     </aside>
