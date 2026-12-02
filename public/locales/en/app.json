@@ -15,7 +15,7 @@
     "saveError": "Could not save the settings ({error})."
   },
   "top": {
-    "history": "☰ History",
+    "history": "History",
     "historyTip": "Game history (H)",
     "historyTitle": "Game history",
     "help": "Help",
@@ -81,7 +81,7 @@
     "finished": "{reason} · {result}",
     "thinking": "{name} is thinking",
     "exploring": "Exploring a variation — \"Back to the game\" to continue",
-    "earlier": "Viewing an earlier move — go to the end (⏭) to continue",
+    "earlier": "Viewing an earlier move — go to the end (↓) to continue",
     "paused": "Bots paused",
     "turn": {
       "w": "White to move",
@@ -91,16 +91,16 @@
       "w": "White to move (you)",
       "b": "Black to move (you)"
     },
-    "hint": "💡 Hint",
+    "hint": "Hint",
     "hintTip": "Shows the best move",
-    "undo": "↶ Undo",
+    "undo": "Undo",
     "undoTip": "Undoes back to your last turn",
-    "resign": "⚑ Resign",
+    "resign": "Resign",
     "confirmResign": "Are you sure you want to resign?",
-    "pause": "⏸ Pause",
-    "resume": "▶ Continue",
+    "pause": "Pause",
+    "resume": "Continue",
     "pauseTip": "Stop or continue the game between bots",
-    "botError": "The bot could not choose a move ({error}). Press ⏸ and ▶ or open the game again."
+    "botError": "The bot could not choose a move ({error}). Press Pause and Continue, or open the game again."
   },
   "bots": {
     "pipo": "Just learned how the pieces move.",
@@ -140,10 +140,10 @@
     "npsK": "{n} k nodes/s"
   },
   "review": {
-    "import": "⤓ Import",
-    "analyze": "★ Analyze",
-    "analyzeNew": "★ Analyze new moves ({count})",
-    "analyzed": "✓ Analyzed",
+    "import": "Import",
+    "analyze": "Analyze",
+    "analyzeNew": "Analyze new moves ({count})",
+    "analyzed": "Analyzed",
     "analyzeTip": "Analyzes only the moves that are not analyzed yet",
     "depthTip": "Analysis depth",
     "depthLabel": "Analysis depth",
@@ -158,9 +158,9 @@
   },
   "summary": {
     "accuracy": "Accuracy",
-    "avgTime": "⏱ Average time per move",
-    "lowTimeMoves": "⏱ Moves with little time",
-    "lowTimeErrors": "⏱ Errors with little time"
+    "avgTime": "Average time per move",
+    "lowTimeMoves": "Moves with little time",
+    "lowTimeErrors": "Errors with little time"
   },
   "comment": {
     "title": "{move} {verb}",
@@ -171,11 +171,11 @@
     "goodWhy": "<b>{move}</b> {text}.",
     "bestWhy": "The best was <b>{move}</b>: {text}.",
     "bestWas": "The best was <b>{move}</b>",
-    "showLine": "Show line ▶"
+    "showLine": "Show line"
   },
   "clock": {
-    "pressureNote": "⏱ Move made with {pressure}: it was thought with {clock} on the clock (it used {spent}).",
-    "note": "⏱ Used {spent} · {clock} left",
+    "pressureNote": "Move made with {pressure}: it was thought with {clock} on the clock (it used {spent}).",
+    "note": "Used {spent} · {clock} left",
     "tip": "Used {spent}; {clock} left",
     "here": "Clock in this position"
   },
@@ -188,7 +188,7 @@
     "copyError": "Could not copy the PGN to the clipboard.",
     "empty": "Move the pieces on the board, start a new game or import one to analyze it.",
     "variation": "Variation:",
-    "backToGame": "✕ Back to the game",
+    "backToGame": "Back to the game",
     "accuracy": "Accuracy {value}"
   },
   "errors": {
@@ -202,7 +202,7 @@
   "history": {
     "title": "History",
     "close": "Close the history",
-    "analyzeMissing": "★ Analyze the rest ({count})",
+    "analyzeMissing": "Analyze the rest ({count})",
     "analyzeMissingTip": "Analyzes with Stockfish, one after another, the imported or finished games that are not analyzed yet",
     "search": "Search by player, opening…",
     "open": "Open: {title}",
@@ -227,13 +227,13 @@
   },
   "newGame": {
     "step": "Who plays each side?",
-    "swap": "⇄ Swap",
-    "random": "🎲 Random",
+    "swap": "Swap",
+    "random": "Random",
     "customElo": "Custom bot Elo:",
-    "customOption": "⚙️ Bot with an exact Elo ({elo})",
+    "customOption": "Bot with an exact Elo ({elo})",
     "describeYou": "<b>{side}:</b> you.",
     "describeBot": "<b>{side}:</b> {avatar} {name} ({elo}) — {desc}",
-    "start": "▶ Start game"
+    "start": "Start game"
   },
   "editor": {
     "step": "Set up the board",
@@ -242,7 +242,7 @@
     "eraserTip": "Eraser: click a piece on the board to remove it",
     "hand": "Move",
     "handTip": "Hand: drag the pieces on the board to move them",
-    "startPos": "♟ Starting position",
+    "startPos": "Starting position",
     "startPosTip": "The pieces as at the start of a normal game",
     "clear": "Clear board",
     "clearTip": "Leaves only the two kings",
@@ -270,7 +270,7 @@
     "budgetTip": "Stockfish accepts up to 8 pieces besides those of a normal game (1 queen, 2 rooks, 2 bishops and 2 knights); each pawn left on the board counts as one.",
     "canAdd": { "one": "{side}: you can add {count} more piece", "other": "{side}: you can add {count} more pieces" },
     "tooMany": { "one": "{side}: {count} piece too many", "other": "{side}: {count} pieces too many" },
-    "playable": "✓ The position can be played.",
+    "playable": "The position can be played.",
     "copied": "Position copied from the game",
     "badFen": "That FEN can't be read",
     "pieces": {
@@ -301,12 +301,12 @@
       "material": "Win material",
       "defend": "Defend"
     },
-    "hint": "💡 Hint",
+    "hint": "Hint",
     "hintTip": "First it tells you what to look for; the second time, which piece to move",
     "solutionButton": "Show solution",
     "solutionTip": "Shows the right move (the exercise comes back later)",
-    "next": "Next ▶",
-    "skip": "Skip ▶",
+    "next": "Next",
+    "skip": "Skip",
     "openGame": "Open the game at this move",
     "intro": "The exercises come from your analyzed games: positions where there was something concrete (a mate, a piece to win, a threat to stop) and something else was played. Move on the board; if you find another move that is just as good, it counts too. The ones you miss come back first.",
     "searching": "Looking for exercises in your games…",
@@ -315,7 +315,7 @@
       "other": "{count} exercises · <strong>{solved}</strong> solved · {review} to review · {new} not tried"
     },
     "noneOfType": "There are no exercises of this kind yet. Choose another kind above.",
-    "noneYet": "There are no exercises yet. They come from your analyzed games: in the <strong>Game</strong> tab, import your games or play against a bot and press <strong>★ Analyze</strong>.",
+    "noneYet": "There are no exercises yet. They come from your analyzed games: in the <strong>Game</strong> tab, import your games or play against a bot and press <strong>Analyze</strong>.",
     "source": "From your game against {opponent} · {date} · move {n}",
     "youPlay": {
       "w": "You play <strong>White</strong>.",
@@ -328,8 +328,8 @@
     "checking": "Checking your move…",
     "goodReply": "Good! Now your opponent replies… and you have mate in {n}.",
     "opponentPlayed": "Good! Your opponent played {move}. Keep going: mate in {n}.",
-    "wrong": "✗ {text} Try again.",
-    "correct": "✓ Correct!",
+    "wrong": "{text} Try again.",
+    "correct": "Correct!",
     "comeBack": "Since it didn't work at the first try, it will come back so you can review it.",
     "why": "{move} {text}.",
     "otherMove": "You found another move that also works. Stockfish preferred {why}",
@@ -360,7 +360,7 @@
       "loss": "Loss",
       "draw": "Draw"
     },
-    "openFile": "📂 Open .pgn file…",
+    "openFile": "Open .pgn file…",
     "orPaste": "or paste the text below",
     "pgnLabel": "PGN or FEN",
     "pgnPlaceholder": "Paste here the PGN of one or more games, or a FEN position…",

@@ -47,23 +47,23 @@ export function formatScore(score, decimals = 2) {
 
 // Move categories. `label` ("Blunder") and `verb` ("is a blunder", written after the move:
 // "7… Qxe6 is a blunder") are read from the catalogs in the current interface language each time
-// they are used. The icons of each category are in icons.js.
-const category = (cls, color) => ({
-  color,
+// they are used. The icons of each category are in icons.js and their colors in app.css
+// (--cls-<category>), the single source for the icons, the chart and the summary.
+const category = cls => ({
   get label() { return t(`chess.class.${cls}.label`); },
   get verb() { return t(`chess.class.${cls}.verb`); },
 });
 export const CLASSES = {
-  brilliant:  category('brilliant', '#26c2a3'),
-  great:      category('great', '#5c8bb0'),
-  best:       category('best', '#81b64c'),
-  excellent:  category('excellent', '#96bc4b'),
-  good:       category('good', '#96af8b'),
-  book:       category('book', '#a88865'),
-  inaccuracy: category('inaccuracy', '#f7c631'),
-  mistake:    category('mistake', '#ffa459'),
-  miss:       category('miss', '#ff7769'),
-  blunder:    category('blunder', '#fa412d'),
+  brilliant:  category('brilliant'),
+  great:      category('great'),
+  best:       category('best'),
+  excellent:  category('excellent'),
+  good:       category('good'),
+  book:       category('book'),
+  inaccuracy: category('inaccuracy'),
+  mistake:    category('mistake'),
+  miss:       category('miss'),
+  blunder:    category('blunder'),
 };
 export const CLASS_ORDER = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 const SEVERITY = ['inaccuracy', 'mistake', 'blunder'];

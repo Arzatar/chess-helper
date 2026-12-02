@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chess Helper</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♞</text></svg>">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237fb04c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 20a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z'/%3E%3Cpath d='M16.5 18c1-2 2.5-5 2.5-9a7 7 0 0 0-7-7H6.635a1 1 0 0 0-.768 1.64L7 5l-2.32 5.802a2 2 0 0 0 .95 2.526l2.87 1.456'/%3E%3Cpath d='m15 5 1.425-1.425'/%3E%3Cpath d='m17 8 1.53-1.53'/%3E%3Cpath d='M9.713 12.185 7 18'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/vendor/chessground/assets/chessground.base.css">
   <link rel="stylesheet" href="/vendor/chessground/assets/chessground.brown.css">
   <link rel="stylesheet" href="/vendor/chessground/assets/chessground.cburnett.css">
+  <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/app.css">
   <script type="importmap">
     { "imports": {
@@ -22,12 +23,12 @@
        data-i18n (text), data-i18n-title, data-i18n-aria-label, data-i18n-placeholder. The English
        texts written here are only the fallback shown before the script runs. -->
   <header class="topbar">
-    <button class="ghost history-toggle" id="btnHistory" data-i18n="app.top.history" data-i18n-title="app.top.historyTip" title="Game history (H)">☰ History</button>
-    <div class="brand"><span class="brand-icon">♞</span> Chess Helper <small class="app-version" id="appVersion"></small></div>
-    <button class="ghost icon-btn settings-btn" id="btnSettings" data-i18n-title="app.settings.open" data-i18n-aria-label="app.settings.open" aria-label="Settings">⚙</button>
+    <button class="tertiary history-toggle" id="btnHistory" data-icon="history" data-i18n="app.top.history" data-i18n-title="app.top.historyTip" title="Game history (H)">History</button>
+    <div class="brand"><span class="brand-icon" data-icon="chess-knight" aria-hidden="true"></span> Chess Helper <small class="app-version" id="appVersion"></small></div>
+    <button class="tertiary icon-btn settings-btn" id="btnSettings" data-icon="settings" data-i18n-title="app.settings.open" data-i18n-aria-label="app.settings.open" aria-label="Settings"></button>
     <!-- Desktop app only -->
     <div class="help-menu">
-      <button class="ghost icon-btn" id="btnHelp" data-i18n-title="app.top.help" data-i18n-aria-label="app.top.help" title="Help" aria-label="Help" aria-haspopup="menu" aria-expanded="false">?</button>
+      <button class="tertiary icon-btn" id="btnHelp" data-icon="circle-help" data-i18n-title="app.top.help" data-i18n-aria-label="app.top.help" title="Help" aria-label="Help" aria-haspopup="menu" aria-expanded="false"></button>
       <div class="menu hidden" id="helpMenu" role="menu">
         <button data-act="check" role="menuitem" data-i18n="app.top.helpCheck">Check for updates</button>
         <button data-act="logs" role="menuitem" data-i18n="app.top.helpLogs">Open the logs folder</button>
@@ -57,9 +58,9 @@
   <aside class="history" id="historyPanel" aria-hidden="true" data-i18n-aria-label="app.top.historyTitle" aria-label="Game history" inert>
     <div class="history-head">
       <strong data-i18n="app.history.title">History</strong>
-      <button class="ghost small" id="historyClose" data-i18n-title="common.close" data-i18n-aria-label="app.history.close" title="Close" aria-label="Close the history">✕</button>
+      <button class="tertiary icon-btn" id="historyClose" data-icon="x" data-i18n-title="common.close" data-i18n-aria-label="app.history.close" title="Close" aria-label="Close the history"></button>
     </div>
-    <button class="primary hidden" id="btnAnalyzeMissing" data-i18n-title="app.history.analyzeMissingTip" title="Analyzes with Stockfish, one after another, the imported or finished games that are not analyzed yet">★ Analyze the rest</button>
+    <button class="primary hidden" id="btnAnalyzeMissing" data-icon="star" data-i18n-title="app.history.analyzeMissingTip" title="Analyzes with Stockfish, one after another, the imported or finished games that are not analyzed yet">Analyze the rest</button>
     <input type="search" id="historySearch" data-i18n-placeholder="app.history.search" data-i18n-aria-label="app.history.search" placeholder="Search by player, opening…" aria-label="Search by player, opening…" autocomplete="off">
     <div id="historyList" class="history-list"></div>
   </aside>
@@ -80,11 +81,11 @@
       </div>
       <div class="player-tag" id="tagBottom"></div>
       <div class="board-controls">
-        <button id="btnFirst" data-i18n-title="app.board.first" data-i18n-aria-label="app.board.firstLabel" title="Start (↑)" aria-label="Go to the start">⏮</button>
-        <button id="btnPrev" data-i18n-title="app.board.prev" data-i18n-aria-label="app.board.prevLabel" title="Previous (←)" aria-label="Previous move">◀</button>
-        <button id="btnNext" data-i18n-title="app.board.next" data-i18n-aria-label="app.board.nextLabel" title="Next (→)" aria-label="Next move">▶</button>
-        <button id="btnLast" data-i18n-title="app.board.last" data-i18n-aria-label="app.board.lastLabel" title="End (↓)" aria-label="Go to the end">⏭</button>
-        <button id="btnFlip" data-i18n-title="app.board.flip" data-i18n-aria-label="app.board.flipLabel" title="Flip board (F)" aria-label="Flip the board">⇅</button>
+        <button id="btnFirst" data-i18n-title="app.board.first" data-i18n-aria-label="app.board.firstLabel" title="Start (↑)" aria-label="Go to the start" data-icon="chevron-first"></button>
+        <button id="btnPrev" data-i18n-title="app.board.prev" data-i18n-aria-label="app.board.prevLabel" title="Previous (←)" aria-label="Previous move" data-icon="chevron-left"></button>
+        <button id="btnNext" data-i18n-title="app.board.next" data-i18n-aria-label="app.board.nextLabel" title="Next (→)" aria-label="Next move" data-icon="chevron-right"></button>
+        <button id="btnLast" data-i18n-title="app.board.last" data-i18n-aria-label="app.board.lastLabel" title="End (↓)" aria-label="Go to the end" data-icon="chevron-last"></button>
+        <button id="btnFlip" data-i18n-title="app.board.flip" data-i18n-aria-label="app.board.flipLabel" title="Flip board (F)" aria-label="Flip the board" data-icon="arrow-up-down"></button>
       </div>
     </section>
 
@@ -105,9 +106,9 @@
         <div class="practice-task" id="practiceTask"></div>
         <div class="practice-feedback" id="practiceFeedback"></div>
         <div class="btn-row" id="practiceButtons">
-          <button id="btnPracticeHint" data-i18n="app.practice.hint" data-i18n-title="app.practice.hintTip" title="First it tells you what to look for; the second time, which piece to move">💡 Hint</button>
+          <button id="btnPracticeHint" data-icon="lightbulb" data-i18n="app.practice.hint" data-i18n-title="app.practice.hintTip" title="First it tells you what to look for; the second time, which piece to move">Hint</button>
           <button id="btnPracticeSolution" data-i18n="app.practice.solutionButton" data-i18n-title="app.practice.solutionTip" title="Shows the right move (the exercise comes back later)">Show solution</button>
-          <button id="btnPracticeNext" class="primary" data-i18n="app.practice.next">Next ▶</button>
+          <button id="btnPracticeNext" class="primary" data-icon-end="chevron-right" data-i18n="app.practice.next">Next</button>
         </div>
         <button class="link-button" id="btnPracticeOpen" data-i18n="app.practice.openGame">Open the game at this move</button>
       </div>
@@ -119,19 +120,19 @@
       <div class="card players-card">
         <div class="imported-info hidden" id="importedInfo"></div>
         <div class="side-row">
-          <span class="swatch white"></span><span class="side-label" data-i18n="common.white">White</span>
+          <span class="side-icon" data-king="white"></span><span class="side-label" data-i18n="common.white">White</span>
           <select id="sideW" data-i18n-aria-label="app.players.sideW" data-i18n-title="app.players.sideWTip" aria-label="Who plays White" title="Who plays White (it can be changed in the middle of a game)"></select>
         </div>
         <div class="side-row">
-          <span class="swatch black"></span><span class="side-label" data-i18n="common.black">Black</span>
+          <span class="side-icon" data-king="black"></span><span class="side-label" data-i18n="common.black">Black</span>
           <select id="sideB" data-i18n-aria-label="app.players.sideB" data-i18n-title="app.players.sideBTip" aria-label="Who plays Black" title="Who plays Black (it can be changed in the middle of a game)"></select>
         </div>
         <div class="play-status" id="playStatus"></div>
         <div class="btn-row" id="playButtons">
-          <button id="btnHint" data-i18n="app.players.hint" data-i18n-title="app.players.hintTip" title="Shows the best move">💡 Hint</button>
-          <button id="btnUndo" data-i18n="app.players.undo" data-i18n-title="app.players.undoTip" title="Undoes back to your last turn">↶ Undo</button>
-          <button id="btnResign" class="danger" data-i18n="app.players.resign">⚑ Resign</button>
-          <button id="btnPause" data-i18n-title="app.players.pauseTip" title="Stop or continue the game between bots">⏸ Pause</button>
+          <button id="btnHint" data-icon="lightbulb" data-i18n="app.players.hint" data-i18n-title="app.players.hintTip" title="Shows the best move">Hint</button>
+          <button id="btnUndo" data-icon="undo-2" data-i18n="app.players.undo" data-i18n-title="app.players.undoTip" title="Undoes back to your last turn">Undo</button>
+          <button id="btnResign" class="danger" data-icon="flag" data-i18n="app.players.resign">Resign</button>
+          <button id="btnPause" data-icon="pause" data-i18n-title="app.players.pauseTip" title="Stop or continue the game between bots">Pause</button>
         </div>
       </div>
 
@@ -164,8 +165,8 @@
 
       <div class="card">
         <div class="btn-row">
-          <button id="btnImport" class="primary" data-i18n="app.review.import">⤓ Import</button>
-          <button id="btnReview" data-i18n-title="app.review.analyzeTip" title="Analyzes only the moves that are not analyzed yet">★ Analyze</button>
+          <button id="btnImport" class="primary" data-icon="download" data-i18n="app.review.import">Import</button>
+          <button id="btnReview" data-icon="star" data-i18n-title="app.review.analyzeTip" title="Analyzes only the moves that are not analyzed yet">Analyze</button>
           <select id="reviewDepth" data-i18n-title="app.review.depthTip" data-i18n-aria-label="app.review.depthLabel" title="Analysis depth" aria-label="Analysis depth">
             <option value="16" data-i18n="app.review.fast">Fast</option>
             <option value="20" selected data-i18n="app.review.normal">Normal</option>
@@ -181,10 +182,10 @@
       <div class="card moves-card">
         <div class="moves-head">
           <label class="title-edit" data-i18n-title="app.moves.titleTip" title="Name shown in the history. Click to change it.">
-            <input id="gameTitle" maxlength="120" spellcheck="false" data-i18n-aria-label="app.moves.titleLabel" aria-label="Game name"><span class="pencil" aria-hidden="true">✎</span>
+            <input id="gameTitle" maxlength="120" spellcheck="false" data-i18n-aria-label="app.moves.titleLabel" aria-label="Game name"><span class="pencil" data-icon="pencil" aria-hidden="true"></span>
           </label>
           <span class="moves-actions">
-            <button id="btnCopyPgn" class="ghost small" data-i18n="app.moves.copyPgn" data-i18n-title="app.moves.copyPgnTip" title="Copy the game as PGN">Copy PGN</button>
+            <button id="btnCopyPgn" class="tertiary small" data-i18n="app.moves.copyPgn" data-i18n-title="app.moves.copyPgnTip" title="Copy the game as PGN">Copy PGN</button>
           </span>
         </div>
         <div id="moveList" class="move-list"></div>
@@ -202,12 +203,12 @@
         <div class="palette-row">
           <div class="palette cg-wrap" id="paletteW"></div>
           <div class="palette cg-wrap" id="paletteB"></div>
-          <button class="tool" id="btnEraser" data-i18n-title="app.editor.eraserTip" title="Eraser: click a piece on the board to remove it">🧽<span data-i18n="app.editor.eraser">Eraser</span></button>
-          <button class="tool" id="btnHand" data-i18n-title="app.editor.handTip" title="Hand: drag the pieces on the board to move them">✋<span data-i18n="app.editor.hand">Move</span></button>
+          <button class="tool" id="btnEraser" data-i18n-title="app.editor.eraserTip" title="Eraser: click a piece on the board to remove it" data-icon="eraser"><span data-i18n="app.editor.eraser">Eraser</span></button>
+          <button class="tool" id="btnHand" data-i18n-title="app.editor.handTip" title="Hand: drag the pieces on the board to move them" data-icon="hand"><span data-i18n="app.editor.hand">Move</span></button>
         </div>
         <div class="brush-hint" id="brushHint"></div>
         <div class="btn-row">
-          <button id="btnEditStart" data-i18n="app.editor.startPos" data-i18n-title="app.editor.startPosTip" title="The pieces as at the start of a normal game">♟ Starting position</button>
+          <button id="btnEditStart" data-icon="chess-pawn" data-i18n="app.editor.startPos" data-i18n-title="app.editor.startPosTip" title="The pieces as at the start of a normal game">Starting position</button>
           <button id="btnEditClear" data-i18n="app.editor.clear" data-i18n-title="app.editor.clearTip" title="Leaves only the two kings">Clear board</button>
           <button id="btnEditFromGame" data-i18n="app.editor.fromGame" data-i18n-title="app.editor.fromGameTip" title="Copies the position shown in the Game tab">Copy from the game</button>
         </div>
@@ -231,12 +232,12 @@
       <div class="card setup-step">
         <h2><span class="step">2</span> <span data-i18n="app.newGame.step">Who plays each side?</span></h2>
         <div class="setup-sides">
-          <label class="setup-side"><span><span class="swatch white"></span> <span data-i18n="common.white">White</span></span><select id="newSideW"></select></label>
-          <label class="setup-side"><span><span class="swatch black"></span> <span data-i18n="common.black">Black</span></span><select id="newSideB"></select></label>
+          <label class="setup-side"><span><span class="side-icon" data-king="white"></span><span data-i18n="common.white">White</span></span><select id="newSideW"></select></label>
+          <label class="setup-side"><span><span class="side-icon" data-king="black"></span><span data-i18n="common.black">Black</span></span><select id="newSideB"></select></label>
         </div>
         <div class="btn-row setup-tools">
-          <button id="btnSwapSides" class="ghost" data-i18n="app.newGame.swap">⇄ Swap</button>
-          <button id="btnRandomSides" class="ghost" data-i18n="app.newGame.random">🎲 Random</button>
+          <button id="btnSwapSides" class="tertiary" data-icon="arrow-left-right" data-i18n="app.newGame.swap">Swap</button>
+          <button id="btnRandomSides" class="tertiary" data-icon="dices" data-i18n="app.newGame.random">Random</button>
         </div>
         <div class="bot-info" id="newBotInfo"></div>
         <div class="elo-custom hidden" id="eloCustom">
@@ -245,8 +246,8 @@
         </div>
       </div>
 
-      <div class="problems" id="editProblems"></div>
-      <button class="primary big" id="btnStart" data-i18n="app.newGame.start">▶ Start game</button>
+      <div class="problems notice" id="editProblems" role="status"></div>
+      <button class="primary big" id="btnStart" data-icon="play" data-i18n="app.newGame.start">Start game</button>
     </aside>
   </main>
 
@@ -254,7 +255,7 @@
   <dialog id="settingsDialog" aria-labelledby="settingsTitle">
     <div class="dialog-head">
       <h2 id="settingsTitle" data-i18n="app.settings.title">Settings</h2>
-      <button class="ghost close" id="settingsClose" data-i18n-aria-label="common.close" aria-label="Close">✕</button>
+      <button class="tertiary icon-btn close" id="settingsClose" data-icon="x" data-i18n-title="common.close" data-i18n-aria-label="common.close" title="Close" aria-label="Close"></button>
     </div>
     <section class="settings-group">
       <h3 data-i18n="app.settings.general">General</h3>
@@ -275,7 +276,7 @@
         <button data-src="lichess">Lichess</button>
         <button data-src="pgn">PGN / FEN</button>
       </div>
-      <button class="ghost close" id="importClose" data-i18n-title="common.close" data-i18n-aria-label="common.close" title="Close" aria-label="Close">✕</button>
+      <button class="tertiary icon-btn close" id="importClose" data-icon="x" data-i18n-title="common.close" data-i18n-aria-label="common.close" title="Close" aria-label="Close"></button>
     </div>
     <div id="importUser">
       <form class="user-form" id="userForm">
@@ -286,12 +287,12 @@
     </div>
     <div id="importPgn" class="hidden">
       <div class="file-row">
-        <button id="btnPgnFile" data-i18n="app.import.openFile">📂 Open .pgn file…</button>
+        <button id="btnPgnFile" data-icon="folder-open" data-i18n="app.import.openFile">Open .pgn file…</button>
         <input type="file" id="pgnFile" accept=".pgn,.txt" hidden>
         <span id="pgnFileName" class="file-name">or paste the text below</span>
       </div>
       <textarea id="pgnInput" data-i18n-aria-label="app.import.pgnLabel" data-i18n-placeholder="app.import.pgnPlaceholder" aria-label="PGN or FEN" aria-describedby="pgnError" placeholder="Paste here the PGN of one or more games, or a FEN position…"></textarea>
-      <p id="pgnError" class="field-error hidden" role="alert"></p>
+      <p id="pgnError" class="field-error notice error hidden" role="alert"></p>
       <p id="pgnCount" class="pgn-count"></p>
       <div class="btn-row">
         <button class="primary" id="btnLoadPgn">Load and review</button>
@@ -304,13 +305,13 @@
   <div class="batch-bar hidden" id="batchBar">
     <div class="batch-progress"><div class="bar"></div></div>
     <span class="batch-text"></span>
-    <button class="ghost small" id="btnBatchStop" data-i18n="app.batch.stop" data-i18n-title="app.batch.stopTip" title="Stops the analysis; what is already analyzed stays saved">Stop</button>
+    <button class="small" id="btnBatchStop" data-i18n="app.batch.stop" data-i18n-title="app.batch.stopTip" title="Stops the analysis; what is already analyzed stays saved">Stop</button>
   </div>
 
   <div class="banner hidden" id="banner" role="alert">
-    <span class="banner-icon" aria-hidden="true">⚠</span>
+    <span class="banner-icon" data-icon="triangle-alert" aria-hidden="true"></span>
     <span class="banner-text" id="bannerText"></span>
-    <button class="ghost small" id="bannerClose" data-i18n-aria-label="app.banner.close" aria-label="Close the message">✕</button>
+    <button class="tertiary icon-btn" id="bannerClose" data-icon="x" data-i18n-title="common.close" data-i18n-aria-label="app.banner.close" title="Close" aria-label="Close the message"></button>
   </div>
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>

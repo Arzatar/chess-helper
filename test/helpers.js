@@ -29,3 +29,45 @@ export const openingBook = () => JSON.parse(readFileSync(new URL('../public/data
 export function readExpected() {
   return JSON.parse(readFileSync(new URL('expected.json', dir), 'utf8'));
 }
+
+// ---------------------------------------------------------------- Stylesheets (styles and contrast tests)
+const CSS_DIR = new URL('../public/css/', import.meta.url);
+
+/**
+ * The style rules of a stylesheet in public/css: [{ at, selector, decls: [{ prop, value }] }], where
+ * `at` is the enclosing at-rule ("" at the top level, "@media (...)" inside one). Comments are removed.
+ */
+export function cssRules(file) {
+  const css = readFileSync(new URL(file, CSS_DIR), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [];
+  const stack = [];
+  let buf = '';
+  for (const ch of css) {
+    if (ch === '{') { stack.push(buf.trim()); buf = ''; }
+    else if (ch === '}') {
+      const prelude = stack.pop();
+      if (!prelude.startsWith('@')) {
+        const decls = buf.split(';').map(d => d.trim()).filter(Boolean).map(d => {
+          const i = d.indexOf(':');
+          return { prop: d.slice(0, i).trim(), value: d.slice(i + 1).trim() };
+        });
+        rules.push({ at: stack.filter(p => p.startsWith('@')).join(' '), selector: prelude, decls });
+      }
+      buf = '';
+    } else buf += ch;
+  }
+  return rules;
+}
+
+/** The theme blocks of app.css: the top-level `:root` (dark, the default) and `:root[data-theme="light"]`. */
+export const THEME_SELECTORS = [':root', ':root[data-theme="light"]'];
+export const isThemeBlock = rule => !rule.at && THEME_SELECTORS.includes(rule.selector);
+
+/** Custom properties of each theme ({ dark, light }: name → value); light inherits what it does not redefine. */
+export function themeVariables() {
+  const rules = cssRules('app.css').filter(isThemeBlock);
+  const vars = sel => Object.fromEntries(rules.filter(r => r.selector === sel)
+    .flatMap(r => r.decls.filter(d => d.prop.startsWith('--')).map(d => [d.prop, d.value])));
+  const dark = vars(':root');
+  return { dark, light: { ...dark, ...vars(':root[data-theme="light"]') } };
+}

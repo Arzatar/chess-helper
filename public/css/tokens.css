@@ -1,0 +1,21 @@
+/* Base design values, copied unchanged from the shared design guide
+   (../guia-diseno-apps/tokens.css, GUIA.md › "Tabla de valores de partida": table of starting values).
+   A synthesis of Microsoft Fluent 2 / Windows 11, Material 3, Carbon and WCAG 2.2, not an official standard.
+   Always use these variables; no loose values in the code. The app's colors (accent, surfaces,
+   states) are its own roles, defined in app.css following docs/design.md §3. */
+
+:root {
+  --radius-control: 4px;  --radius-overlay: 8px;  --radius-card: 12px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-6: 24px; --space-8: 32px; --space-12: 48px;
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --text-caption: 12px/16px; --text-body: 14px/20px; --text-body-lg: 18px/24px;
+  --text-subtitle: 20px/28px; --text-title: 28px/36px;
+  --dur-fast: 100ms; --dur-med: 200ms; --dur-slow: 300ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}

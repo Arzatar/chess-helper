@@ -15,7 +15,7 @@
     "saveError": "No se pudieron guardar los ajustes ({error})."
   },
   "top": {
-    "history": "☰ Historial",
+    "history": "Historial",
     "historyTip": "Historial de partidas (H)",
     "historyTitle": "Historial de partidas",
     "help": "Ayuda",
@@ -81,7 +81,7 @@
     "finished": "{reason} · {result}",
     "thinking": "{name} está pensando",
     "exploring": "Explorando una variante — \"Volver a la partida\" para seguir",
-    "earlier": "Viendo una jugada anterior — ve al final (⏭) para seguir",
+    "earlier": "Viendo una jugada anterior — ve al final (↓) para seguir",
     "paused": "Bots en pausa",
     "turn": {
       "w": "Turno de las blancas",
@@ -91,16 +91,16 @@
       "w": "Turno de las blancas (tú)",
       "b": "Turno de las negras (tú)"
     },
-    "hint": "💡 Pista",
+    "hint": "Pista",
     "hintTip": "Muestra la mejor jugada",
-    "undo": "↶ Deshacer",
+    "undo": "Deshacer",
     "undoTip": "Deshace hasta tu último turno",
-    "resign": "⚑ Rendirse",
+    "resign": "Rendirse",
     "confirmResign": "¿Seguro que quieres rendirte?",
-    "pause": "⏸ Pausar",
-    "resume": "▶ Seguir",
+    "pause": "Pausar",
+    "resume": "Seguir",
     "pauseTip": "Detener o seguir la partida entre bots",
-    "botError": "El bot no pudo elegir jugada ({error}). Pulsa ⏸ y ▶ o vuelve a abrir la partida."
+    "botError": "El bot no pudo elegir jugada ({error}). Pulsa Pausar y Seguir, o vuelve a abrir la partida."
   },
   "bots": {
     "pipo": "Recién aprendió a mover las piezas.",
@@ -140,10 +140,10 @@
     "npsK": "{n} k nodos/s"
   },
   "review": {
-    "import": "⤓ Importar",
-    "analyze": "★ Analizar",
-    "analyzeNew": "★ Analizar lo nuevo ({count})",
-    "analyzed": "✓ Analizada",
+    "import": "Importar",
+    "analyze": "Analizar",
+    "analyzeNew": "Analizar lo nuevo ({count})",
+    "analyzed": "Analizada",
     "analyzeTip": "Analiza solo las jugadas que todavía no están analizadas",
     "depthTip": "Profundidad del análisis",
     "depthLabel": "Profundidad del análisis",
@@ -158,9 +158,9 @@
   },
   "summary": {
     "accuracy": "Precisión",
-    "avgTime": "⏱ Tiempo medio por jugada",
-    "lowTimeMoves": "⏱ Jugadas con poco tiempo",
-    "lowTimeErrors": "⏱ Errores con poco tiempo"
+    "avgTime": "Tiempo medio por jugada",
+    "lowTimeMoves": "Jugadas con poco tiempo",
+    "lowTimeErrors": "Errores con poco tiempo"
   },
   "comment": {
     "title": "{move} {verb}",
@@ -171,11 +171,11 @@
     "goodWhy": "<b>{move}</b> {text}.",
     "bestWhy": "La mejor era <b>{move}</b>: {text}.",
     "bestWas": "La mejor era <b>{move}</b>",
-    "showLine": "Ver línea ▶"
+    "showLine": "Ver línea"
   },
   "clock": {
-    "pressureNote": "⏱ Jugada con {pressure}: la pensó con {clock} en el reloj (usó {spent}).",
-    "note": "⏱ Usó {spent} · le quedaban {clock}",
+    "pressureNote": "Jugada con {pressure}: la pensó con {clock} en el reloj (usó {spent}).",
+    "note": "Usó {spent} · le quedaban {clock}",
     "tip": "Usó {spent}; le quedaban {clock}",
     "here": "Reloj en esta posición"
   },
@@ -188,7 +188,7 @@
     "copyError": "No se pudo copiar el PGN al portapapeles.",
     "empty": "Mueve las piezas en el tablero, empieza una partida nueva o importa una para analizarla.",
     "variation": "Variante:",
-    "backToGame": "✕ Volver a la partida",
+    "backToGame": "Volver a la partida",
     "accuracy": "Precisión {value}"
   },
   "errors": {
@@ -202,7 +202,7 @@
   "history": {
     "title": "Historial",
     "close": "Cerrar el historial",
-    "analyzeMissing": "★ Analizar las que faltan ({count})",
+    "analyzeMissing": "Analizar las que faltan ({count})",
     "analyzeMissingTip": "Analiza con Stockfish, una tras otra, las partidas importadas o terminadas que todavía no tienen análisis",
     "search": "Buscar por jugador, apertura…",
     "open": "Abrir: {title}",
@@ -227,13 +227,13 @@
   },
   "newGame": {
     "step": "¿Quién juega cada lado?",
-    "swap": "⇄ Intercambiar",
-    "random": "🎲 Al azar",
+    "swap": "Intercambiar",
+    "random": "Al azar",
     "customElo": "Elo del bot personalizado:",
-    "customOption": "⚙️ Bot de Elo exacto ({elo})",
+    "customOption": "Bot de Elo exacto ({elo})",
     "describeYou": "<b>{side}:</b> tú.",
     "describeBot": "<b>{side}:</b> {avatar} {name} ({elo}) — {desc}",
-    "start": "▶ Empezar partida"
+    "start": "Empezar partida"
   },
   "editor": {
     "step": "Arma el tablero",
@@ -242,7 +242,7 @@
     "eraserTip": "Goma: haz clic en una pieza del tablero para quitarla",
     "hand": "Mover",
     "handTip": "Mano: arrastra las piezas del tablero para moverlas",
-    "startPos": "♟ Posición inicial",
+    "startPos": "Posición inicial",
     "startPosTip": "Las piezas como al empezar una partida normal",
     "clear": "Vaciar tablero",
     "clearTip": "Deja solo los dos reyes",
@@ -270,7 +270,7 @@
     "budgetTip": "Stockfish acepta hasta 8 piezas además de las de una partida normal (1 dama, 2 torres, 2 alfiles y 2 caballos); cada peón que quede en el tablero cuenta como una.",
     "canAdd": { "one": "{side}: puedes añadir {count} pieza más", "other": "{side}: puedes añadir {count} piezas más" },
     "tooMany": { "one": "{side}: sobra {count} pieza", "other": "{side}: sobran {count} piezas" },
-    "playable": "✓ La posición se puede jugar.",
+    "playable": "La posición se puede jugar.",
     "copied": "Posición copiada de la partida",
     "badFen": "Ese FEN no se puede leer",
     "pieces": {
@@ -301,12 +301,12 @@
       "material": "Ganar material",
       "defend": "Defenderse"
     },
-    "hint": "💡 Pista",
+    "hint": "Pista",
     "hintTip": "Primero te dice qué buscar; la segunda vez, qué pieza mover",
     "solutionButton": "Ver solución",
     "solutionTip": "Muestra la jugada correcta (el ejercicio vuelve a salir más adelante)",
-    "next": "Siguiente ▶",
-    "skip": "Saltar ▶",
+    "next": "Siguiente",
+    "skip": "Saltar",
     "openGame": "Abrir la partida en esta jugada",
     "intro": "Los ejercicios salen de tus partidas analizadas: posiciones donde había algo concreto (un mate, una pieza para ganar, una amenaza que frenar) y se jugó otra cosa. Mueve en el tablero; si encuentras otra jugada igual de buena, también vale. Los que falles vuelven a salir primero.",
     "searching": "Buscando ejercicios en tus partidas…",
@@ -315,7 +315,7 @@
       "other": "{count} ejercicios · <strong>{solved}</strong> resueltos · {review} por repasar · {new} sin intentar"
     },
     "noneOfType": "No hay ejercicios de este tipo todavía. Elige otro tipo arriba.",
-    "noneYet": "Todavía no hay ejercicios. Salen de tus partidas analizadas: en la pestaña <strong>Partida</strong>, importa tus partidas o juega contra un bot y pulsa <strong>★ Analizar</strong>.",
+    "noneYet": "Todavía no hay ejercicios. Salen de tus partidas analizadas: en la pestaña <strong>Partida</strong>, importa tus partidas o juega contra un bot y pulsa <strong>Analizar</strong>.",
     "source": "De tu partida contra {opponent} · {date} · jugada {n}",
     "youPlay": {
       "w": "Juegas con <strong>blancas</strong>.",
@@ -328,8 +328,8 @@
     "checking": "Comprobando tu jugada…",
     "goodReply": "¡Bien! Ahora responde el rival… y te queda mate en {n}.",
     "opponentPlayed": "¡Bien! El rival jugó {move}. Sigue: mate en {n}.",
-    "wrong": "✗ {text} Prueba otra vez.",
-    "correct": "✓ ¡Correcto!",
+    "wrong": "{text} Prueba otra vez.",
+    "correct": "¡Correcto!",
     "comeBack": "Como no salió a la primera, volverá a aparecer para repasarlo.",
     "why": "{move} {text}.",
     "otherMove": "Encontraste otra jugada que también sirve. Stockfish prefería {why}",
@@ -360,7 +360,7 @@
       "loss": "Derrota",
       "draw": "Tablas"
     },
-    "openFile": "📂 Abrir archivo .pgn…",
+    "openFile": "Abrir archivo .pgn…",
     "orPaste": "o pega el texto abajo",
     "pgnLabel": "PGN o FEN",
     "pgnPlaceholder": "Pega aquí el PGN de una o varias partidas, o una posición FEN…",

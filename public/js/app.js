@@ -3,6 +3,7 @@ import { Chessground } from 'chessground';
 import { EngineClient } from './engine.js';
 import { winPct, formatScore, analyzeGame, CLASSES, CLASS_ORDER } from './eval.js';
 import { classIcon } from './icons.js';
+import { icon, kingIcon, installIcons } from './ui-icons.js';
 import { formatNumber, formatEval } from './format.js';
 import { t, has, setLanguage, language, intlLocale, onLanguageChange, LANGUAGES } from './i18n.js';
 import { displaySan, displaySanInText } from './notation.js';
@@ -18,6 +19,7 @@ import { parseTimeControl, moveTimes, clocksAt, formatClock, formatSpent, pressu
 import { possibleCastling, buildFen, positionProblems, parseFenParts, pieceBudget, MAX_EXTRA, START_BOARD } from './position.js';
 
 const $ = id => document.getElementById(id);
+installIcons(); // interface icons (data-icon attributes, king icons)
 
 // ---------------------------------------------------------------- Language and settings
 // Settings live on the server (settings.json in the data folder), so they survive updates and the
@@ -83,19 +85,22 @@ const engine = new EngineClient();
 let status = null; // data from /api/status
 let openingBook = null; // opening database (Book moves), loaded at start
 
-// Bot names are proper names (the same in every language); their descriptions are in the catalog
+// Bot names are proper names (the same in every language); their descriptions are in the catalog.
+// The avatar is an icon name (ui-icons.js).
 const BOTS = [
-  { id: 'pipo',      name: 'Pipo',      elo: 400,   avatar: '🐣' },
-  { id: 'lola',      name: 'Lola',      elo: 700,   avatar: '🐢' },
-  { id: 'bruno',     name: 'Bruno',     elo: 1000,  avatar: '🦊' },
-  { id: 'clara',     name: 'Clara',     elo: 1350,  avatar: '🦉' },
-  { id: 'diego',     name: 'Diego',     elo: 1650,  avatar: '🐺' },
-  { id: 'elena',     name: 'Elena',     elo: 1950,  avatar: '🦅' },
-  { id: 'fausto',    name: 'Fausto',    elo: 2250,  avatar: '🐉' },
-  { id: 'magna',     name: 'Magna',     elo: 2700,  avatar: '👑' },
-  { id: 'stockfish', name: 'Stockfish', elo: 'max', avatar: '🤖' },
+  { id: 'pipo',      name: 'Pipo',      elo: 400,   avatar: 'egg' },
+  { id: 'lola',      name: 'Lola',      elo: 700,   avatar: 'turtle' },
+  { id: 'bruno',     name: 'Bruno',     elo: 1000,  avatar: 'cat' },
+  { id: 'clara',     name: 'Clara',     elo: 1350,  avatar: 'bird' },
+  { id: 'diego',     name: 'Diego',     elo: 1650,  avatar: 'dog' },
+  { id: 'elena',     name: 'Elena',     elo: 1950,  avatar: 'feather' },
+  { id: 'fausto',    name: 'Fausto',    elo: 2250,  avatar: 'flame' },
+  { id: 'magna',     name: 'Magna',     elo: 2700,  avatar: 'crown' },
+  { id: 'stockfish', name: 'Stockfish', elo: 'max', avatar: 'bot' },
 ];
-const customBot = elo => ({ name: 'Bot', elo, avatar: '⚙️' });
+const customBot = elo => ({ name: 'Bot', elo, avatar: 'sliders-horizontal' });
+// Icon of a bot, by name: games saved by older versions keep an emoji in `avatar`
+const avatarIcon = bot => icon(BOTS.find(b => b.name === bot.name)?.avatar || 'sliders-horizontal', { className: 'avatar' });
 const botDesc = bot => (bot.id ? t(`app.bots.${bot.id}`) : t('app.bots.custom', { elo: bot.elo }));
 
 // ---------------------------------------------------------------- State
@@ -223,7 +228,11 @@ function current() {
 // ---------------------------------------------------------------- Board
 const cg = Chessground($('board'), {
   coordinates: true,
-  animation: { enabled: true, duration: 170 },
+  // The guide's --dur-med (200 ms); no animation with "reduce motion"
+  animation: {
+    enabled: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+    duration: parseInt(getComputedStyle(document.documentElement).getPropertyValue('--dur-med'), 10) || 200,
+  },
   highlight: { lastMove: true, check: true },
   movable: { free: false, showDests: true, events: { after: onBoardMove } },
   premovable: { enabled: false },
@@ -470,7 +479,7 @@ function changeSide(color, value) {
 
 // ---------------------------------------------------------------- Side selectors
 function sideOptions(selected, extra = null) {
-  const opts = [['human', t('common.you')], ...BOTS.map((b, i) => [`bot:${i}`, `${b.avatar} ${b.name} (${eloLabel(b.elo)})`])];
+  const opts = [['human', t('common.you')], ...BOTS.map((b, i) => [`bot:${i}`, `${b.name} (${eloLabel(b.elo)})`])];
   if (extra) opts.push(extra);
   return opts.map(([v, label]) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${esc(label)}</option>`).join('');
 }
@@ -488,7 +497,7 @@ function sideValue(side) {
   const i = BOTS.findIndex(b => b.name === side.bot.name && b.elo === side.bot.elo);
   if (i >= 0) return { value: `bot:${i}` };
   const value = `elo:${side.bot.elo}`;
-  return { value, extra: [value, `⚙️ ${side.bot.name} (${eloLabel(side.bot.elo)})`] };
+  return { value, extra: [value, `${side.bot.name} (${eloLabel(side.bot.elo)})`] };
 }
 
 const SITE_NAME = site => (/chess\.com/i.test(site || '') ? 'chess.com' : /lichess/i.test(site || '') ? 'Lichess' : null);
@@ -538,6 +547,7 @@ function renderPlayers() {
   $('btnResign').disabled = !!r;
   $('btnPause').hidden = !(isBot('w') && isBot('b'));
   $('btnPause').textContent = t(S.bot.paused ? 'app.players.resume' : 'app.players.pause');
+  $('btnPause').dataset.icon = S.bot.paused ? 'play' : 'pause';
 }
 
 // ---------------------------------------------------------------- Live analysis
@@ -646,7 +656,7 @@ function renderEvalBar() {
   const atBottom = whiteAhead === (S.orientation === 'white');
   label.style.top = atBottom ? 'auto' : '4px';
   label.style.bottom = atBottom ? '4px' : 'auto';
-  label.style.color = whiteAhead ? '#222' : '#eee';
+  label.style.color = whiteAhead ? 'var(--on-side-white)' : 'var(--on-side-black)';
 }
 
 // ---------------------------------------------------------------- Game analysis (incremental)
@@ -730,6 +740,7 @@ function renderReviewButton() {
   const analyzedSome = S.results?.some(Boolean);
   btn.disabled = !S.game.moves.length || !!S.review?.running || !!S.batch;
   btn.dataset.state = !pending && S.game.moves.length ? 'done' : analyzedSome ? 'partial' : 'none';
+  btn.dataset.icon = btn.dataset.state === 'done' ? 'check' : 'star';
   btn.textContent = !pending && S.game.moves.length ? t('app.review.analyzed')
     : analyzedSome ? t('app.review.analyzeNew', { count: pending })
     : t('app.review.analyze');
@@ -782,9 +793,9 @@ function renderSummary() {
       <td class="name">${badge(cls)} ${esc(CLASSES[cls].label)}</td>
       <td class="count">${st.b.counts[cls] || 0}</td></tr>`).join('')}
     ${st.timed ? `
-      <tr class="time-row first" data-row="avg"><td class="count">${formatSpent(st.w.avg)}</td><td class="name">${esc(t('app.summary.avgTime'))}</td><td class="count">${formatSpent(st.b.avg)}</td></tr>
-      <tr class="time-row" data-row="pressured"><td class="count">${st.w.pressured}</td><td class="name">${esc(t('app.summary.lowTimeMoves'))}</td><td class="count">${st.b.pressured}</td></tr>
-      <tr class="time-row" data-row="pressuredErrors"><td class="count ${st.w.pressuredErrors ? 'bad' : ''}">${st.w.pressuredErrors}</td><td class="name">${esc(t('app.summary.lowTimeErrors'))}</td><td class="count ${st.b.pressuredErrors ? 'bad' : ''}">${st.b.pressuredErrors}</td></tr>` : ''}
+      <tr class="time-row first" data-row="avg"><td class="count">${formatSpent(st.w.avg)}</td><td class="name">${icon('timer')}${esc(t('app.summary.avgTime'))}</td><td class="count">${formatSpent(st.b.avg)}</td></tr>
+      <tr class="time-row" data-row="pressured"><td class="count">${st.w.pressured}</td><td class="name">${icon('timer')}${esc(t('app.summary.lowTimeMoves'))}</td><td class="count">${st.b.pressured}</td></tr>
+      <tr class="time-row" data-row="pressuredErrors"><td class="count ${st.w.pressuredErrors ? 'bad' : ''}">${st.w.pressuredErrors}</td><td class="name">${icon('timer')}${esc(t('app.summary.lowTimeErrors'))}</td><td class="count ${st.b.pressuredErrors ? 'bad' : ''}">${st.b.pressuredErrors}</td></tr>` : ''}
     </table>`;
 }
 
@@ -812,7 +823,7 @@ function renderComment() {
   if (inf.best && inf.best !== m.uci && inf.cls !== 'book') {
     const line = pvToSan(fenBefore, inf.bestPv || [inf.best], 10);
     const bestSan = esc(displaySan(line[0]?.san ?? inf.best));
-    const showLine = `<button class="ghost small" id="btnShowLine">${esc(t('app.comment.showLine'))}</button>`;
+    const showLine = `<button class="small" id="btnShowLine" data-icon-end="play">${esc(t('app.comment.showLine'))}</button>`;
     html += why.better
       ? `<div class="why better">${t('app.comment.bestWhy', { move: bestSan, text: esc(displaySanInText(why.better)) })}</div>
         <div class="line">${showLine}</div>`
@@ -823,8 +834,8 @@ function renderComment() {
   const tm = gameTimes()?.times[i];
   if (tm?.spent != null) {
     html += tm.pressure
-      ? `<div class="clock-note ${tm.pressure}">${esc(t('app.clock.pressureNote', { pressure: pressureText(tm.pressure), clock: formatClock(tm.before), spent: formatSpent(tm.spent) }))}</div>`
-      : `<div class="clock-note">${esc(t('app.clock.note', { spent: formatSpent(tm.spent), clock: formatClock(tm.clock) }))}</div>`;
+      ? `<div class="clock-note ${tm.pressure}">${icon('timer')}${esc(t('app.clock.pressureNote', { pressure: pressureText(tm.pressure), clock: formatClock(tm.before), spent: formatSpent(tm.spent) }))}</div>`
+      : `<div class="clock-note">${icon('timer')}${esc(t('app.clock.note', { spent: formatSpent(tm.spent), clock: formatClock(tm.clock) }))}</div>`;
   }
   card.innerHTML = html;
   card.classList.remove('hidden');
@@ -847,19 +858,19 @@ function renderGraph() {
   const pts = [];
   for (let i = 0; i <= n && S.results[i]; i++) pts.push(`${x(i).toFixed(1)},${y(i).toFixed(1)}`);
   const lastX = x(Math.max(0, pts.length - 1)).toFixed(1);
-  const area = pts.length ? `<path d="M0,${H} L${pts.join(' L')} L${lastX},${H} Z" fill="#ebe8e4"/>` : '';
+  const area = pts.length ? `<path d="M0,${H} L${pts.join(' L')} L${lastX},${H} Z" style="fill:var(--graph-white)"/>` : '';
   let marks = '';
   S.analysis?.info.forEach((inf, i) => {
     if (inf && ['brilliant', 'great', 'inaccuracy', 'mistake', 'miss', 'blunder'].includes(inf.cls)) {
-      marks += `<circle cx="${x(i + 1)}" cy="${y(i + 1)}" r="3.5" fill="${CLASSES[inf.cls].color}" stroke="#1a1917" stroke-width="1"/>`;
+      marks += `<circle cx="${x(i + 1)}" cy="${y(i + 1)}" r="3.5" style="fill:var(--cls-${inf.cls});stroke:var(--cls-outline)" stroke-width="1"/>`;
     }
   });
   const cur = S.variation ? S.variation.basePly : S.ply;
   svg.innerHTML = `
-    <rect width="${W}" height="${H}" fill="#3a3733"/>
+    <rect width="${W}" height="${H}" style="fill:var(--graph-black)"/>
     ${area}
-    <line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}" stroke="#8a857e" stroke-dasharray="3 3" stroke-width="1"/>
-    <line x1="${x(cur)}" y1="0" x2="${x(cur)}" y2="${H}" stroke="#7fb04c" stroke-width="2"/>
+    <line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}" style="stroke:var(--control-border)" stroke-dasharray="3 3" stroke-width="1"/>
+    <line x1="${x(cur)}" y1="0" x2="${x(cur)}" y2="${H}" style="stroke:var(--accent-text)" stroke-width="2"/>
     ${marks}`;
 }
 
@@ -939,7 +950,7 @@ function renderVariation() {
     const prefix = m.color === 'w' ? `${num}. ` : (i === 0 ? `${num}… ` : '');
     if (m.color === 'b') num++;
     return `<span class="num">${prefix}</span><span class="mv ${i === v.ply - 1 ? 'active' : ''}" data-vply="${i + 1}">${esc(displaySan(m.san))}</span>`;
-  }).join(' ') + `<button class="ghost small" id="btnExitVar">${esc(t('app.moves.backToGame'))}</button>`;
+  }).join(' ') + `<button class="tertiary small" id="btnExitVar" data-icon="x">${esc(t('app.moves.backToGame'))}</button>`;
 }
 
 function renderTags() {
@@ -958,10 +969,10 @@ function renderTags() {
   };
   const tag = color => {
     const side = sideOf(color);
-    const name = side.type === 'bot' ? `${side.bot.avatar || ''} ${side.bot.name}` : sideName(S.game, color);
+    const name = side.type === 'bot' ? side.bot.name : sideName(S.game, color);
     const rating = Number.isFinite(r[color]) ? (side.type === 'bot' && side.bot.elo === 'max' ? t('chess.bot.max') : r[color]) : null;
     const acc = st?.[color].accuracy;
-    return `<span class="swatch ${colorName(color)}"></span>${esc(name)}${rating ? ` <span class="rating">(${esc(rating)})</span>` : ''}<span class="tag-right">${acc != null ? `<span class="acc">${esc(t('app.moves.accuracy', { value: formatNumber(acc) }))}</span>` : ''}${clock(color)}</span>`;
+    return `${kingIcon(colorName(color))}${side.type === 'bot' ? avatarIcon(side.bot) : ''}${esc(name)}${rating ? ` <span class="rating">(${esc(rating)})</span>` : ''}<span class="tag-right">${acc != null ? `<span class="acc">${esc(t('app.moves.accuracy', { value: formatNumber(acc) }))}</span>` : ''}${clock(color)}</span>`;
   };
   const [top, bottom] = S.orientation === 'white' ? ['b', 'w'] : ['w', 'b'];
   $('tagTop').innerHTML = tag(top);
@@ -1186,8 +1197,8 @@ function renderHistory() {
     <div class="history-item ${e.id === S.game.id ? 'current' : ''}" data-id="${esc(e.id)}">
       <div class="h-title"><button class="h-open" title="${esc(t('app.history.open', { title: historyTitle(e) }))}">${title}</button></div>
       <div class="h-actions">
-        <button class="ghost" data-act="rename" title="${esc(t('app.history.rename'))}" aria-label="${esc(t('app.history.renameLabel', { title: historyTitle(e) }))}">✎</button>
-        <button class="ghost" data-act="delete" title="${esc(t('app.history.delete'))}" aria-label="${esc(t('app.history.deleteLabel', { title: historyTitle(e) }))}">🗑</button>
+        <button class="tertiary" data-act="rename" data-icon="pencil" title="${esc(t('app.history.rename'))}" aria-label="${esc(t('app.history.renameLabel', { title: historyTitle(e) }))}"></button>
+        <button class="tertiary" data-act="delete" data-icon="trash-2" title="${esc(t('app.history.delete'))}" aria-label="${esc(t('app.history.deleteLabel', { title: historyTitle(e) }))}"></button>
       </div>
       <div class="h-meta">
         <span>${has(`app.history.source.${e.source}`) ? esc(t(`app.history.source.${e.source}`)) : ''}</span>
@@ -1223,7 +1234,7 @@ function renderNewGame() {
     const side = esc(t(color === 'w' ? 'common.white' : 'common.black'));
     if (value === 'human') return t('app.newGame.describeYou', { side });
     const bot = value === 'custom' ? customBot(custom) : BOTS[+value.split(':')[1]];
-    return t('app.newGame.describeBot', { side, avatar: bot.avatar, name: esc(bot.name), elo: esc(eloLabel(bot.elo)), desc: esc(botDesc(bot)) });
+    return t('app.newGame.describeBot', { side, avatar: avatarIcon(bot), name: esc(bot.name), elo: esc(eloLabel(bot.elo)), desc: esc(botDesc(bot)) });
   };
   $('newBotInfo').innerHTML = `${describe(S.setup.w, 'w')}<br>${describe(S.setup.b, 'b')}`;
   renderEditor();
@@ -1346,7 +1357,7 @@ function renderEditor() {
   const fen = editFen();
   if (document.activeElement !== $('editFen')) $('editFen').value = fen;
   const problems = positionProblems(fen);
-  $('editProblems').classList.toggle('ok', !problems.length);
+  $('editProblems').className = `problems notice ${problems.length ? 'error' : 'success ok'}`;
   $('editProblems').innerHTML = problems.length ? problems.map(esc).join('<br>') : esc(t('app.editor.playable'));
   $('btnStart').disabled = problems.length > 0;
 }
@@ -1705,7 +1716,9 @@ function renderPractice() {
   $('practiceTask').innerHTML = cur.done ? ''
     : `${t(`app.practice.youPlay.${ex.color}`)} ${esc(cur.stepFen === ex.fen ? t('app.practice.findBest') : t('app.practice.continueMate', { n: cur.n }))}`;
   const fb = cur.feedback;
-  $('practiceFeedback').className = `practice-feedback ${fb?.type || ''}`;
+  // Inline notice: ok → success, bad → error, info (hints, checking) → info
+  const NOTICE = { ok: 'success', bad: 'error', info: 'info' };
+  $('practiceFeedback').className = `practice-feedback notice ${NOTICE[fb?.type] || ''} ${fb?.type || ''}`;
   $('practiceFeedback').dataset.state = cur.done ? 'done' : fb?.type || '';
   $('practiceFeedback').innerHTML = fb ? fb.render() : '';
   $('btnPracticeHint').disabled = cur.done || cur.busy || cur.hint >= 2;
@@ -1892,7 +1905,7 @@ async function searchGames(user) {
 // The list of found games (redrawn on a language change)
 function renderGameList() {
   const list = $('gameList'), data = importState.games;
-  if (importState.error) { list.innerHTML = loadingRow(`⚠ ${importState.error}`); return; }
+  if (importState.error) { list.innerHTML = `<div class="notice error" role="alert">${esc(importState.error)}</div>`; return; }
   if (!data) return;
   if (!data.length) { list.innerHTML = loadingRow(t('app.import.noneFound')); return; }
   const lower = importState.user.toLowerCase();
@@ -1903,8 +1916,8 @@ function renderGameList() {
     const speed = has(`app.import.speed.${g.speed}`) ? t(`app.import.speed.${g.speed}`) : g.speed;
     return `<button type="button" class="game-item ${res}" data-game="${i}">
       <div class="players">${t('chess.game.versus', {
-        white: `♔ ${esc(g.white.name)} <span class="r">(${esc(g.white.rating ?? '?')})</span>`,
-        black: `♚ ${esc(g.black.name)} <span class="r">(${esc(g.black.rating ?? '?')})</span>`,
+        white: `${kingIcon('white')} ${esc(g.white.name)} <span class="r">(${esc(g.white.rating ?? '?')})</span>`,
+        black: `${kingIcon('black')} ${esc(g.black.name)} <span class="r">(${esc(g.black.rating ?? '?')})</span>`,
       })}</div>
       <div class="res">${res ? esc(t(`app.import.result.${res}`)) : ''}</div>
       <div class="meta">${esc(speed)} · ${esc(dateText(new Date(g.date), true))}</div>

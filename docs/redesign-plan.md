@@ -12,7 +12,7 @@ References use the same notation as `design.md`: *[A7.1]* is item 1 of section 7
 |---|---|---|---|---|
 | 0 | Fix the audit's defects and accessibility failures | S–M | 1.8.3 | **Done** |
 | 1 | English codebase and i18n: code in English, interface in English or Spanish | L | 1.9.0 | **Done** |
-| 2 | Tokens and visual base: same look, no loose values, light theme prepared | L | 1.10.0 | |
+| 2 | Tokens and visual base: same look, no loose values, light theme prepared | L | 1.10.0 | **Done** (in review) |
 | 3 | Layout, navigation and Settings: full Settings page, blue board, themes, narrow window, keyboard, undo | L | 1.11.0 | |
 | 4 | Guided review of both players' key moments | M–L | 1.12.0 | |
 | 5 | Practice: spaced repetition and "Convert advantages" | M | 1.13.0 | |
@@ -203,6 +203,16 @@ Before release, the migration is tried on a **copy** of real data from 1.8.x.
 
 ## Phase 2 · Tokens and visual base
 
+**Status:** implemented (to be released as 1.10.0 after the owner's review). Notes on what differs from the plan below:
+- **No "Update" label** next to the green arrow (owner's decision, Decided #10): only the bare green arrow, shown only when an update is ready. Its appear animation is now 300 ms.
+- Interface icons are Lucide 1.86.0, copied into `public/js/ui-icons.js` with its license notice (nothing is downloaded at runtime). Buttons use `data-icon` / `data-icon-end` (a CSS mask, so the icon survives text changes); the king next to each player and the bot avatars are inline SVG. Bot avatars: egg, turtle, cat, bird, dog, feather, flame, crown, bot; the custom bot uses sliders. Emojis were removed from the select options (they cannot hold icons).
+- The Windows app icon (`assets/icon.png`, made by `npm run icon`) keeps the filled ♞ glyph: Lucide icons are outlines, which read poorly at taskbar size. The in-app logo and the favicon are the Lucide knight.
+- Category colors live only in `app.css` (`--cls-*`); `eval.js` no longer has colors, and the icons and the chart use `var(--cls-*)` directly, so there is nothing to read back from JS.
+- A few roles beyond `design.md` §3.2 were needed to keep the look (row dividers, notice backgrounds, the White/Black boxes, chart, shadows, scrims); they are listed in `design.md` §3.4 and defined for both themes.
+- Secondary buttons keep the `--line` border they had (`design.md` §6 asks for `--control-border`): with it every button gains a visible light outline, which is a restyle, not a tidy-up. Fields and selects do use `--control-border`. Revisit in Phase 3 with the Settings work.
+- The practice hint is now an *info* notice (gray border and an info icon); before it had an amber border, which now means *warning*.
+- Light theme: defined and checked with screenshots and `contrast.test.js`, but not offered in Settings until Phase 3. The evaluation bar gets a thin outline there so it does not vanish against the light background.
+
 **Goal:** `app.css` uses only variables from the guide and from `design.md`, with a result that **looks nearly identical**. It is a tidying phase, not a style phase. Both theme color sets are defined here, though the light theme is only offered in Phase 3.
 
 **Tasks**
@@ -213,7 +223,7 @@ Before release, the migration is tried on a **copy** of real data from 1.8.x.
 4. Durations and curves from the guide. The update arrow animation drops to 300 ms or less, and the board animates at 200 ms [A14.1].
 5. **Icons:** a single SVG family (Lucide) instead of Unicode characters and emojis. This includes the bot avatars, the circle next to the player's name (becomes a king icon), the logo and the favicon [P9, A14.6, A4.3, A2.1-1, A1.5, A6.6].
 6. **Category icons:** a thin dark outline on the white symbol, and the `--cls-ring` ring for the light theme (`design.md` §3.5; a new finding, not in the audit).
-7. 48 px title bar and the "Update" label next to the green arrow [A1.4, A1.7].
+7. 48 px title bar ~~and the "Update" label next to the green arrow~~ (dropped: Decided #10) [A1.4, A1.7].
 8. Unify the button variants (main, secondary, tertiary, icon) and create the inline notice component with its 4 types [A14.7]. "Show line" and "Stop" become secondary buttons [A2.5-3, A10.2]. Fields and selects get `--control-border` [A14.3].
 
 **What stays the same:** the position of everything, the recognizable colors, the category icons and the target sizes.
@@ -402,6 +412,7 @@ Before release, the migration is tried on a **copy** of real data from 1.8.x.
 | 7 | Settings page | Yes, a page with categories, search and instant changes. | Phase 1 (first version), Phase 3 (complete); `design.md` §5.9 |
 | 8 | "Nueva partida" tab | Renamed "Play" (Spanish: "Jugar"), same place. | Phase 1; `design.md` §5.5 |
 | 9 | Phase 0 | Implemented as planned; new code written in English. | Done |
+| 10 | Update indicator | Only the bare green arrow next to the window buttons, no box and no "Update" label, shown only when an update is ready. | Phase 2 |
 
 ### Still open
 

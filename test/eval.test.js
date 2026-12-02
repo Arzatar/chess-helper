@@ -89,7 +89,7 @@ test('the 10 categories have a color, and a name and verb in the current languag
   for (const lang of ['en', 'es']) {
     setLanguage(lang);
     assert.deepEqual(CLASS_ORDER.map(c => CLASSES[c].label), names[lang], lang);
-    for (const c of CLASS_ORDER) assert.ok(CLASSES[c].verb && /^#[0-9a-f]{6}$/.test(CLASSES[c].color), `${lang} ${c}`);
+    for (const c of CLASS_ORDER) assert.ok(CLASSES[c].verb, `${lang} ${c}`); // colors: app.css (styles.test.js)
   }
   setLanguage('en');
   assert.equal(CLASSES.blunder.verb, 'is a blunder');

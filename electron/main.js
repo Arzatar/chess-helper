@@ -99,7 +99,7 @@ function createWindow() {
     // Own title bar (like Discord): the app's bar takes the whole width and Windows only draws its
     // minimize, maximize and close buttons (with the Windows 11 Snap Layouts)
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#1f1d1a', symbolColor: '#e6e3df', height: 52 },
+    titleBarOverlay: { color: '#1f1d1a', symbolColor: '#e6e3df', height: 48 }, // 48 px: the bar has tabs (design.md §5.1)
     webPreferences: { contextIsolation: true, sandbox: true, preload: join(here, 'preload.cjs') },
   });
   // The shortcuts the menu used to give
