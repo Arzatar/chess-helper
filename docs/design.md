@@ -416,6 +416,9 @@ The general parts (buttons, fields, menus, dialogs, toasts) follow the guide. On
 | Category badge | Board, list, comment, summary | Icon from `icons.js` with an outlined symbol and, in the light theme, a ring (§3.5) |
 | Analysis progress | Analysis of one game and of several | Bar with estimate and Cancel from 10 s (Guide, rule 4) |
 | Empty state | Move list, history, Practice | Headline + one sentence + main button [A3, A6.3, A7.7, P13] |
+| "Start here" | Top of Game, only while there is no saved game and the board is empty | Headline, one sentence and [Import my games] (main) · [Play a bot] · [Set up a position]; the analysis and moves cards wait until there is something to show [A3] |
+| "What's new" card | Top of Game, once after an update | Title with the version, a short list (texts in `public/locales/<lang>/news.json`, one entry per version) and a close button; a version without notes shows nothing [A1.7] |
+| One-time tip | Game panel, above the chart | One line with a lightbulb and "Got it"; at most one per session; it goes for good when closed or when the user does what it says [A12] |
 | Board preview | Settings › Board color | A 4×4 mini board in each color, as a radio button with the color's name |
 
 **Icons:** a single SVG family (Lucide, 2 px stroke) for everything except the categories, replacing today's Unicode characters and emojis [A14.6, P9]. The category icons stay custom. The logo becomes an SVG [A1.5].

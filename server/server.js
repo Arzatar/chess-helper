@@ -33,6 +33,7 @@ export async function startServer({
   maxCpu = 0,
   portFallback = false,
   onFatal = err => console.error(err.message),
+  version = VERSION, // only the tests give another one ("What's new" after an update)
 } = {}) {
   const ENGINE_PATH = enginePath;
   let stopping = false;
@@ -165,11 +166,11 @@ export async function startServer({
   app.use('/api/games', historyRouter(createHistory(gamesDir, { trashDir: join(dataDir, 'trash') })));
   app.use('/api/practice', jsonFileRouter(practiceFile));
   // User settings (public/js/settings.js; first-run rules in server/settings.js)
-  app.use('/api/settings', settingsRouter({ file: settingsFile, gamesDir }));
+  app.use('/api/settings', settingsRouter({ file: settingsFile, gamesDir, version }));
 
   app.get('/api/status', (_req, res) => {
     res.json({
-      version: VERSION,
+      version,
       engine: analysis.name,
       hash: ANALYSIS_HASH,
       eloMin: eloOpt.min,
@@ -397,7 +398,7 @@ export async function startServer({
     actualPort = await listen(0);
   }
   const url = `http://localhost:${actualPort}`;
-  console.log(`Chess Helper ${VERSION} ready at ${url}`);
+  console.log(`Chess Helper ${version} ready at ${url}`);
   console.log(`  ${analysis.name} · up to ${governor.cap} of ${governor.ncpu} threads depending on what is free · ${ANALYSIS_HASH} MB hash`);
 
   function stop() {

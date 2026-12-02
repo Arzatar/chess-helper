@@ -9,7 +9,7 @@
 import { readdir } from 'node:fs/promises';
 import { LANGUAGES } from '../../public/js/i18n.js';
 import {
-  startApp, openBrowser, checker, sleep, text, visible, seedFixture, textIn, textPattern, decimalSep, switchLanguage,
+  startApp, openBrowser, checker, sleep, text, visible, seedFixture, textIn, textPattern, decimalSep, switchLanguage, clickImport,
 } from './helpers.mjs';
 
 const filter = process.argv[2] || '';
@@ -37,6 +37,7 @@ for (const lang of languages) {
         lang, other: LANGUAGES.find(l => l !== lang),
         tr: textIn(lang), pattern: (key, values, opts) => textPattern(lang, key, values, opts),
         textIn, textPattern, decimalSep, switchLanguage: l => switchLanguage(page, l),
+        clickImport: () => clickImport(page),
       });
       ok(!errors.length, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
     } catch (err) {

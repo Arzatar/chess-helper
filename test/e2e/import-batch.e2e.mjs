@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 
 const pgn = (white, black, date, moves, result) => `[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "${date}"]\n[Round "-"]\n[White "${white}"]\n[Black "${black}"]\n[Result "${result}"]\n[WhiteElo "400"]\n[BlackElo "450"]\n[TimeControl "600"]\n[EndTime "3:48:22 GMT+0000"]\n\n${moves} ${result}`;
 
-export default async ({ app, page, ok, sleep, text, visible, tr, pattern }) => {
+export default async ({ app, page, ok, sleep, text, visible, tr, pattern, clickImport }) => {
   const small = join(app.dataDir, 'small.pgn');
   await writeFile(small, [
     pgn('Me', 'Rival1', '2024.03.08', '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#', '1-0'),
@@ -22,7 +22,7 @@ export default async ({ app, page, ok, sleep, text, visible, tr, pattern }) => {
   await page.select('#reviewDepth', '16');
   const closeHistory = async () => { if (await page.$('#historyPanel.open')) { await page.click('#historyClose'); await sleep(300); } };
   async function openFile(path) {
-    await page.click('#btnImport');
+    await clickImport();
     await sleep(300);
     await page.evaluate(() => document.querySelector('#importTabs [data-src="pgn"]').click());
     await sleep(200);

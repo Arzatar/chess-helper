@@ -1,0 +1,11 @@
+{
+  "title": "Novedades de la versión {version}",
+  "close": "Cerrar las novedades",
+  "notes": {
+    "1.14.0": [
+      "Importar todas: después de buscar tus partidas de chess.com o Lichess, un botón las guarda todas en tu historial.",
+      "«¿Qué significa cada categoría?», al pie del resumen completo, explica Brillante, Genial, Omisión y las demás. También lo dice cada icono de categoría al pasar el ratón por encima.",
+      "Consejos breves te muestran lo que estaba escondido: la rueda del ratón sobre el tablero, hacer clic en la gráfica y dibujar flechas con el botón derecho."
+    ]
+  }
+}

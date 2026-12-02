@@ -8,16 +8,18 @@ import enExplain from '../locales/en/explain.json' with { type: 'json' };
 import enChess from '../locales/en/chess.json' with { type: 'json' };
 import enPractice from '../locales/en/practice.json' with { type: 'json' };
 import enServer from '../locales/en/server.json' with { type: 'json' };
+import enNews from '../locales/en/news.json' with { type: 'json' };
 import esCommon from '../locales/es/common.json' with { type: 'json' };
 import esApp from '../locales/es/app.json' with { type: 'json' };
 import esExplain from '../locales/es/explain.json' with { type: 'json' };
 import esChess from '../locales/es/chess.json' with { type: 'json' };
 import esPractice from '../locales/es/practice.json' with { type: 'json' };
 import esServer from '../locales/es/server.json' with { type: 'json' };
+import esNews from '../locales/es/news.json' with { type: 'json' };
 
 export const CATALOGS = {
-  en: { common: enCommon, app: enApp, explain: enExplain, chess: enChess, practice: enPractice, server: enServer },
-  es: { common: esCommon, app: esApp, explain: esExplain, chess: esChess, practice: esPractice, server: esServer },
+  en: { common: enCommon, app: enApp, explain: enExplain, chess: enChess, practice: enPractice, server: enServer, news: enNews },
+  es: { common: esCommon, app: esApp, explain: esExplain, chess: esChess, practice: esPractice, server: esServer, news: esNews },
 };
 export const LANGUAGES = ['en', 'es'];
 export const DEFAULT_LANGUAGE = 'en';

@@ -1,5 +1,5 @@
 // Phase 0 of the redesign plan (docs): contrast, graph, keyboard, errors, imported players, numbers.
-export default async ({ app, page, ok, sleep, seed, text, visible, lang, tr, pattern, decimalSep }) => {
+export default async ({ app, page, ok, sleep, seed, text, visible, lang, tr, pattern, decimalSep, clickImport }) => {
   const game = await seed('p6', { mine: 'w' });
   await page.goto(app.base, { waitUntil: 'networkidle0' });
   await sleep(800);
@@ -66,7 +66,7 @@ export default async ({ app, page, ok, sleep, seed, text, visible, lang, tr, pat
   ok(!!(await page.$('[aria-live]')), 'there is an aria-live region for messages');
 
   // An invalid PGN keeps the dialog open and shows the error under the text box
-  await page.click('#btnImport');
+  await clickImport();
   await sleep(300);
   await page.evaluate(() => document.querySelector('#importTabs [data-src="pgn"]').click());
   await page.$eval('#pgnInput', e => { e.value = 'this is not a game'; e.dispatchEvent(new Event('input')); });

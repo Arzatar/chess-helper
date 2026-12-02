@@ -1,5 +1,5 @@
 {
-  "user-not-found": "User not found on {site}. Check the spelling (without @) and that you chose the right site.",
+  "user-not-found": "We couldn't find \"{user}\" on {site}. Check the spelling (without @) and that you chose the right site.",
   "site-error": "{site} is not answering right now. Try again in a few minutes.",
   "network": "Could not connect to {site}. Check your internet connection and try again.",
   "invalid-id": "Invalid game id.",

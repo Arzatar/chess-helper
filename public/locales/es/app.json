@@ -137,8 +137,19 @@
       "b": "Jaque mate — ganan las negras"
     }
   },
+  "start": {
+    "title": "Empieza aquí",
+    "text": "Trae tus partidas de chess.com o Lichess para ver dónde te equivocaste, juega contra un bot o prepara cualquier posición. También puedes mover una pieza en el tablero para analizar libremente.",
+    "import": "Importar mis partidas",
+    "importTip": "De chess.com, Lichess o un archivo PGN (Ctrl+O)",
+    "bot": "Jugar contra un bot",
+    "botTip": "Elige un bot de tu nivel en la pestaña Jugar",
+    "setup": "Preparar una posición",
+    "setupTip": "Coloca las piezas que quieras en la pestaña Jugar"
+  },
   "players": {
     "imported": "Partida importada · {white} con blancas contra {black} con negras",
+    "freeAnalysis": "Análisis libre",
     "importedFrom": "Partida importada de {site} · {white} con blancas contra {black} con negras",
     "sideW": "Quién lleva las blancas",
     "sideWTip": "Quién lleva las blancas (se puede cambiar a mitad de partida)",
@@ -234,6 +245,7 @@
     "importTip": "Importar partidas (Ctrl+O abre un archivo .pgn)"
   },
   "summary": {
+    "legend": "¿Qué significa cada categoría?",
     "accuracy": "Precisión",
     "avgTime": "Tiempo medio por jugada",
     "lowTimeMoves": "Jugadas con poco tiempo",
@@ -264,7 +276,9 @@
     "copyPgnTip": "Copiar la partida en PGN",
     "copied": "PGN copiado",
     "copyError": "No se pudo copiar el PGN al portapapeles.",
-    "empty": "Mueve las piezas en el tablero, empieza una partida nueva o importa una para analizarla.",
+    "emptyTitle": "Todavía no hay jugadas",
+    "empty": "Mueve una pieza en el tablero para analizar libremente, o abre una de tus partidas.",
+    "emptyButton": "Abrir el historial",
     "variation": "Variante:",
     "backToGame": "Volver a la partida",
     "accuracy": "Precisión {value}",
@@ -305,7 +319,9 @@
     "notAnalyzed": "Sin analizar",
     "playedOn": "Jugada el {date}",
     "noMatch": "Ninguna partida coincide.",
-    "empty": "Todavía no hay partidas guardadas. Se guardan solas al jugar, importar o analizar.",
+    "emptyTitle": "Aquí se guardan tus partidas",
+    "empty": "Las partidas que importas, juegas o analizas se guardan aquí solas, para volver a abrirlas cuando quieras.",
+    "emptyButton": "Importar partidas",
     "exercises": {
       "one": "{count} ejercicio · resueltos: {solved}",
       "other": "{count} ejercicios · resueltos: {solved}"
@@ -428,7 +444,7 @@
       "one": "{count} ejercicio · {new} sin intentar todavía",
       "other": "{count} ejercicios · {new} sin intentar todavía"
     },
-    "doneToday": "Ya terminaste por hoy.",
+    "doneToday": "Ya terminaste por hoy",
     "nextReview": {
       "one": "El próximo repaso es {when}: {count} ejercicio.",
       "other": "El próximo repaso es {when}: {count} ejercicios."
@@ -445,8 +461,10 @@
       "other": "Analizar las que faltan ({count})"
     },
     "analyzeMissingTip": "Analiza con Stockfish las partidas de tu historial que aún no están analizadas, para buscar ejercicios en ellas",
-    "noneOfType": "No hay ejercicios de este tipo todavía. Elige otro tipo arriba.",
-    "noneYet": "Todavía no hay ejercicios. Salen de tus partidas analizadas: en la pestaña <strong>Partida</strong>, importa tus partidas o juega contra un bot y pulsa <strong>Analizar</strong>.",
+    "noneOfTypeTitle": "Ninguno de este tipo todavía",
+    "noneOfType": "Tus partidas analizadas no tienen ejercicios de este tipo. Elige otro tipo arriba.",
+    "noneYetTitle": "Todavía no hay ejercicios",
+    "noneYet": "Salen de los errores de tus partidas analizadas: importa tus partidas y analízalas, y cada error se convierte en un ejercicio.",
     "source": "De tu partida contra {opponent} · {date} · jugada {n}",
     "youPlay": {
       "w": "Juegas con <strong>blancas</strong>.",
@@ -510,7 +528,13 @@
     "user": "Tu nombre de usuario",
     "search": "Buscar partidas",
     "searching": "Buscando partidas…",
-    "noneFound": "No se encontraron partidas.",
+    "noneFound": "No encontramos partidas recientes de {user} en {site}. Revisa que elegiste el sitio correcto, o pega un PGN en la pestaña PGN / FEN.",
+    "found": {
+      "one": "{count} partida encontrada",
+      "other": "{count} partidas encontradas"
+    },
+    "importFound": "Importar todas ({count})",
+    "importFoundTip": "Guarda estas partidas en tu historial sin analizarlas. Después puedes analizarlas desde el historial.",
     "speed": {
       "bullet": "Bala",
       "blitz": "Blitz",
@@ -598,7 +622,11 @@
   },
   "tips": {
     "blueBoard": "El tablero ahora es azul. Puedes volver al marrón en Ajustes › Tablero.",
-    "boardSettings": "Ajustes del tablero"
+    "boardSettings": "Ajustes del tablero",
+    "wheel": "Consejo: gira la rueda del ratón sobre el tablero para recorrer las jugadas.",
+    "chart": "Consejo: haz clic en la gráfica para ir a ese momento de la partida.",
+    "draw": "Consejo: arrastra con el botón derecho sobre el tablero para dibujar una flecha, o haz clic derecho en una casilla para marcarla con un círculo. Un clic izquierdo las borra.",
+    "gotIt": "Entendido"
   },
   "shortcuts": {
     "title": "Atajos de teclado",

@@ -6,7 +6,7 @@ import { classIcon } from './icons.js';
 import { icon, kingIcon, installIcons } from './ui-icons.js';
 import { formatNumber, formatEval, formatEvalFor, evalLevel, evalLevelText, advantageWords } from './format.js';
 import { openingName } from './openings.js';
-import { t, has, setLanguage, language, intlLocale, onLanguageChange, LANGUAGES } from './i18n.js';
+import { t, has, lookup, setLanguage, language, intlLocale, onLanguageChange, LANGUAGES } from './i18n.js';
 import { displaySan, displaySanInText } from './notation.js';
 import { explainMove, bestMoveKind } from './explain.js';
 import {
@@ -23,6 +23,7 @@ import * as Review from './review.js';
 import { parseTimeControl, moveTimes, clocksAt, formatClock, formatSpent, pressureLimits, pressureText } from './clock.js';
 import { possibleCastling, buildFen, positionProblems, parseFenParts, pieceBudget, MAX_EXTRA, START_BOARD } from './position.js';
 import * as Settings from './settings.js';
+import { whatsNewVersion, nextTip, tipFlag } from './onboarding.js';
 
 const $ = id => document.getElementById(id);
 const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -162,6 +163,8 @@ const S = {
   batch: null,           // analysis of several history games: { ids, index, done, total, depth, stopped, cancel }
   keys: null,            // guided review of key moments (review.js state) or null
   fullSummary: false,    // the full summary (table by category) is open
+  legendOpen: false,     // "What does each category mean?" is open in the full summary
+  whatsNew: null,        // version whose "What's new" card is on screen
 };
 
 // ---------------------------------------------------------------- Chess utilities
@@ -229,7 +232,7 @@ function resultWords(r) {
 }
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-const badge = cls => `<span class="badge" title="${esc(CLASSES[cls].label)}">${classIcon(cls)}</span>`;
+const badge = cls => `<span class="badge" title="${esc(`${CLASSES[cls].label}: ${CLASSES[cls].meaning}`)}">${classIcon(cls)}</span>`;
 const eloLabel = elo => (elo === 'max' ? t('chess.bot.max') : elo);
 /** "Clara (1350 · Intermediate)" */
 const botLabel = bot => t('app.bots.label', { name: bot.name, elo: eloLabel(bot.elo), level: levelText(bot.elo) });
@@ -321,6 +324,7 @@ const cg = Chessground($('board'), {
   drawable: {
     enabled: true,
     visible: true,
+    onChange: shapes => { if (shapes.length) tipSeen('draw'); },
     brushes: {
       green: { key: 'g', color: cssVar('--arrow-mine'), opacity: 1, lineWidth: 10 },
       best: { key: 'best', color: cssVar('--arrow-best'), opacity: 1, lineWidth: 10 },
@@ -664,6 +668,7 @@ function playStatusText() {
 function renderPlayers() {
   const imported = !canOverwrite(S.game);
   $('importedInfo').classList.toggle('hidden', !imported);
+  $('freeInfo').classList.toggle('hidden', imported || hasBot()); // your own board, nobody to play against
   document.querySelector('.players-card').classList.toggle('imported', imported);
   if (imported) {
     const h = S.game.headers, site = SITE_NAME(h.Site);
@@ -691,8 +696,7 @@ function renderPlayers() {
   $('btnHint').disabled = !!r || S.bot.thinking || !atEnd() || isBot(turn) || S.bot.hint >= 3;
   $('btnHint').textContent = t(S.bot.hint === 1 ? 'app.botHint.more' : S.bot.hint >= 2 ? 'app.botHint.show' : 'app.players.hint');
   renderBotHint();
-  $('btnUndo').hidden = !own;
-  $('btnUndo').disabled = !S.game.moves.length;
+  $('btnUndo').hidden = !own || !S.game.moves.length;
   $('btnResign').hidden = !humanVsBot;
   $('btnResign').disabled = !!r;
   $('btnPause').hidden = !(isBot('w') && isBot('b'));
@@ -969,7 +973,11 @@ function renderSummary() {
       <tr class="time-row first" data-row="avg"><td class="count">${formatSpent(st.w.avg)}</td><td class="name">${icon('timer')}${esc(t('app.summary.avgTime'))}</td><td class="count">${formatSpent(st.b.avg)}</td></tr>
       <tr class="time-row" data-row="pressured"><td class="count">${st.w.pressured}</td><td class="name">${icon('timer')}${esc(t('app.summary.lowTimeMoves'))}</td><td class="count">${st.b.pressured}</td></tr>
       <tr class="time-row" data-row="pressuredErrors"><td class="count ${st.w.pressuredErrors ? 'bad' : ''}">${st.w.pressuredErrors}</td><td class="name">${icon('timer')}${esc(t('app.summary.lowTimeErrors'))}</td><td class="count ${st.b.pressuredErrors ? 'bad' : ''}">${st.b.pressuredErrors}</td></tr>` : ''}
-    </table>`;
+    </table>
+    <details class="cls-legend" id="clsLegend"${S.legendOpen ? ' open' : ''}>
+      <summary>${esc(t('app.summary.legend'))}</summary>
+      <dl>${CLASS_ORDER.map(cls => `<div data-cls="${cls}"><dt>${badge(cls)} ${esc(CLASSES[cls].label)}</dt><dd>${esc(CLASSES[cls].meaning)}</dd></div>`).join('')}</dl>
+    </details>`;
 }
 
 function renderComment() {
@@ -1432,9 +1440,15 @@ function renderMoveList() {
   const timing = gameTimes();
   el.classList.toggle('timed', !!timing);
   if (!g.moves.length) {
-    el.innerHTML = `<div class="empty">${esc(t('app.moves.empty'))}</div>`;
+    const html = emptyState('app.moves.emptyTitle', 'app.moves.empty', S.history.list.length
+      ? { act: 'history', label: t('app.moves.emptyButton'), icon: 'history' }
+      : { act: 'import', label: t('app.history.emptyButton'), icon: 'download' });
+    // Drawn again only when it changes: the live engine redraws often, and a button replaced
+    // between pressing and releasing the mouse would never get the click
+    if (el.dataset.empty !== html) { el.innerHTML = html; el.dataset.empty = html; }
     return;
   }
+  delete el.dataset.empty;
   const active = S.variation ? -1 : S.ply - 1;
   const hadFocus = el.contains(document.activeElement);
   // One tab stop: the move on the board (or the first one); the arrow keys walk the list
@@ -1602,7 +1616,7 @@ async function saveNow() {
   try {
     const r = await fetch(`/api/games/${g.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) });
     if (!r.ok) throw await responseError(r);
-    if (S.history.open) refreshHistory();
+    if (S.history.open || !S.history.list.length) refreshHistory(); // the first game ends "Start here"
   } catch (err) {
     showError(t('app.errors.saveGame', { error: err.message }));
   }
@@ -1616,7 +1630,90 @@ async function fetchHistory() {
     S.history.list = [];
   }
   S.history.loaded = true;
+  renderStartHere();
+  if (!S.game.moves.length) renderMoveList(); // its empty state offers the history only when there are games
   return S.history.list;
+}
+
+// ---------------------------------------------------------------- First run and one-time notices
+// docs/redesign-plan.md, Phase 6. No card tutorial: "Start here" while there is no game at all,
+// "What's new" once after an update, and one tip per session for what cannot be seen on screen.
+
+/** The empty board of free analysis: nothing played, imported or set up, and no bot. */
+const blankBoard = () => !worthSaving(S.game) && !hasBot();
+
+function renderStartHere() {
+  const on = S.history.loaded && !S.history.list.length && blankBoard();
+  $('startHere').classList.toggle('hidden', !on);
+  document.body.classList.toggle('first-run', on); // the analysis and moves cards wait (app.css)
+}
+
+/** "Play a bot": the Play tab with a bot against you, ready to start. */
+function startWithBot() {
+  if (S.setup.w === 'human' && S.setup.b === 'human') S.setup.b = 'bot:3';
+  switchView('new');
+  $('btnStart').scrollIntoView({ block: 'nearest' });
+  $('btnStart').focus();
+}
+
+/** "Set up a position": the Play tab, on the first piece of the palette. */
+function startWithSetup() {
+  switchView('new');
+  $('paletteW').querySelector('button')?.focus();
+}
+
+/**
+ * "What's new": decided when the version is known. The version is written down as seen as soon as
+ * the card is on screen (in the Game tab), so it appears once; it can be closed at any time.
+ */
+function checkWhatsNew(version) {
+  if (!version || stored.seenVersion === version) return;
+  S.whatsNew = whatsNewVersion(stored.seenVersion, version, Object.keys(lookup('news.notes', 'en') || {}));
+  if (!S.whatsNew) setSetting('seenVersion', version); // a small fix: nothing to tell
+  renderWhatsNew();
+}
+
+function renderWhatsNew() {
+  const v = S.whatsNew;
+  $('whatsNew').classList.toggle('hidden', !v);
+  if (!v) return;
+  $('whatsNewTitle').textContent = t('news.title', { version: v });
+  const notes = lookup('news.notes')?.[v] ?? lookup('news.notes', 'en')?.[v] ?? [];
+  $('whatsNewList').innerHTML = notes.map(n => `<li>${esc(n)}</li>`).join('');
+  if (S.view === 'game' && status?.version && stored.seenVersion !== status.version) setSetting('seenVersion', status.version);
+}
+
+function closeWhatsNew() {
+  const hadFocus = $('whatsNew').contains(document.activeElement);
+  S.whatsNew = null;
+  renderWhatsNew();
+  if (hadFocus) ($('startHere').classList.contains('hidden') ? $('btnHistory') : $('btnStartImport')).focus();
+}
+
+// One-time tips (onboarding.js TIPS): at most one per session, shown in the Game tab when it is
+// useful, and gone for good when closed or when the user does what it explains.
+let tipNow = null, tipShown = false;
+
+function renderTip() {
+  const fits = S.view === 'game' && !S.edit && !playingBot() && !keyReviewShown() && !S.review?.running;
+  if (fits && !tipNow && !tipShown) {
+    tipNow = nextTip(settings, { moves: S.game.moves.length, chart: !$('graphCard').classList.contains('hidden') });
+    if (tipNow) tipShown = true;
+  }
+  $('tipLine').classList.toggle('hidden', !(fits && tipNow));
+  $('tipLine').dataset.tip = tipNow || '';
+  if (tipNow) $('tipText').textContent = t(`app.tips.${tipNow}`);
+}
+
+/** The tip was read (closed) or what it explains was done: it does not come back. */
+function tipSeen(id) {
+  const flag = tipFlag(id);
+  if (flag && !settings[flag]) setSetting(flag, true);
+  if (tipNow !== id) return;
+  const hadFocus = $('tipLine').contains(document.activeElement);
+  tipNow = null;
+  renderTip();
+  if (hadFocus) $('moveList').querySelector('[tabindex="0"]')?.focus();
 }
 
 async function refreshHistory() {
@@ -1792,6 +1889,7 @@ function renderHistory() {
   const missing = S.history.list.filter(needsAnalysis).length;
   $('btnAnalyzeMissing').classList.toggle('hidden', !missing || !!S.batch);
   $('btnAnalyzeMissing').textContent = t('app.history.analyzeMissing', { count: missing });
+  $('historySearch').classList.toggle('hidden', S.history.loaded && !S.history.list.length); // nothing to search
   const byGame = exercisesByGame();
   $('historyList').innerHTML = items.length ? items.map(e => {
     const title = esc(historyTitle(e));
@@ -1812,8 +1910,27 @@ function renderHistory() {
       ${byGame.get(e.id) ? `<button class="h-practice small" data-act="practice" data-icon="play" title="${esc(t('app.history.practiceTip'))}">${esc(t('app.history.exercises', { count: byGame.get(e.id).total, solved: byGame.get(e.id).solved }))}</button>` : ''}
     </div>`;
   }).join('')
-    : `<div class="history-empty">${esc(t(!S.history.loaded ? 'app.history.loading' : q ? 'app.history.noMatch' : 'app.history.empty'))}</div>`;
+    : !S.history.loaded || q ? `<div class="history-empty">${esc(t(!S.history.loaded ? 'app.history.loading' : 'app.history.noMatch'))}</div>`
+      : emptyState('app.history.emptyTitle', 'app.history.empty', { act: 'import', label: t('app.history.emptyButton'), icon: 'download', primary: true });
 }
+
+/**
+ * An empty state (GUIA.md › empty states and first run): a headline that says what the place is
+ * for, one sentence, and the button for the next step. The button is handled by `data-empty-act`.
+ */
+function emptyState(titleKey, textKey, button) {
+  return `<div class="empty-state"><h3>${esc(t(titleKey))}</h3><p>${esc(t(textKey))}</p>${button
+    ? `<button type="button" class="${button.primary ? 'primary' : ''}" data-empty-act="${button.act}" data-icon="${button.icon}">${esc(button.label)}</button>` : ''}</div>`;
+}
+
+const EMPTY_ACTIONS = {
+  history: () => toggleHistory(true),
+  import: () => { toggleHistory(false); openImport(); },
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-empty-act]');
+  if (b) EMPTY_ACTIONS[b.dataset.emptyAct]?.();
+});
 
 /** Ctrl+F: opens the history (if needed) with the search box ready to type. */
 function searchHistory() {
@@ -2016,6 +2133,9 @@ function refresh() {
   renderLive();
   renderEvalBar();
   renderStatus();
+  renderStartHere();
+  renderWhatsNew();
+  renderTip();
 }
 
 function switchView(view) {
@@ -2617,8 +2737,13 @@ function renderPractice() {
     const doneToday = P.list.length > 0 && c.total > 0;
     const next = doneToday && nextReview(scopedList(), P.progress, { group: P.group });
     $('practiceSource').textContent = '';
-    $('practiceTask').innerHTML = !P.list.length ? t('app.practice.noneYet') : !c.total ? t('app.practice.noneOfType')
-      : `${esc(t('app.practice.doneToday'))}${next ? ` ${esc(t('app.practice.nextReview', { count: next.count, when: t('app.practice.inDays', { count: daysBetween(dayKey(), next.due) }) }))}` : ''}`;
+    const [title, text] = !P.list.length ? [t('app.practice.noneYetTitle'), t('app.practice.noneYet')]
+      : !c.total ? [t('app.practice.noneOfTypeTitle'), t('app.practice.noneOfType')]
+      : [t('app.practice.doneToday'), next ? t('app.practice.nextReview', { count: next.count, when: t('app.practice.inDays', { count: daysBetween(dayKey(), next.due) }) }) : ''];
+    $('practiceEmptyTitle').textContent = title;
+    show('practiceEmptyTitle', true);
+    $('practiceTask').textContent = text;
+    $('practiceTask').classList.add('is-empty'); // the sentence of an empty state, not a task
     $('practiceFeedback').className = 'practice-feedback';
     $('practiceFeedback').innerHTML = '';
     show('btnPracticeImport', !P.list.length);
@@ -2628,6 +2753,8 @@ function renderPractice() {
     show('btnPracticeAhead', doneToday);
     return;
   }
+  show('practiceEmptyTitle', false);
+  $('practiceTask').classList.remove('is-empty');
   const ex = cur.ex;
   const src = $('practiceSource');
   src.textContent = t('app.practice.source', { opponent: ex.opponent, date: dayText(ex.when), n: ex.moveNumber });
@@ -2814,6 +2941,9 @@ function selectImportTab(src) {
 const loadingRow = text => `<div class="loading">${esc(text)}</div>`;
 
 async function searchGames(user) {
+  user = user.replace(/^@+/, ''); // "@name" is a common way to write it; the sites want the bare name
+  $('userInput').value = user;
+  if (!user) return;
   const src = importState.src;
   storageSet(`user-${src}`, user);
   const list = $('gameList');
@@ -2825,20 +2955,38 @@ async function searchGames(user) {
     const r = await fetch(`/api/${src}/${encodeURIComponent(user)}`);
     let data = null;
     try { data = await r.json(); } catch { /* not JSON */ }
-    if (!r.ok) throw new Error(serverText(data, r.status));
+    if (!r.ok) throw Object.assign(new Error(String(r.status)), { body: data, status: r.status });
     importState.games = data;
   } catch (err) {
-    importState.error = err.message;
+    // Kept as data, so a language change writes it again
+    importState.error = err.body !== undefined ? { body: { ...err.body, user }, status: err.status } : { text: err.message };
   }
   renderGameList();
+}
+
+const SITE_OF_SOURCE = { chesscom: 'chess.com', lichess: 'Lichess' };
+
+/** The PGN of a found game with its link, by which the history knows it is already there. */
+const pgnWithLink = g => (/\[Link "/.test(g.pgn) || !g.url ? g.pgn : `[Link "${g.url}"]\n${g.pgn}`);
+
+/** "Import all (N)": every found game into the history, without analyzing (the history offers that). */
+function importAllFound() {
+  const games = importState.games || [];
+  if (!games.length) return;
+  $('importDialog').close();
+  importMany(games.map(pgnWithLink).join('\n\n'), { analyze: false });
 }
 
 // The list of found games (redrawn on a language change)
 function renderGameList() {
   const list = $('gameList'), data = importState.games;
-  if (importState.error) { list.innerHTML = `<div class="notice error" role="alert">${esc(importState.error)}</div>`; return; }
+  const err = importState.error;
+  if (err) { list.innerHTML = `<div class="notice error" role="alert">${esc(err.body !== undefined ? serverText(err.body, err.status) : err.text)}</div>`; return; }
   if (!data) return;
-  if (!data.length) { list.innerHTML = loadingRow(t('app.import.noneFound')); return; }
+  if (!data.length) {
+    list.innerHTML = `<div class="notice info" role="status">${esc(t('app.import.noneFound', { user: importState.user, site: SITE_OF_SOURCE[importState.src] }))}</div>`;
+    return;
+  }
   const lower = importState.user.toLowerCase();
   const DRAWS = ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient', 'draw'];
   list.innerHTML = data.map((g, i) => {
@@ -2854,6 +3002,8 @@ function renderGameList() {
       <div class="meta">${esc(speed)} · ${esc(dateText(new Date(g.date), true))}</div>
     </button>`;
   }).join('');
+  list.insertAdjacentHTML('afterbegin', `<div class="found-row"><span>${esc(t('app.import.found', { count: data.length }))}</span>
+    <button type="button" id="btnImportFound" data-icon="download" title="${esc(t('app.import.importFoundTip'))}">${esc(t('app.import.importFound', { count: data.length }))}</button></div>`);
 }
 
 async function loadImported(i) {
@@ -2863,8 +3013,7 @@ async function loadImported(i) {
   $('importDialog').close();
   try {
     // The game's link tells whether it is already in the history
-    const pgn = /\[Link "/.test(g.pgn) || !g.url ? g.pgn : `[Link "${g.url}"]\n${g.pgn}`;
-    if (await importPgn(pgn, { orientation })) startReview();
+    if (await importPgn(pgnWithLink(g), { orientation })) startReview();
   } catch (err) {
     showError(t('app.errors.readGame', { error: err.message }));
   }
@@ -2999,11 +3148,18 @@ $('variation').addEventListener('click', e => {
   const m = e.target.closest('[data-vply]');
   if (m) { S.variation.ply = +m.dataset.vply; refresh(); }
 });
+$('btnStartImport').onclick = openImport;
+$('btnStartBot').onclick = startWithBot;
+$('btnStartSetup').onclick = startWithSetup;
+$('whatsNewClose').onclick = closeWhatsNew;
+$('tipClose').onclick = () => tipSeen(tipNow);
+$('summaryCard').addEventListener('toggle', e => { if (e.target.id === 'clsLegend') S.legendOpen = e.target.open; }, true);
 $('btnModeNotice').onclick = () => {
   if ($('modeNotice').dataset.mode === 'variation') leaveVariation();
   else navigate('last');
 };
 $('graph').addEventListener('click', e => {
+  tipSeen('chart');
   const n = S.game.moves.length;
   if (n) gotoPly(Math.round((e.offsetX / e.currentTarget.clientWidth) * n));
 });
@@ -3092,7 +3248,11 @@ $('historyList').addEventListener('click', e => {
 $('importTabs').addEventListener('click', e => { const b = e.target.closest('[data-src]'); if (b) selectImportTab(b.dataset.src); });
 $('importClose').onclick = () => $('importDialog').close();
 $('userForm').onsubmit = e => { e.preventDefault(); const u = $('userInput').value.trim(); if (u) searchGames(u); };
-$('gameList').addEventListener('click', e => { const g = e.target.closest('[data-game]'); if (g) loadImported(+g.dataset.game); });
+$('gameList').addEventListener('click', e => {
+  if (e.target.closest('#btnImportFound')) return importAllFound();
+  const g = e.target.closest('[data-game]');
+  if (g) loadImported(+g.dataset.game);
+});
 $('btnLoadPgn').onclick = () => loadPgnFromDialog(true);
 $('btnLoadPgnOnly').onclick = () => loadPgnFromDialog(false);
 $('pgnInput').addEventListener('input', () => { renderPgnCount(); pgnError(null); });
@@ -3441,6 +3601,7 @@ document.addEventListener('keydown', e => {
 document.querySelector('.board-wrap').addEventListener('wheel', e => {
   if (S.view !== 'game') return;
   e.preventDefault();
+  tipSeen('wheel');
   navigate(e.deltaY > 0 ? 'next' : 'prev');
 }, { passive: false });
 window.addEventListener('resize', () => renderGraph());
@@ -3559,6 +3720,7 @@ fetch('/api/status').then(r => r.json()).then(s => {
   resources = s.resources;
   $('engineName').textContent = s.engine;
   if (s.version) $('appVersion').textContent = `v${s.version}`;
+  checkWhatsNew(s.version);
   $('eloSlider').max = s.eloMax;
   renderStatus();
   renderSettings();
@@ -3566,6 +3728,7 @@ fetch('/api/status').then(r => r.json()).then(s => {
 
 $('arrowsToggle').checked = settings.engineArrows;
 $('reviewDepth').value = String(settings.analysisDepth);
+fetchHistory(); // "Start here" needs to know whether there is any game
 recomputeAnalysis();
 refresh();
 renderSettings();

@@ -173,7 +173,7 @@ Before release, the migration is tried on a **copy** of real data from 1.8.x.
 6. **Explanations:** `explain.js` keeps building sentences from verified facts, but through templates per language with small grammar helpers: Spanish articles, gender and "del/al"; English "a/an".
 7. **Server and Electron messages:** the server returns error codes (`user-not-found`) instead of Spanish sentences, and the page translates them. Native dialogs and title-bar tooltips use the same catalogs. Logs stay in English for diagnosis.
 8. **Language switch:** a first version of the Settings page (opened with a "Settings" button in the title bar and Ctrl+,) with **General › Language: English · Español**. It applies instantly and is remembered. Phase 3 completes the page.
-9. **Default language:** English. For people already using the app, see the open question at the end.
+9. **Default language:** English. People who already had saved games keep Spanish after the update (decision 12).
 10. **Tab rename:** the middle tab becomes "Play" (Spanish: "Jugar"), in the same place.
 11. **Translate README and CLAUDE.md.** CLAUDE.md points to `docs/design.md` and states the rule: code, comments, docs, tests and commits in English; interface texts only in the catalogs.
 12. Also in English: `package.json` description, the installer and the release notes.
@@ -395,6 +395,19 @@ Before release, the migration is tried on a **copy** of real data from 1.8.x.
 
 ## Phase 6 · First run and empty states
 
+**Status:** implemented (to be released as 1.14.0 after the owner's review). Notes on what differs from the plan below:
+- **Empty states** share one shape (`emptyState` in `app.js`: headline, sentence, button). Move list: "No moves yet" with [Open the history] when there are saved games, [Import games] when there are none. History: "Your games are saved here" with [Import games] (it closes the history and opens the dialog); the search box is hidden while there is nothing to search. Practice keeps the Phase 5 buttons ([Import games], [Analyze the missing ones (N)], Keep practicing) and only gained a headline ("No exercises yet", "None of this kind yet", "You are done for today") over a plain sentence in body text, like the others.
+- **"Start here"** is a card at the top of Game, shown while the history is empty and the board is the blank free analysis (no moves, no position of your own, no bot). While it is there the analysis and moves cards are hidden, so it holds the only main button. [Play a bot] opens Play with a bot against you (Intermediate by default) and focus on "Start game"; [Set up a position] opens Play on the first piece of the palette. It goes as soon as a game is saved (importing, or the first move) and comes back only if every game is deleted.
+- **Free analysis:** the players card is titled "Free analysis" for your own board without a bot. Engine arrows were already off by default (Phase 3). Undo is hidden (not disabled) while there are no moves.
+- **"What's new"** is a card at the top of Game (a card, not a modal: checklist › Desktop). Its texts live in a new catalog, `public/locales/<lang>/news.json`, with one list per version (`notes["1.14.0"]`); a version without an entry (a small fix) shows nothing. `settings.json` keeps `seenVersion` (same pattern as `boardTipSeen`): it is written as soon as the card is on screen, so it appears once; a fresh install gets its own version on the first start and never sees it. The rule (newest notes newer than the version seen and not newer than the one running) is `whatsNewVersion` in the new pure module `public/js/onboarding.js`. The server takes a `version` option only so the tests can simulate an update.
+- **Notes for 1.14.0** (proposed, editable in `news.json`): Import all; the category legend; the tips.
+- **Category legend:** "What does each category mean?" is a closed `<details>` at the bottom of the full summary with the ten categories, their icon and the meaning of `design.md` §3.5 (`chess.json` › `class.<cls>.meaning`); every category icon's tooltip says "Name: meaning". It stays open while moving through the game.
+- **Import:** a "user not found" error names the user ("We couldn't find "x" on chess.com. Check the spelling (without @)…"), no games found says so and points to the PGN / FEN tab, and a leading @ is removed by itself. The results start with "N games found" and **Import all (N)**, which saves them without analyzing (the history then offers "Analyze the rest"). The PGN tab already said "Import the N games…" and is unchanged.
+- **One-time tips** (wheel over the board, clicking the chart, right-click to draw): one line with a lightbulb and "Got it" above the chart in Game, at most one per session, never while playing a bot or in the review. Order: wheel (2+ moves), chart (when the chart is shown), drawing (2+ moves). Each goes for good when closed or when the user does it (`tipWheelSeen`, `tipChartSeen`, `tipDrawSeen` in `settings.json`; "Reset all" keeps them).
+- **Language question:** closed as option b (decision 12).
+- **Tests:** `onboarding.test.js` (versions, notes in both languages, tip order, flags kept by Reset all), the first start in `settings.test.js`, and a new end-to-end suite `firstrun.e2e.mjs` in both languages (every empty state and its button, "Start here" and its three buttons, gone after Import all, the tips, the legend, import errors with chess.com answers faked in the page, and "What's new" once, closed, not back, and nothing for a version without notes). Suites that opened Import from an empty folder now use the "Start here" button when it is shown.
+- **Not done:** testing with people. The version in `package.json` was not changed.
+
 **Goal:** someone who opens the app for the first time knows what to do without being told. There will be no card tutorial (GUIA.md › *Estados vacíos y primera ejecución* — "empty states and first run").
 
 **Tasks**
@@ -456,11 +469,8 @@ Before release, the migration is tried on a **copy** of real data from 1.8.x.
 | 9 | Phase 0 | Implemented as planned; new code written in English. | Done |
 | 10 | Update indicator | Only the bare green arrow next to the window buttons, no box and no "Update" label, shown only when an update is ready. | Phase 2 |
 | 11 | Inaccuracies in the review | Not key moments: the guided review leaves them out (owner's decision). | Phase 4; `design.md` §5.3 |
+| 12 | Language for people already using the app | New installs start in English; installs that already had saved games keep Spanish after the update (option b, applied since Phase 1 and confirmed by the owner). | Phase 1; `server/settings.js` |
 
 ### Still open
 
-1. **Language for people already using the app.** English is the default, but today's users read the app in Spanish; switching them to English on update would be a surprise (Guide, rule 8).
-   - a) Everyone gets English after the update; a one-time tip says "Español disponible en Ajustes · Cambiar a español".
-   - b) New installs start in English; installs that already have saved games keep Spanish after the update.
-
-   *I recommend b:* nobody's app changes language under their feet, and every new install follows the decision. It needs no extra screen.
+None.

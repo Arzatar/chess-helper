@@ -6,7 +6,7 @@ import { mkdir } from 'node:fs/promises';
 
 const SIZES = [[1600, 1000], [1280, 800], [960, 1000], [900, 700]];
 
-export default async ({ app, page, ok, sleep, seed, lang }) => {
+export default async ({ app, page, ok, sleep, seed, lang, clickImport }) => {
   await seed('p6', { mine: 'w' });
   await page.goto(app.base, { waitUntil: 'networkidle0' });
   await sleep(800);
@@ -66,7 +66,7 @@ export default async ({ app, page, ok, sleep, seed, lang }) => {
     await page.click('#btnHistory'); await sleep(500);
     await report(`${w}×${h} history`);
     await page.click('#historyClose'); await sleep(300);
-    await page.click('#btnImport'); await sleep(300);
+    await clickImport(); await sleep(300);
     await report(`${w}×${h} import dialog`);
     await page.evaluate(() => document.querySelector('#importTabs [data-src="pgn"]').click()); await sleep(200);
     await report(`${w}×${h} import dialog (PGN)`);

@@ -89,14 +89,16 @@ test('server: first start, saving, reset and reading back', async () => {
   const gamesDir = join(root, 'games');
   const file = join(root, 'settings.json');
   const app = express();
-  app.use('/api/settings', settingsRouter({ file, gamesDir }));
+  app.use('/api/settings', settingsRouter({ file, gamesDir, version: '1.14.0' }));
   const server = app.listen(0);
   const url = `http://127.0.0.1:${server.address().port}/api/settings`;
   const put = body => fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   try {
-    // Fresh install: English, and no tip about the board (it was never brown for them)
-    assert.deepEqual(await (await fetch(url)).json(), { language: 'en', boardTipSeen: true });
-    assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), { language: 'en', boardTipSeen: true }, 'written at once');
+    // Fresh install: English, no tip about the board (it was never brown for them) and no "What's
+    // new" for the version they just installed
+    const fresh = { language: 'en', boardTipSeen: true, seenVersion: '1.14.0' };
+    assert.deepEqual(await (await fetch(url)).json(), fresh);
+    assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), fresh, 'written at once');
 
     const saved = await put({ language: 'en', board: 'green', maxCpu: 0.9, junk: true, theme: 'nope' });
     assert.deepEqual(await saved.json(), { language: 'en', board: 'green', maxCpu: 0.9 }, 'only valid values are kept');
@@ -112,17 +114,17 @@ test('server: first start, saving, reset and reading back', async () => {
   }
 });
 
-test('server: someone who used an older version keeps Spanish and gets the board tip', async () => {
+test('server: someone who used an older version keeps Spanish and gets the board tip and "What is new"', async () => {
   const root = await mkdtemp(join(tmpdir(), 'chess-helper-settings-'));
   const gamesDir = join(root, 'games');
   await mkdir(gamesDir);
   await writeFile(join(gamesDir, 'old-game-1.json'), '{}');
   const app = express();
-  app.use('/api/settings', settingsRouter({ file: join(root, 'settings.json'), gamesDir }));
+  app.use('/api/settings', settingsRouter({ file: join(root, 'settings.json'), gamesDir, version: '1.14.0' }));
   const server = app.listen(0);
   try {
     const s = await (await fetch(`http://127.0.0.1:${server.address().port}/api/settings`)).json();
-    assert.deepEqual(s, { language: 'es', boardTipSeen: false });
+    assert.deepEqual(s, { language: 'es', boardTipSeen: false }, 'and no version seen yet, so "What is new" appears');
   } finally {
     server.close();
     await rm(root, { recursive: true, force: true });

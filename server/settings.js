@@ -2,7 +2,8 @@
 // GET /api/settings returns what is stored; PUT replaces it with the cleaned object. The first time
 // (no file yet), people who already have saved games used a Spanish-only version, so they keep
 // Spanish and get the one-time tip about the new board color; a fresh install starts in English
-// without the tip. The choice is written at once.
+// without the tip and with this version's "What's new" already seen (there is nothing new for
+// them). The choice is written at once.
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -22,8 +23,8 @@ async function writeSettings(file, settings) {
   await replaceFile(tmp, file);
 }
 
-/** Routes for /api/settings. gamesDir tells whether this is a fresh install. */
-export function settingsRouter({ file, gamesDir }) {
+/** Routes for /api/settings. gamesDir tells whether this is a fresh install; version is the app's. */
+export function settingsRouter({ file, gamesDir, version = null }) {
   const router = express.Router();
   router.use(express.json({ limit: '1mb' }));
   router.get('/', async (_req, res) => {
@@ -32,7 +33,7 @@ export function settingsRouter({ file, gamesDir }) {
     } catch (err) {
       if (err.code !== 'ENOENT') console.error(`[settings] could not read ${file}: ${err.message}`);
       const used = (await readdir(gamesDir).catch(() => [])).some(f => f.endsWith('.json'));
-      const settings = { language: used ? 'es' : 'en', boardTipSeen: !used };
+      const settings = sanitize({ language: used ? 'es' : 'en', boardTipSeen: !used, ...(used ? {} : { seenVersion: version }) });
       if (err.code === 'ENOENT') await writeSettings(file, settings).catch(() => {});
       res.json(settings);
     }

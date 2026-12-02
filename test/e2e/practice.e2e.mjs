@@ -31,7 +31,8 @@ export default async ({ app, page, ok, sleep, seed, text, lang, tr, pattern }) =
   await sleep(800);
   await page.click('[data-view="practice"]');
   await page.waitForFunction(() => document.querySelector('#practiceTask').innerText.trim().length > 0, { timeout: 30000 });
-  ok(pattern('app.practice.noneYet').test(await text('#practiceTask')), 'empty: says where the exercises come from');
+  ok(await text('#practiceEmptyTitle') === tr('app.practice.noneYetTitle') && pattern('app.practice.noneYet').test(await text('#practiceTask')),
+    'empty: a headline and where the exercises come from');
   ok(await visible('#btnPracticeImport') && !(await visible('#btnPracticeAnalyze')), 'empty: an Import games button (nothing to analyze yet)');
   await page.click('#btnPracticeImport'); await sleep(400);
   ok(await page.$eval('#importDialog', d => d.open), 'Import games opens the import dialog');
@@ -213,10 +214,11 @@ export default async ({ app, page, ok, sleep, seed, text, lang, tr, pattern }) =
   await page.click('[data-view="practice"]');
   await page.waitForFunction(() => document.querySelector('#practiceStats').dataset.total, { timeout: 60000 });
   await page.click('[data-group="convert"]'); await sleep(600);
-  ok((await text('#practiceTask')).startsWith(tr('app.practice.doneToday')), 'done for today');
+  ok(await text('#practiceEmptyTitle') === tr('app.practice.doneToday'), 'done for today');
   ok((await text('#practiceTask')).includes(tr('app.practice.nextReview', { count: 2, when: tr('app.practice.inDays', { count: 1 }) })), 'and the next review is tomorrow, with 2 exercises');
   ok(await visible('#btnPracticeAhead'), 'with a Keep practicing button');
   await page.click('#btnPracticeAhead'); await sleep(600);
+  ok(!(await visible('#practiceEmptyTitle')), 'the headline goes away with the exercise');
   ok((await current())?.kind === 'convert', 'Keep practicing shows one anyway');
   await page.click('[data-group="all"]'); await sleep(400);
 

@@ -10,7 +10,7 @@ import { openSettings } from './helpers.mjs';
 const BOARD = { blue: 'rgb(222, 227, 230)', brown: 'rgb(240, 217, 181)', green: 'rgb(238, 238, 210)' };
 const BG = { dark: 'rgb(22, 21, 18)', light: 'rgb(243, 241, 238)' };
 
-export default async ({ app, page, ok, sleep, seed, text, visible, lang, tr, pattern }) => {
+export default async ({ app, page, ok, sleep, seed, text, visible, lang, tr, pattern, clickImport }) => {
   const shots = process.env.E2E_SHOTS;
   if (shots) await mkdir(shots, { recursive: true });
   const shot = async name => { if (shots) await page.screenshot({ path: `${shots}/${lang}-${name}.png` }); };
@@ -218,7 +218,7 @@ export default async ({ app, page, ok, sleep, seed, text, visible, lang, tr, pat
 
   // ---------------------------------------------------------------- Analysis with an estimate and Cancel
   await page.click('[data-view="game"]'); await sleep(300);
-  await page.click('#btnImport'); await sleep(300);
+  await clickImport(); await sleep(300);
   await page.evaluate(() => document.querySelector('#importTabs [data-src="pgn"]').click());
   await page.$eval('#pgnInput', e => { e.value = '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 *'; e.dispatchEvent(new Event('input')); });
   await page.click('#btnLoadPgnOnly'); await sleep(800);

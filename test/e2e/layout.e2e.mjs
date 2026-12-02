@@ -1,6 +1,6 @@
 // Layout with the longer texts of each language: at small window sizes no tab, button or label in
 // the top bar, the panels or the dialogs overflows or is cut off.
-export default async ({ app, page, ok, sleep, seed }) => {
+export default async ({ app, page, ok, sleep, seed, clickImport }) => {
   await seed('p6', { mine: 'w' });
   await page.goto(app.base, { waitUntil: 'networkidle0' });
   await sleep(800);
@@ -42,7 +42,7 @@ export default async ({ app, page, ok, sleep, seed }) => {
     await page.click('#btnHistory'); await sleep(500);
     await check('history', '#historyPanel');
     await page.click('#historyClose'); await sleep(300);
-    await page.click('#btnImport'); await sleep(300);
+    await clickImport(); await sleep(300);
     await check('import dialog', '#importDialog');
     await page.evaluate(() => document.querySelector('#importTabs [data-src="pgn"]').click()); await sleep(200);
     await check('import dialog (PGN)', '#importDialog');

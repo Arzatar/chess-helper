@@ -81,8 +81,9 @@ The code, comments, docs and tests are in English. Every text the user sees live
 
 ### Publishing a release
 
-1. Bump `version` in `package.json` and commit.
-2. Create and push the matching tag: `git tag vX.Y.Z` and `git push origin vX.Y.Z`.
+1. If the version brings something users should know about, add its "What's new" list to `public/locales/en/news.json` and `public/locales/es/news.json` (`notes["X.Y.Z"]`, same number of sentences in both). Installed apps show it once after updating; a version without an entry shows nothing.
+2. Bump `version` in `package.json` and commit.
+3. Create and push the matching tag: `git tag vX.Y.Z` and `git push origin vX.Y.Z`.
 
 The GitHub Actions workflow (`.github/workflows/release.yml`) builds the installer with Stockfish included and publishes it on GitHub Releases. Installed apps detect it by themselves. Without the tag nothing is published.
 

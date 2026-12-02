@@ -20,16 +20,24 @@ export const OPTIONS = {
   singleKeys: { default: true, values: [true, false] },
 };
 
-/** Values the app keeps in the same file that are not options: the last view and one-time tips. */
+/**
+ * Values the app keeps in the same file that are not options: the last view and one-time notices
+ * (public/js/onboarding.js). `seenVersion` is the last version whose "What's new" was handled; a
+ * fresh install gets its own version on the first start, so it is not told about changes.
+ */
 export const STATE = {
   lastView: { default: 'game', values: ['game', 'new', 'practice'] },
   boardTipSeen: { default: false, values: [false, true] },
+  seenVersion: { default: '', check: v => typeof v === 'string' && /^\d+\.\d+\.\d+$/.test(v) },
+  tipWheelSeen: { default: false, values: [false, true] },
+  tipChartSeen: { default: false, values: [false, true] },
+  tipDrawSeen: { default: false, values: [false, true] },
 };
 
 const ALL = { ...OPTIONS, ...STATE };
 
 /** True if `value` is allowed for `key`. */
-export const isValid = (key, value) => !!ALL[key] && ALL[key].values.includes(value);
+export const isValid = (key, value) => !!ALL[key] && (ALL[key].check ? ALL[key].check(value) : ALL[key].values.includes(value));
 
 /** A value read from a form control (always a string) turned into the option's type. */
 export function parseValue(key, text) {

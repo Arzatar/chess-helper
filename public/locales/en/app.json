@@ -137,8 +137,19 @@
       "b": "Checkmate — Black wins"
     }
   },
+  "start": {
+    "title": "Start here",
+    "text": "Bring your games from chess.com or Lichess to see where you went wrong, play a bot, or set up any position. You can also move a piece on the board to analyze freely.",
+    "import": "Import my games",
+    "importTip": "From chess.com, Lichess or a PGN file (Ctrl+O)",
+    "bot": "Play a bot",
+    "botTip": "Choose a bot of your level in the Play tab",
+    "setup": "Set up a position",
+    "setupTip": "Place the pieces you want in the Play tab"
+  },
   "players": {
     "imported": "Imported game · {white} with White against {black} with Black",
+    "freeAnalysis": "Free analysis",
     "importedFrom": "Game imported from {site} · {white} with White against {black} with Black",
     "sideW": "Who plays White",
     "sideWTip": "Who plays White (it can be changed in the middle of a game)",
@@ -234,6 +245,7 @@
     "importTip": "Import games (Ctrl+O opens a .pgn file)"
   },
   "summary": {
+    "legend": "What does each category mean?",
     "accuracy": "Accuracy",
     "avgTime": "Average time per move",
     "lowTimeMoves": "Moves with little time",
@@ -264,7 +276,9 @@
     "copyPgnTip": "Copy the game as PGN",
     "copied": "PGN copied",
     "copyError": "Could not copy the PGN to the clipboard.",
-    "empty": "Move the pieces on the board, start a new game or import one to analyze it.",
+    "emptyTitle": "No moves yet",
+    "empty": "Move a piece on the board to analyze freely, or open one of your games.",
+    "emptyButton": "Open the history",
     "variation": "Variation:",
     "backToGame": "Back to the game",
     "accuracy": "Accuracy {value}",
@@ -305,7 +319,9 @@
     "notAnalyzed": "Not analyzed",
     "playedOn": "Played on {date}",
     "noMatch": "No game matches.",
-    "empty": "There are no saved games yet. They are saved by themselves when you play, import or analyze.",
+    "emptyTitle": "Your games are saved here",
+    "empty": "The games you import, play or analyze are saved here by themselves, so you can open them again whenever you want.",
+    "emptyButton": "Import games",
     "exercises": {
       "one": "{count} exercise · solved: {solved}",
       "other": "{count} exercises · solved: {solved}"
@@ -428,7 +444,7 @@
       "one": "{count} exercise · {new} not tried yet",
       "other": "{count} exercises · {new} not tried yet"
     },
-    "doneToday": "You are done for today.",
+    "doneToday": "You are done for today",
     "nextReview": {
       "one": "The next review is {when}: {count} exercise.",
       "other": "The next review is {when}: {count} exercises."
@@ -445,8 +461,10 @@
       "other": "Analyze the missing ones ({count})"
     },
     "analyzeMissingTip": "Analyzes with Stockfish the games in your history that are not analyzed yet, to find exercises in them",
-    "noneOfType": "There are no exercises of this kind yet. Choose another kind above.",
-    "noneYet": "There are no exercises yet. They come from your analyzed games: in the <strong>Game</strong> tab, import your games or play against a bot and press <strong>Analyze</strong>.",
+    "noneOfTypeTitle": "None of this kind yet",
+    "noneOfType": "Your analyzed games have no exercises of this kind. Choose another kind above.",
+    "noneYetTitle": "No exercises yet",
+    "noneYet": "They come from the mistakes in your analyzed games: import your games and analyze them, and each mistake becomes an exercise.",
     "source": "From your game against {opponent} · {date} · move {n}",
     "youPlay": {
       "w": "You play <strong>White</strong>.",
@@ -510,7 +528,13 @@
     "user": "Your username",
     "search": "Search games",
     "searching": "Searching games…",
-    "noneFound": "No games found.",
+    "noneFound": "We found no recent games of {user} on {site}. Check that you chose the right site, or paste a PGN in the PGN / FEN tab.",
+    "found": {
+      "one": "{count} game found",
+      "other": "{count} games found"
+    },
+    "importFound": "Import all ({count})",
+    "importFoundTip": "Saves these games in your history without analyzing them. Then you can analyze them from the history.",
     "speed": {
       "bullet": "Bullet",
       "blitz": "Blitz",
@@ -598,7 +622,11 @@
   },
   "tips": {
     "blueBoard": "The board is now blue. You can switch back to brown in Settings › Board.",
-    "boardSettings": "Board settings"
+    "boardSettings": "Board settings",
+    "wheel": "Tip: turn the mouse wheel over the board to go through the moves.",
+    "chart": "Tip: click the chart to go to that moment of the game.",
+    "draw": "Tip: drag with the right mouse button over the board to draw an arrow, or right-click a square to circle it. A left click erases them.",
+    "gotIt": "Got it"
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",

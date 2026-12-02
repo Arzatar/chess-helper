@@ -122,6 +122,7 @@
       </div>
       <div class="card practice-box" id="practiceBox">
         <div class="practice-source" id="practiceSource"></div>
+        <h3 class="empty-title hidden" id="practiceEmptyTitle"></h3>
         <div class="practice-task" id="practiceTask"></div>
         <div class="practice-feedback" id="practiceFeedback"></div>
         <div class="btn-row hidden" id="practiceEmpty">
@@ -143,7 +144,28 @@
 
     <!-- ===== Game: play and analyze ===== -->
     <aside class="panel" id="panelGame">
+      <!-- "What's new" after an update (texts in public/locales/<lang>/news.json), shown once -->
+      <section class="card whats-new hidden" id="whatsNew" aria-labelledby="whatsNewTitle">
+        <div class="card-head">
+          <h2 id="whatsNewTitle" data-icon="sparkles"></h2>
+          <button class="tertiary icon-btn" id="whatsNewClose" data-icon="x" data-i18n-title="common.close" data-i18n-aria-label="news.close" title="Close" aria-label="Close what's new"></button>
+        </div>
+        <ul id="whatsNewList"></ul>
+      </section>
+
+      <!-- First run (no saved games, empty board): the three ways to begin -->
+      <section class="card start-here hidden" id="startHere" aria-labelledby="startHereTitle">
+        <h2 id="startHereTitle" data-i18n="app.start.title">Start here</h2>
+        <p data-i18n="app.start.text">Bring your games from chess.com or Lichess to see where you went wrong, play a bot, or set up any position.</p>
+        <div class="btn-row">
+          <button class="primary" id="btnStartImport" data-icon="download" data-i18n="app.start.import" data-i18n-title="app.start.importTip" title="From chess.com, Lichess or a PGN file (Ctrl+O)">Import my games</button>
+          <button id="btnStartBot" data-icon="bot" data-i18n="app.start.bot" data-i18n-title="app.start.botTip" title="Choose a bot of your level in the Play tab">Play a bot</button>
+          <button id="btnStartSetup" data-icon="chess-pawn" data-i18n="app.start.setup" data-i18n-title="app.start.setupTip" title="Place the pieces you want in the Play tab">Set up a position</button>
+        </div>
+      </section>
+
       <div class="card players-card">
+        <h2 class="free-info hidden" id="freeInfo" data-i18n="app.players.freeAnalysis">Free analysis</h2>
         <div class="imported-info hidden" id="importedInfo"></div>
         <div class="side-row">
           <span class="side-icon" data-king="white"></span><span class="side-label" data-i18n="common.white">White</span>
@@ -228,6 +250,10 @@
         <div class="btn-row" id="keyReviewButtons"></div>
       </section>
       <div class="card comment hidden" id="commentCard"></div>
+      <div class="notice info tip-line hidden" id="tipLine" role="status">
+        <span id="tipText"></span>
+        <button class="small" id="tipClose" data-i18n="app.tips.gotIt">Got it</button>
+      </div>
       <div class="card graph-card hidden" id="graphCard"><svg id="graph" role="img" data-i18n-aria-label="app.graph.label" aria-label="Advantage chart: click to go to that move"></svg></div>
 
       <div class="card moves-card">

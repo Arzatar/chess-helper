@@ -20,16 +20,16 @@
     }
   },
   "class": {
-    "brilliant": { "label": "Brilliant", "verb": "is brilliant" },
-    "great": { "label": "Great", "verb": "is great (the only good move)" },
-    "best": { "label": "Best", "verb": "is the best move" },
-    "excellent": { "label": "Excellent", "verb": "is excellent" },
-    "good": { "label": "Good", "verb": "is good" },
-    "book": { "label": "Book", "verb": "is opening theory" },
-    "inaccuracy": { "label": "Inaccuracy", "verb": "is an inaccuracy" },
-    "mistake": { "label": "Mistake", "verb": "is a mistake" },
-    "miss": { "label": "Miss", "verb": "is a miss" },
-    "blunder": { "label": "Blunder", "verb": "is a blunder" }
+    "brilliant": { "label": "Brilliant", "verb": "is brilliant", "meaning": "A good piece sacrifice." },
+    "great": { "label": "Great", "verb": "is great (the only good move)", "meaning": "The only good move, or the one that changes the result." },
+    "best": { "label": "Best", "verb": "is the best move", "meaning": "The move the engine picks." },
+    "excellent": { "label": "Excellent", "verb": "is excellent", "meaning": "Almost as good as the best." },
+    "good": { "label": "Good", "verb": "is good", "meaning": "Does not make your position worse." },
+    "book": { "label": "Book", "verb": "is opening theory", "meaning": "Known opening theory." },
+    "inaccuracy": { "label": "Inaccuracy", "verb": "is an inaccuracy", "meaning": "A bit worse than the best." },
+    "mistake": { "label": "Mistake", "verb": "is a mistake", "meaning": "Clearly worse." },
+    "miss": { "label": "Miss", "verb": "is a miss", "meaning": "You did not take advantage of an opponent's mistake." },
+    "blunder": { "label": "Blunder", "verb": "is a blunder", "meaning": "Much worse: loses material or the game." }
   },
   "bot": {
     "max": "max"

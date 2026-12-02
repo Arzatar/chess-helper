@@ -20,16 +20,16 @@
     }
   },
   "class": {
-    "brilliant": { "label": "Brillante", "verb": "es brillante" },
-    "great": { "label": "Genial", "verb": "es genial (la única buena)" },
-    "best": { "label": "Mejor", "verb": "es la mejor jugada" },
-    "excellent": { "label": "Excelente", "verb": "es excelente" },
-    "good": { "label": "Bien", "verb": "está bien" },
-    "book": { "label": "Libro", "verb": "es teoría de apertura" },
-    "inaccuracy": { "label": "Imprecisión", "verb": "es una imprecisión" },
-    "mistake": { "label": "Error", "verb": "es un error" },
-    "miss": { "label": "Omisión", "verb": "es una omisión" },
-    "blunder": { "label": "Error grave", "verb": "es un error grave" }
+    "brilliant": { "label": "Brillante", "verb": "es brillante", "meaning": "Un buen sacrificio de pieza." },
+    "great": { "label": "Genial", "verb": "es genial (la única buena)", "meaning": "La única buena jugada, o la que cambia el resultado." },
+    "best": { "label": "Mejor", "verb": "es la mejor jugada", "meaning": "La jugada que elige el motor." },
+    "excellent": { "label": "Excelente", "verb": "es excelente", "meaning": "Casi tan buena como la mejor." },
+    "good": { "label": "Bien", "verb": "está bien", "meaning": "No empeora tu posición." },
+    "book": { "label": "Libro", "verb": "es teoría de apertura", "meaning": "Teoría de apertura conocida." },
+    "inaccuracy": { "label": "Imprecisión", "verb": "es una imprecisión", "meaning": "Un poco peor que la mejor." },
+    "mistake": { "label": "Error", "verb": "es un error", "meaning": "Claramente peor." },
+    "miss": { "label": "Omisión", "verb": "es una omisión", "meaning": "No aprovechaste un error del rival." },
+    "blunder": { "label": "Error grave", "verb": "es un error grave", "meaning": "Mucho peor: pierde material o la partida." }
   },
   "bot": {
     "max": "máx"

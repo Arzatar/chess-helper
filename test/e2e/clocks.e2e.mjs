@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { Chess } from 'chess.js';
 
-export default async ({ app, page, ok, sleep, text, visible, lang, tr, pattern, decimalSep }) => {
+export default async ({ app, page, ok, sleep, text, visible, lang, tr, pattern, decimalSep, clickImport }) => {
   // Reference game p0 with made-up 3+2 clocks; White runs out of time at the end
   const src = new Chess();
   src.loadPgn(await readFile(new URL('../fixtures/p0.pgn', import.meta.url), 'utf8'));
@@ -23,7 +23,7 @@ export default async ({ app, page, ok, sleep, text, visible, lang, tr, pattern, 
   await page.goto(app.base, { waitUntil: 'networkidle0' });
   await sleep(800);
   await page.select('#reviewDepth', '16');
-  await page.click('#btnImport');
+  await clickImport();
   await sleep(300);
   await page.evaluate(() => document.querySelector('#importTabs [data-src="pgn"]').click());
   await page.$eval('#pgnInput', (e, v) => { e.value = v; }, pgn);

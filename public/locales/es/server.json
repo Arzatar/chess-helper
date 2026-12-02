@@ -1,5 +1,5 @@
 {
-  "user-not-found": "Usuario no encontrado en {site}. Revisa cómo está escrito (sin @) y que elegiste el sitio correcto.",
+  "user-not-found": "No encontramos \"{user}\" en {site}. Revisa cómo está escrito (sin @) y que elegiste el sitio correcto.",
   "site-error": "{site} no responde en este momento. Inténtalo de nuevo en unos minutos.",
   "network": "No se pudo conectar con {site}. Revisa tu conexión a internet e inténtalo de nuevo.",
   "invalid-id": "Identificador de partida inválido.",

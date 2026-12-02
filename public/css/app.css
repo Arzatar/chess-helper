@@ -1032,3 +1032,41 @@ kbd {
 .solution-line { color: var(--text-2); }
 .practice-game { margin: var(--space-2) 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .history-item .h-practice { grid-column: 1 / -1; justify-self: start; margin-top: var(--space-1); }
+
+/* ---------- First run, empty states and one-time notices (Phase 6) ---------- */
+/* Empty state: a headline, one sentence and the button for the next step */
+.empty-state { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); }
+.empty-state h3, .empty-title { margin: 0; font: var(--text-body) var(--font-ui); font-weight: 600; color: var(--text); }
+.empty-state p { margin: 0; color: var(--text-2); line-height: 1.45; }
+.history-list .empty-state { padding: var(--space-3) var(--space-1); }
+.practice-box .empty-title { margin-bottom: var(--space-1); }
+.practice-task.is-empty { font: var(--text-body) var(--font-ui); color: var(--text-2); line-height: 1.45; margin-bottom: var(--space-2); }
+
+/* "Start here": while it is shown there is nothing to analyze or list yet */
+.start-here p { margin: 0 0 var(--space-3); color: var(--text-2); line-height: 1.45; }
+body.first-run #analysisCard, body.first-run .moves-card { display: none; }
+
+/* Heading of your own board ("Free analysis") */
+.players-card .free-info { margin: 0 0 var(--space-2); font: var(--text-body) var(--font-ui); font-weight: 600; }
+
+/* "What's new" after an update */
+.whats-new { padding: 0; }
+.whats-new .card-head h2 { flex: 1; margin: 0; display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); font: var(--text-body) var(--font-ui); font-weight: 600; }
+.whats-new .card-head h2::before { color: var(--accent-text); }
+.whats-new ul { margin: 0; padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-3) + var(--space-4)); display: grid; gap: var(--space-2); line-height: 1.45; }
+
+/* One-time tip: one line with "Got it" */
+.tip-line { --notice-icon: var(--icon-lightbulb); display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
+.tip-line #tipText { flex: 1; }
+.tip-line button { flex: none; }
+
+/* Category legend ("What does each category mean?") at the bottom of the full summary */
+.cls-legend { margin-top: var(--space-3); }
+.cls-legend summary { cursor: pointer; color: var(--text-2); }
+.cls-legend dl { margin: var(--space-2) 0 0; display: grid; gap: var(--space-2); }
+.cls-legend dl > div { display: grid; grid-template-columns: 9.5em 1fr; gap: var(--space-2); align-items: start; }
+.cls-legend dt { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+.cls-legend dd { margin: 0; color: var(--text-2); }
+
+/* Games found on chess.com or Lichess: how many, and "Import all (N)" */
+.found-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) 0 var(--space-2); color: var(--text-2); }

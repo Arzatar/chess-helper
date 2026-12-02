@@ -52,6 +52,7 @@ export function formatScore(score, decimals = 2) {
 const category = cls => ({
   get label() { return t(`chess.class.${cls}.label`); },
   get verb() { return t(`chess.class.${cls}.verb`); },
+  get meaning() { return t(`chess.class.${cls}.meaning`); }, // the legend's text (design.md §3.5)
 });
 export const CLASSES = {
   brilliant:  category('brilliant'),

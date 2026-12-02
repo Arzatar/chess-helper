@@ -16,15 +16,19 @@ const FIXTURES = new URL('../fixtures/', import.meta.url);
 export const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+export const PACKAGE_VERSION = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8')).version;
+
 /**
  * Starts the app server on a free port with an empty temporary data folder. With `language`, the
- * settings file is written before the page loads, so the app starts in that language (as a 1.11
- * install that already showed its one-time tips).
+ * settings file is written before the page loads, so the app starts in that language (as an
+ * install that already showed the board tip and this version's "What's new"). `settings` writes
+ * exactly that file instead, and `version` makes the server report another app version.
  */
-export async function startApp({ language = null } = {}) {
+export async function startApp({ language = null, settings = null, version = undefined } = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), 'chess-helper-e2e-'));
-  if (language) await writeFile(join(dataDir, 'settings.json'), JSON.stringify({ language, boardTipSeen: true }));
-  const srv = await startServer({ port: 0, dataDir, hash: 64, maxCpu: 0.25 });
+  const file = settings ?? (language ? { language, boardTipSeen: true, seenVersion: version ?? PACKAGE_VERSION } : null);
+  if (file) await writeFile(join(dataDir, 'settings.json'), JSON.stringify(file));
+  const srv = await startServer({ port: 0, dataDir, hash: 64, maxCpu: 0.25, version });
   return {
     base: srv.url,
     dataDir,
@@ -80,6 +84,8 @@ export function checker(suite) {
 }
 
 export const text = (page, sel) => page.$eval(sel, e => e.innerText.replace(/\s+/g, ' ').trim());
+/** Opens the Import dialog from where it is: "Start here" on a first run, the analysis card otherwise. */
+export const clickImport = async page => page.click((await visible(page, '#startHere')) ? '#btnStartImport' : '#btnImport');
 export const visible = (page, sel) => page.$eval(sel, e => !e.classList.contains('hidden') && getComputedStyle(e).display !== 'none').catch(() => false);
 
 // ---------------------------------------------------------------- Interface texts by language
