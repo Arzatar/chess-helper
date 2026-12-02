@@ -242,3 +242,14 @@ test('English explanations use "a" and "an" correctly and contain no Spanish', (
     assert.ok(!/\b(?:two|three|four|five|six|seven|eight) (?:pawn|knight|bishop|rook|queen)\b/.test(text), `${where}: "${text}"`);
   }
 });
+
+test('a mate that is still there but slower is described as such', () => {
+  // Black had mate in 4 and after the move still mates, in 9 more moves (10 counting this one)
+  const args = {
+    fenBefore: '6k1/8/8/8/3p4/6K1/8/r7 b - - 0 33', uci: 'd4d3', color: 'b', cls: 'miss',
+    before: { score: { mate: 4, win: 'b' }, best: 'a1f1', pv: ['a1f1'] },
+    after: { score: { mate: 9, win: 'b' }, pv: [] },
+  };
+  assert.equal(es(() => explainMove(args).bad), 'Sigues teniendo mate, pero uno más largo: en 10 jugadas en vez de 4.');
+  assert.equal(en(() => explainMove(args).bad), 'You still have mate, but a slower one: in 10 moves instead of 4.');
+});

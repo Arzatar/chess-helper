@@ -1,18 +1,70 @@
 {
   "piece": {
-    "the": { "p": "the pawn", "n": "the knight", "b": "the bishop", "r": "the rook", "q": "the queen", "k": "the king" },
-    "a": { "p": "a pawn", "n": "a knight", "b": "a bishop", "r": "a rook", "q": "the queen", "k": "the king" },
-    "up": { "p": "a pawn", "n": "a knight", "b": "a bishop", "r": "a rook", "q": "a queen" },
-    "many": { "p": "{count} pawns", "n": "{count} knights", "b": "{count} bishops", "r": "{count} rooks", "q": "{count} queens" },
-    "it": { "p": "it", "n": "it", "b": "it", "r": "it", "q": "it" },
-    "threatened": { "p": "threatened", "n": "threatened", "b": "threatened", "r": "threatened", "q": "threatened" },
+    "the": {
+      "p": "the pawn",
+      "n": "the knight",
+      "b": "the bishop",
+      "r": "the rook",
+      "q": "the queen",
+      "k": "the king"
+    },
+    "a": {
+      "p": "a pawn",
+      "n": "a knight",
+      "b": "a bishop",
+      "r": "a rook",
+      "q": "the queen",
+      "k": "the king"
+    },
+    "up": {
+      "p": "a pawn",
+      "n": "a knight",
+      "b": "a bishop",
+      "r": "a rook",
+      "q": "a queen"
+    },
+    "many": {
+      "p": "{count} pawns",
+      "n": "{count} knights",
+      "b": "{count} bishops",
+      "r": "{count} rooks",
+      "q": "{count} queens"
+    },
+    "it": {
+      "p": "it",
+      "n": "it",
+      "b": "it",
+      "r": "it",
+      "q": "it"
+    },
+    "threatened": {
+      "p": "threatened",
+      "n": "threatened",
+      "b": "threatened",
+      "r": "threatened",
+      "q": "threatened"
+    },
     "on": "{piece} on {square}"
   },
-  "number": { "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight" },
+  "number": {
+    "2": "two",
+    "3": "three",
+    "4": "four",
+    "5": "five",
+    "6": "six",
+    "7": "seven",
+    "8": "eight"
+  },
   "list": "{rest} and {last}",
   "trade": "{plus} for {minus}",
-  "king": { "w": "White's king", "b": "Black's king" },
-  "eval": { "mateFor": "mate for you", "mateAgainst": "mate against you" },
+  "king": {
+    "w": "White's king",
+    "b": "Black's king"
+  },
+  "eval": {
+    "mateFor": "mate for you",
+    "mateAgainst": "mate against you"
+  },
   "bad": {
     "stalemate": "You stalemate {king}: it is not in check but has no legal moves, so the game ends in a draw{winning}. Before moving, check that your opponent's king still has a free square.",
     "insufficient": "After this move neither side has enough pieces to give mate: the game ends in a draw{winning}.",
@@ -27,7 +79,8 @@
     "loss": "You lose {material}: {line}.",
     "lossLater": "A few moves later you lose {material}: {line}.",
     "missed": "You don't take advantage of your opponent's mistake: your position goes from {from} to {to}.",
-    "worse": "You don't lose material right away, but your position gets worse: from {from} to {to}."
+    "worse": "You don't lose material right away, but your position gets worse: from {from} to {to}.",
+    "slowerMate": "You still have mate, but a slower one: in {after} moves instead of {before}."
   },
   "cause": {
     "capturable": "You put {piece} where {attacker} can capture {it}",

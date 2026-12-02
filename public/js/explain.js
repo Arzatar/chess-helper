@@ -193,6 +193,10 @@ function whyBad({ fenBefore, uci, color, cls, before, after }) {
   if (mates(before.score, color) && !mates(after.score, color)) {
     return tx('bad.missesMate', { n: mateIn(before.score) });
   }
+  // Still mating, but slower (the mate after the move is counted from the opponent's turn: + this move)
+  if (mates(before.score, color) && mates(after.score, color)) {
+    return tx('bad.slowerMate', { before: mateIn(before.score), after: mateIn(after.score) + 1 });
+  }
 
   // An opponent's promotion does not show up as a lost piece (the opponent gains a queen): it is said apart
   const promotion = res => {
