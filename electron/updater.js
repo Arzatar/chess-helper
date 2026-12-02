@@ -1,15 +1,18 @@
-// Automatic updates with electron-updater from GitHub Releases, like Discord: it checks on start
-// and every hour and downloads in the background by itself. When ready, the interface shows a green
+// Automatic updates with electron-updater from GitHub Releases, like Discord: it checks on start,
+// every hour, and when the user comes back to the window or the PC wakes up (at most once every
+// 15 minutes), and downloads in the background by itself. When ready, the interface shows a green
 // arrow next to the window buttons to install it at once; if it is not clicked, it installs silently
 // when the app closes (no windows), so the next start is already up to date. A restart is never
 // forced and no dialogs ask anything (standard: ../guia-diseno-apps, rule 7).
-import { app, ipcMain } from 'electron';
+import { app, ipcMain, powerMonitor } from 'electron';
 import { log } from './logger.js';
 
 let autoUpdater = null;
 let getWindow = () => null;
 // State the interface sees: idle | checking | downloading | ready | none | error
 let status = { state: 'idle', version: null, percent: 0 };
+let lastCheck = 0; // when it last asked GitHub (ms)
+const MIN_GAP = 15 * 60 * 1000; // automatic checks on focus or wake-up wait at least this long
 
 function setStatus(changes) {
   status = { ...status, ...changes };
@@ -55,11 +58,22 @@ export async function initUpdater(windowGetter) {
   // A little after opening, so it does not compete with the start; and every hour while open
   setTimeout(() => checkForUpdates(), 5_000);
   setInterval(() => checkForUpdates(), 60 * 60 * 1000);
+  // Also when the user comes back to the window or the PC wakes up from sleep (the hourly timer
+  // does not run while asleep), so a version published meanwhile is found soon
+  const ifDue = reason => {
+    if (Date.now() - lastCheck < MIN_GAP) return;
+    log(`[updater] checking (${reason})`);
+    checkForUpdates();
+  };
+  app.on('browser-window-focus', () => ifDue('window focused'));
+  powerMonitor.on('resume', () => ifDue('woke up'));
+  powerMonitor.on('unlock-screen', () => ifDue('screen unlocked'));
 }
 
 /** Checks now. Returns the state when done (to answer the user if they asked). */
 export async function checkForUpdates() {
   if (!autoUpdater || status.state === 'ready' || status.state === 'downloading') return status;
+  lastCheck = Date.now();
   try {
     await autoUpdater.checkForUpdates();
   } catch (err) {

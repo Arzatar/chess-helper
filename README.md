@@ -16,7 +16,7 @@ The app is in **English** by default. To switch to **Spanish** (Español), open 
 
 ### Updates
 
-The app **updates itself**, like Discord. When it opens (and every hour while it stays open) it looks for a new version and downloads it in the background: usually a small download, because only what changed is fetched. When it is ready, a **green arrow** appears at the top right, next to the minimize and close buttons. Clicking it closes the app, updates it and opens it again. If you do not click it, the update installs silently when you close the app, and the next time you open it, it is up to date. It never forces a restart or interrupts you with questions. You can also check by hand in **? → Check for updates** (next to the app name).
+The app **updates itself**, like Discord. When it opens, every hour while it stays open, and when you come back to the window or the PC wakes up (at most once every 15 minutes), it looks for a new version and downloads it in the background: usually a small download, because only what changed is fetched. When it is ready, a **green arrow** appears at the top right, next to the minimize and close buttons. Clicking it closes the app, updates it and opens it again. If you do not click it, the update installs silently when you close the app, and the next time you open it, it is up to date. It never forces a restart or interrupts you with questions. You can also check by hand at any moment in **Help → Check for updates** (next to the app name).
 
 ## What it does
 
