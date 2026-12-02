@@ -5,7 +5,7 @@
 import { Chess } from 'chess.js';
 
 export const START_FEN = new Chess().fen();
-export const VERSION = 1;
+export const VERSION = 2; // 2: result reasons are codes (1: Spanish text); version 1 files are still read
 export const HUMAN = Object.freeze({ type: 'human' });
 export const botSide = bot => ({ type: 'bot', bot: { name: bot.name, elo: bot.elo, avatar: bot.avatar } });
 
@@ -121,7 +121,32 @@ export function setSide(game, color, side, now = Date.now()) {
 }
 
 /** result: '1-0' | '0-1' | '1/2-1/2' | null; reason: texto para mostrar ("Jaque mate", "Te rendiste"...). */
-export const setResult = (game, result, reason = '', now = Date.now()) => touch(game, { result: result ? { result, reason } : null }, now);
+export const setResult = (game, result, reason = null, now = Date.now()) => touch(game, { result: result ? { result, reason } : null }, now);
+
+/** Why a game ended, stored as a code that each UI language translates. */
+export const END_REASONS = ['checkmate', 'resigned', 'stalemate', 'insufficient-material', 'repetition', 'fifty-moves', 'timeout', 'agreement', 'draw'];
+
+/** End reason of a finished position (chess.js instance), or null if the game goes on. */
+export function endReason(chess) {
+  if (chess.isCheckmate()) return 'checkmate';
+  if (chess.isStalemate()) return 'stalemate';
+  if (chess.isInsufficientMaterial()) return 'insufficient-material';
+  if (chess.isThreefoldRepetition()) return 'repetition';
+  if (chess.isDrawByFiftyMoves?.()) return 'fifty-moves';
+  if (chess.isDraw()) return 'draw';
+  return null;
+}
+
+// Version 1 stored the reason as Spanish text; known texts become codes (unknown ones are kept)
+const LEGACY_REASONS = {
+  'Jaque mate': 'checkmate',
+  'Te rendiste': 'resigned',
+  'Tablas por rey ahogado': 'stalemate',
+  'Tablas por material insuficiente': 'insufficient-material',
+  'Tablas por triple repetición': 'repetition',
+  'Tablas': 'draw',
+};
+export const legacyReason = reason => (typeof reason === 'string' && LEGACY_REASONS[reason.split(' — ')[0]]) || reason || null;
 export const setTitle = (game, title, now = Date.now()) => touch(game, { title: title?.trim() || null }, now);
 
 // ------------------------------------------------------------------ Análisis guardado por posición
@@ -237,11 +262,13 @@ export function withSummary(game, { accuracy = null, opening = null } = {}) {
 /** Lee una partida guardada, comprobando que esté completa y que sus jugadas sean legales. */
 export function parseGame(data) {
   if (!data || typeof data !== 'object') throw new Error('Partida vacía');
-  if (data.version !== VERSION) throw new Error(`Versión de partida desconocida: ${data.version}`);
+  if (data.version !== VERSION && data.version !== 1) throw new Error(`Versión de partida desconocida: ${data.version}`);
   if (typeof data.id !== 'string' || !data.id) throw new Error('Partida sin id');
   if (!Array.isArray(data.moves)) throw new Error('Partida sin jugadas');
   const game = {
     ...data,
+    version: VERSION,
+    result: data.result ? { ...data.result, reason: legacyReason(data.result.reason) } : null,
     headers: data.headers || {},
     sideChanges: data.sideChanges || [],
     analysis: { positions: data.analysis?.positions || {} },

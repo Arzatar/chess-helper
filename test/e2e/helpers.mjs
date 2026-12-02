@@ -21,7 +21,7 @@ export async function startApp() {
   return {
     base: srv.url,
     dataDir,
-    history: createHistory(join(dataDir, 'partidas')),
+    history: createHistory(join(dataDir, 'games')),
     async stop() {
       srv.stop();
       await sleep(300);

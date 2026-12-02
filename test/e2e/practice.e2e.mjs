@@ -77,7 +77,7 @@ export default async ({ app, page, ok, sleep, seed, text }) => {
   ok(ex2 && ex2.id !== ex.id, 'next shows another exercise');
   ok(await solve(ex2), 'solved at the first try');
   await sleep(800);
-  const progress = (await (await fetch(`${app.base}/api/practica`)).json()).exercises;
+  const progress = (await (await fetch(`${app.base}/api/practice`)).json()).exercises;
   ok(progress[ex.id]?.streak === 0 && progress[ex2.id]?.streak === 1, 'the progress is saved');
   await page.click('#btnPracticeNext'); await sleep(500);
   ok((await current())?.id === ex.id, 'the failed exercise comes back first');

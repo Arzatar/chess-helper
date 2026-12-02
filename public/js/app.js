@@ -8,7 +8,7 @@ import { explainMove } from './explain.js';
 import {
   createGame, addMove, undoMoves, setSide, setResult, setTitle, replay, fenAt, canOverwrite,
   recordAnalysis, pendingAnalysis, analysisResults, isFullyAnalyzed, withSummary, parseGame,
-  defaultTitle, sideName, importKey, playedDate, botSide, HUMAN, START_FEN, gameClocks,
+  defaultTitle, sideName, importKey, playedDate, endReason, botSide, HUMAN, START_FEN, gameClocks,
 } from './game.js';
 import { splitPgn, gameFromPgn, ownerOf, colorOf } from './import.js';
 import { exercisesFrom, dedupe, judge, KINDS, recordAttempt, countStatus, inGroup, pickNext } from './practice.js';
@@ -101,12 +101,17 @@ function terminalScore(c) {
   return null;
 }
 
+// How a game ended, from the stored code (game.js END_REASONS); unknown old texts are shown as they are
+const REASON_TEXT = {
+  checkmate: 'Jaque mate', resigned: 'Te rendiste', stalemate: 'Tablas por rey ahogado',
+  'insufficient-material': 'Tablas por material insuficiente', repetition: 'Tablas por triple repetición',
+  'fifty-moves': 'Tablas por la regla de las 50 jugadas', timeout: 'Sin tiempo', agreement: 'Tablas de mutuo acuerdo', draw: 'Tablas',
+};
+const reasonText = code => REASON_TEXT[code] || code || '';
+
 function gameOverText(c) {
-  if (c.isCheckmate()) return `Jaque mate — ganan las ${c.turn() === 'w' ? 'negras' : 'blancas'}`;
-  if (c.isStalemate()) return 'Tablas por rey ahogado';
-  if (c.isInsufficientMaterial()) return 'Tablas por material insuficiente';
-  if (c.isThreefoldRepetition()) return 'Tablas por triple repetición';
-  return 'Tablas';
+  const code = endReason(c);
+  return code === 'checkmate' ? `Jaque mate — ganan las ${c.turn() === 'w' ? 'negras' : 'blancas'}` : reasonText(code);
 }
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -320,7 +325,7 @@ function afterGameChange() {
   const c = new Chess(fen);
   if (c.isGameOver() && !S.game.result) {
     const result = c.isCheckmate() ? (c.turn() === 'w' ? '0-1' : '1-0') : '1/2-1/2';
-    S.game = setResult(S.game, result, c.isCheckmate() ? 'Jaque mate' : gameOverText(c));
+    S.game = setResult(S.game, result, endReason(c));
   }
   recomputeAnalysis();
   scheduleSave();
@@ -384,7 +389,7 @@ function resign() {
   if (!human || !hasBot() || S.game.result) return;
   S.bot.token++;
   S.bot.thinking = false;
-  S.game = setResult(S.game, human === 'w' ? '0-1' : '1-0', 'Te rendiste');
+  S.game = setResult(S.game, human === 'w' ? '0-1' : '1-0', 'resigned');
   afterGameChange();
 }
 
@@ -443,7 +448,7 @@ function renderPlayers() {
   const turn = c.turn();
   const r = S.game.result;
   st.classList.toggle('thinking', S.bot.thinking);
-  st.textContent = r ? `${r.reason ? `${r.reason} · ` : ''}${r.result === '1/2-1/2' ? 'Tablas' : r.result === '1-0' ? 'Ganan las blancas' : 'Ganan las negras'}`
+  st.textContent = r ? `${r.reason ? `${reasonText(r.reason)} · ` : ''}${r.result === '1/2-1/2' ? 'Tablas' : r.result === '1-0' ? 'Ganan las blancas' : 'Ganan las negras'}`
     : S.bot.thinking ? `${sideOf(turn).bot.name} está pensando`
     : S.variation ? 'Explorando una variante — "Volver a la partida" para seguir'
     : !atEnd() ? 'Viendo una jugada anterior — ve al final (⏭) para seguir'
@@ -972,7 +977,7 @@ async function saveNow() {
   const full = isFullyAnalyzed(g) && S.analysis;
   const record = withSummary(g, { accuracy: full ? S.analysis.accuracy : null, opening: S.analysis?.opening ?? null });
   try {
-    const r = await fetch(`/api/partidas/${g.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) });
+    const r = await fetch(`/api/games/${g.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) });
     if (!r.ok) throw new Error((await r.json()).error || r.status);
     if (S.history.open) refreshHistory();
   } catch (err) {
@@ -982,7 +987,7 @@ async function saveNow() {
 
 async function fetchHistory() {
   try {
-    const r = await fetch('/api/partidas');
+    const r = await fetch('/api/games');
     S.history.list = r.ok ? await r.json() : [];
   } catch {
     S.history.list = [];
@@ -997,7 +1002,7 @@ async function refreshHistory() {
 
 async function openSaved(id, { orientation = null } = {}) {
   try {
-    const r = await fetch(`/api/partidas/${id}`);
+    const r = await fetch(`/api/games/${id}`);
     if (!r.ok) throw new Error('no se encontró');
     const game = parseGame(await r.json());
     setGame(game, { ply: game.source === 'import' ? 0 : game.moves.length, orientation });
@@ -1010,7 +1015,7 @@ async function openSaved(id, { orientation = null } = {}) {
 async function deleteSaved(id) {
   const entry = S.history.list.find(e => e.id === id);
   if (!confirm(`¿Borrar "${entry?.title || 'esta partida'}" del historial?`)) return;
-  await fetch(`/api/partidas/${id}`, { method: 'DELETE' });
+  await fetch(`/api/games/${id}`, { method: 'DELETE' });
   if (id === S.game.id) S.game = { ...S.game, id: createGame().id }; // la que está abierta queda como nueva
   refreshHistory();
 }
@@ -1028,12 +1033,12 @@ function renameCurrent(text) {
 async function renameSaved(id, text) {
   if (id === S.game.id) return renameCurrent(text);
   try {
-    const r = await fetch(`/api/partidas/${id}`);
+    const r = await fetch(`/api/games/${id}`);
     if (!r.ok) throw new Error('no se encontró');
     const data = await r.json();
     const game = setTitle(parseGame(data), text.trim() === defaultTitle(parseGame(data)) ? '' : text);
     const record = withSummary(game, { accuracy: data.summary?.accuracy, opening: data.summary?.opening });
-    const w = await fetch(`/api/partidas/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) });
+    const w = await fetch(`/api/games/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) });
     if (!w.ok) throw new Error(w.status);
   } catch (err) {
     showError(`No se pudo cambiar el nombre (${err.message}).`);
@@ -1309,7 +1314,7 @@ async function loadExercises() {
   P.loading = true;
   renderPractice();
   if (!P.progress) {
-    try { P.progress = (await (await fetch('/api/practica')).json()).exercises || {}; } catch { P.progress = {}; }
+    try { P.progress = (await (await fetch('/api/practice')).json()).exercises || {}; } catch { P.progress = {}; }
   }
   const all = [];
   for (const e of (await fetchHistory()).filter(x => x.accuracy)) {
@@ -1318,7 +1323,7 @@ async function loadExercises() {
     if (!list) {
       list = [];
       try {
-        const game = parseGame(await (await fetch(`/api/partidas/${e.id}`)).json());
+        const game = parseGame(await (await fetch(`/api/games/${e.id}`)).json());
         const colors = myColors(game);
         const results = analysisResults(game);
         if (colors.length && results.every(Boolean)) {
@@ -1526,7 +1531,7 @@ function saveAttempt(id, firstTry) {
   P.progress = recordAttempt(P.progress || {}, id, firstTry);
   clearTimeout(practiceSaveTimer);
   practiceSaveTimer = setTimeout(() => {
-    fetch('/api/practica', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ exercises: P.progress }) })
+    fetch('/api/practice', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ exercises: P.progress }) })
       .then(r => { if (!r.ok) throw new Error(r.status); })
       .catch(err => showError(`No se pudo guardar tu progreso en Practicar (${err.message}).`));
   }, 300);
@@ -1581,7 +1586,7 @@ function renderPractice() {
 }
 
 // ---------------------------------------------------------------- Importar y analizar muchas partidas
-const putGame = record => fetch(`/api/partidas/${record.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) })
+const putGame = record => fetch(`/api/games/${record.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) })
   .then(async r => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); });
 
 // Partidas del historial que conviene analizar: importadas o terminadas, sin análisis completo
@@ -1656,7 +1661,7 @@ async function analyzeAll(ids) {
 }
 
 async function analyzeSaved(id, batch) {
-  const r = await fetch(`/api/partidas/${id}`);
+  const r = await fetch(`/api/games/${id}`);
   if (!r.ok) return; // la borraron mientras tanto
   let game = parseGame(await r.json());
   const pending = pendingAnalysis(game, batch.depth);
@@ -1993,7 +1998,7 @@ window.addEventListener('resize', () => renderGraph());
 window.addEventListener('beforeunload', () => {
   if (!saveTimer || !worthSaving(S.game)) return;
   const record = withSummary(S.game, { accuracy: isFullyAnalyzed(S.game) && S.analysis ? S.analysis.accuracy : null, opening: S.analysis?.opening ?? null });
-  fetch(`/api/partidas/${S.game.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record), keepalive: true });
+  fetch(`/api/games/${S.game.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record), keepalive: true });
 });
 
 // Estado del motor y de los recursos del PC

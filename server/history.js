@@ -139,3 +139,31 @@ export function jsonFileRouter(file) {
   });
   return router;
 }
+
+/**
+ * Data folder layout migration (1.9.0): the games folder was `partidas` and the practice progress
+ * file `practica.json`; they become `games` and `practice.json`. Renames once if the new name
+ * doesn't exist yet; if the rename fails (or both exist), keeps using what is there.
+ * Returns the paths to use: { gamesDir, practiceFile }.
+ */
+export async function migrateDataDir(dataDir, { log = () => {}, rename: doRename = rename } = {}) {
+  const exists = async p => { try { await readdir(p); return true; } catch (err) { return err.code === 'ENOTDIR'; } };
+  const fileExists = p => readFile(p).then(() => true, () => false);
+  const move = async (from, to, isDir) => {
+    const hasNew = isDir ? await exists(to) : await fileExists(to);
+    const hasOld = isDir ? await exists(from) : await fileExists(from);
+    if (hasNew || !hasOld) return to; // already migrated, or a fresh install
+    try {
+      await doRename(from, to);
+      log(`[data] renamed ${from} -> ${to}`);
+      return to;
+    } catch (err) {
+      log(`[data] could not rename ${from} -> ${to} (${err.code || err.message}); still using the old name`);
+      return from;
+    }
+  };
+  return {
+    gamesDir: await move(join(dataDir, 'partidas'), join(dataDir, 'games'), true),
+    practiceFile: await move(join(dataDir, 'practica.json'), join(dataDir, 'practice.json'), false),
+  };
+}

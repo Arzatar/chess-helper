@@ -99,9 +99,9 @@ test('flujo completo: cambio de bot y análisis repetidos sin duplicar la partid
 test('API REST: listar, leer, guardar y borrar', async () => {
   const { history, cleanup } = await tempHistory();
   const app = express();
-  app.use('/api/partidas', historyRouter(history));
+  app.use('/api/games', historyRouter(history));
   const server = app.listen(0);
-  const base = `http://127.0.0.1:${server.address().port}/api/partidas`;
+  const base = `http://127.0.0.1:${server.address().port}/api/games`;
   try {
     const g = saved(addMove(createGame(), 'e2e4'));
     const put = await fetch(`${base}/${g.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(g) });
