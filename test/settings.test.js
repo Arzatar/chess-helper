@@ -11,7 +11,7 @@ import {
 } from '../public/js/settings.js';
 import { settingsRouter, readSettingsSync } from '../server/settings.js';
 
-test('defaults: dark theme, blue board, normal analysis, 75% of the processor', () => {
+test('defaults: dark theme, blue board, normal analysis, 75% of the processor, sounds on, letters', () => {
   const s = resolve({});
   assert.equal(s.theme, 'dark');
   assert.equal(s.board, 'blue');
@@ -22,6 +22,8 @@ test('defaults: dark theme, blue board, normal analysis, 75% of the processor', 
   assert.equal(s.maxCpu, 0.75);
   assert.equal(s.reduceMotion, 'system');
   assert.equal(s.singleKeys, true);
+  assert.equal(s.sounds, true);
+  assert.equal(s.notation, 'letters');
   assert.equal(s.lastView, 'game');
   for (const [key, o] of Object.entries(OPTIONS)) assert.ok(o.values.includes(o.default), `${key}: the default is allowed`);
 });

@@ -2,6 +2,12 @@
   "title": "Novedades de la versión {version}",
   "close": "Cerrar las novedades",
   "notes": {
+    "1.15.0": [
+      "Sonidos: un sonido corto cuando una pieza se mueve, captura o da jaque mientras juegas, practicas o reintentas un error. Puedes apagarlos en Ajustes › General.",
+      "Figuras: en Ajustes › Tablero › Notación de jugadas puedes ver las piezas dibujadas (♘f3) en lugar de letras.",
+      "«Amenaza» (o la tecla X), debajo del tablero, muestra con una flecha roja lo que jugaría tu rival si le tocara mover.",
+      "Puedes jugar escribiendo tu jugada debajo del tablero (Cf3, e4, O-O), y «Describir la posición» lee las piezas de cada bando."
+    ],
     "1.14.0": [
       "Al terminar una partida contra un bot (te rindas, ganes o pierdas), «Jugar otra vez» empieza otra contra el mismo bot, y «Otro bot u otra posición» te lleva a la pestaña Jugar.",
       "Importar todas: después de buscar tus partidas de chess.com o Lichess, un botón las guarda todas en tu historial.",

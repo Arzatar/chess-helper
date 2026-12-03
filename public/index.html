@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/vendor/chessground/assets/chessground.cburnett.css">
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/figurines.css">
   <script>
     // Theme and board color before the first paint, so the window never flashes the wrong colors.
     // app.js keeps this copy of the saved settings up to date (the settings live on the server).
@@ -79,7 +80,7 @@
           <span class="evalbar-label" id="evalLabel"></span>
         </div>
         <div class="board-wrap">
-          <div id="board"></div>
+          <div id="board" role="img" aria-label="Board"></div>
           <div id="promo" class="promo hidden"></div>
         </div>
       </div>
@@ -90,9 +91,15 @@
         <button id="btnNext" data-i18n-title="app.board.next" data-i18n-aria-label="app.board.nextLabel" title="Next (→)" aria-label="Next move" data-icon="chevron-right"></button>
         <button id="btnLast" data-i18n-title="app.board.last" data-i18n-aria-label="app.board.lastLabel" title="End (↓)" aria-label="Go to the end" data-icon="chevron-last"></button>
         <button id="btnFlip" data-i18n-title="app.board.flip" data-i18n-aria-label="app.board.flipLabel" title="Flip board (F)" aria-label="Flip the board" data-icon="arrow-up-down"></button>
+        <button id="btnThreat" class="threat-btn" aria-pressed="false" data-icon="crosshair" title="What your opponent would play if it were their turn (X)"><span class="btn-label" id="btnThreatLabel">Threat</span></button>
+        <label class="sr-only" for="typeMove" data-i18n="app.board.typeLabel">Type your move</label>
+        <input id="typeMove" class="type-move" type="text" autocomplete="off" spellcheck="false" aria-describedby="boardMessage" data-i18n-placeholder="app.board.typePlaceholder" placeholder="Your move: Nf3, e4, O-O">
+        <button id="btnDescribe" class="describe-btn" data-icon="list" data-i18n-title="app.board.describeTip" title="Describe the position: lists the pieces of each side, square by square"><span class="btn-label" data-i18n="app.board.describe">Describe</span></button>
         <button id="btnEditStart" class="editor-only" data-icon="chess-pawn" data-i18n="app.editor.startPos" data-i18n-title="app.editor.startPosTip" title="The pieces as at the start of a normal game">Starting position</button>
         <button id="btnEditClear" class="editor-only" data-icon="eraser" data-i18n="app.editor.clear" data-i18n-title="app.editor.clearTip" title="Leaves only the two kings">Clear board</button>
       </div>
+      <p class="board-message" id="boardMessage" aria-live="polite"></p>
+      <div class="sr-only" id="boardAnnounce" aria-live="polite"></div>
     </section>
 
     <!-- ===== Practice: exercises from your mistakes ===== -->
@@ -374,6 +381,11 @@
             <p class="hint" data-i18n="app.settings.themeHint">The colors of the whole app. "Follow Windows" changes them when Windows switches between light and dark.</p>
             <button type="button" class="tertiary small setting-reset" data-reset="theme" data-icon="rotate-ccw" data-i18n="app.settings.reset">Reset</button>
           </fieldset>
+          <div class="setting" data-setting="sounds">
+            <label class="switch-row"><span class="switch"><input type="checkbox" name="sounds"><span></span></span><span class="setting-label" data-i18n="app.settings.sounds">Sounds</span></label>
+            <p class="hint" data-i18n="app.settings.soundsHint">A short sound when a piece moves, captures or gives check while you play, practice or retry a mistake. Never while you step through a game.</p>
+            <button type="button" class="tertiary small setting-reset" data-reset="sounds" data-icon="rotate-ccw" data-i18n="app.settings.reset">Reset</button>
+          </div>
         </section>
 
         <section class="settings-group" data-cat="board">
@@ -397,6 +409,16 @@
             <p class="hint" data-i18n="app.settings.animationHint">The pieces slide to their square. Always off when "Reduce motion" is on.</p>
             <button type="button" class="tertiary small setting-reset" data-reset="animation" data-icon="rotate-ccw" data-i18n="app.settings.reset">Reset</button>
           </div>
+          <fieldset class="setting" data-setting="notation">
+            <legend data-i18n="app.settings.notation">Move notation</legend>
+            <div class="setting-options">
+              <label><input type="radio" name="notation" value="letters"> <span data-i18n="app.settings.notationLetters">Letters</span></label>
+              <label><input type="radio" name="notation" value="figurines"> <span data-i18n="app.settings.notationFigurines">Figurines</span></label>
+            </div>
+            <p class="notation-example"><span data-i18n="app.settings.notationExample">Example:</span> <span class="san" id="notationExample"></span></p>
+            <p class="hint" data-i18n="app.settings.notationHint">How pieces are written in the move list, engine lines, comments and Practice. Letters follow the language of the interface. PGN files always use English letters.</p>
+            <button type="button" class="tertiary small setting-reset" data-reset="notation" data-icon="rotate-ccw" data-i18n="app.settings.reset">Reset</button>
+          </fieldset>
         </section>
 
         <section class="settings-group" data-cat="analysis">

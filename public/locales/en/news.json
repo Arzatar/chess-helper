@@ -2,6 +2,12 @@
   "title": "What's new in version {version}",
   "close": "Close what's new",
   "notes": {
+    "1.15.0": [
+      "Sounds: a short sound when a piece moves, captures or gives check while you play, practice or retry a mistake. You can turn them off in Settings › General.",
+      "Figurines: in Settings › Board › Move notation you can see the pieces drawn (♘f3) instead of letters.",
+      "\"Threat\" (or the X key), under the board, shows with a red arrow what your opponent would play if it were their turn.",
+      "You can play by typing your move under the board (Nf3, e4, O-O), and \"Describe the position\" reads out the pieces of each side."
+    ],
     "1.14.0": [
       "After a game against a bot (whether you resign, win or lose), \"Play again\" starts another one against the same bot, and \"Another bot or position\" takes you to the Play tab.",
       "Import all: after searching your games on chess.com or Lichess, one button saves all of them in your history.",

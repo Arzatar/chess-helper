@@ -232,7 +232,7 @@ Blue is equal to or better than brown for every arrow that carries meaning. The 
 | Length and volume | Short (300 ms or less) and soft, below the system volume. A new sound cuts the previous one; they never pile up. |
 | Switch | Settings › General › Sounds, **on by default**. Applies instantly. |
 | Visual equivalent | Always: the piece moves, the capture removes a piece, check shows the red glow and the word "Check" (§9). Nothing is communicated only by sound. |
-| Files | Bundled with the app (no download), in a free license compatible with GPL-3.0; the source and license are noted in the README. |
+| Files | Bundled with the app (no download), in a free license compatible with GPL-3.0; the source and license are noted in the README. They are synthesized by `scripts/make-sounds.mjs` (a soft wooden tock, two knocks, a two-note chime), so they are part of the project under GPL-3.0. |
 
 There are no sounds for right or wrong answers, game end or celebrations. These could be added later with the same switch.
 
@@ -556,19 +556,19 @@ Shortcuts appear in each button's tooltip ("Flip board (F)") and in a shortcut s
 |---|---|---|---|
 | ← / → | Previous / next move | Exists | Lichess and chess.com |
 | ↑ / ↓ | Go to start / end | Exists | Keeps what users learned (in Lichess ↑↓ switch variations) |
-| Home / End | Go to start / end | New | Lichess |
+| Home / End | Go to start / end | Exists | Lichess |
 | Wheel over the board | Previous / next move | Exists | |
 | F | Flip the board | Exists | Lichess |
 | H | Open or close the history | Exists | Without `preventDefault` it currently types an "h" in the search box [A7.3] |
-| Ctrl+F | Search the history | New | Guide |
-| Ctrl+Z | Undo the last move in your games, or undo the last deletion while its notice is shown | New | Guide |
-| L | Turn the engine on or off | New | Lichess; disabled while searching in the review and in Practice |
-| X | Show the opponent's threat | New | Lichess; optional aid |
-| Enter | Next (review and Practice, when the button is active) | New | Requested by Lichess users [lichess §1] |
+| Ctrl+F | Search the history | Exists | Guide |
+| Ctrl+Z | Undo the last move in your games, or undo the last deletion while its notice is shown | Exists | Guide |
+| L | Turn the engine on or off | Exists | Lichess; disabled while searching in the review and in Practice |
+| X | Show the opponent's threat | Exists | Lichess; optional aid |
+| Enter | Next (review and Practice, when the button is active) | Exists | Requested by Lichess users [lichess §1] |
 | Esc | Close the panel, dialog or menu; leave the variation; drop the editor brush | Partial | |
-| Ctrl+O | Import from a PGN file | New | Desktop convention |
-| Ctrl+, | Settings | New | Desktop convention |
-| ? or Ctrl+/ | Shortcut sheet | New | Lichess (?), Discord (Ctrl+/). Detected by the typed character, so it works on Spanish keyboards too; also in the Help menu |
+| Ctrl+O | Import from a PGN file | Exists | Desktop convention |
+| Ctrl+, | Settings | Exists | Desktop convention |
+| ? or Ctrl+/ | Shortcut sheet | Exists | Lichess (?), Discord (Ctrl+/). Detected by the typed character, so it works on Spanish keyboards too; also in the Help menu |
 | Ctrl+= / Ctrl+− / Ctrl+0 | Zoom | Exists | Guide |
 
 **The space bar does not play the engine's move**, unlike Lichess: in an app for learning, revealing the solution with a key that is easy to hit by accident goes against principle 1.
@@ -579,9 +579,9 @@ The single-letter shortcuts (F, H, L, X) can be turned off in Settings › Acces
 
 The general part (contrast, focus, targets, reduce motion, screen reader) is in the guide (rule 9). This is what is specific to the board:
 
-- **Moving with the keyboard:** a "Type your move" field below the board that accepts English and Spanish letters ("Nf3", "Cf3", "e4", "O-O") in either interface language, and says inline when the move is not legal [conv §5; lichess §5]. It is the keyboard alternative to dragging and clicking. The letter R means rook in English and king (rey) in Spanish: the interface language is tried first, and the field always shows the move in words before it is played ("Knight from g1 to f3"), so the user can see what will happen.
+- **Moving with the keyboard:** a "Your move" field below the board (in the board controls row, with "Threat" and "Describe"; one message line under the row is shared by the three) that accepts English and Spanish letters ("Nf3", "Cf3", "e4", "O-O") in either interface language, and says inline when the move is not legal [conv §5; lichess §5]. It is the keyboard alternative to dragging and clicking. The letter R means rook in English and king (rey) in Spanish: the interface language is tried first, and the field always shows the move in words before it is played ("Knight from g1 to f3"), so the user can see what will happen.
 - **Announcing what happens** in a discreet `aria-live` region, in the interface language: each move in words ("Black: knight from c6 to e5, check"), the turn, the exercise answer ("Correct") and the end of the game [lichess §5].
-- **Board name:** "Board. White to move." and a "Describe the position" button that reads the pieces by side. It is the cheap version of Lichess's blind mode; replicating it fully is out of scope [lichess §5].
+- **Board name:** "Board. White to move." and a "Describe" button ("Describe the position" in its tooltip) that reads the pieces by side. It is the cheap version of Lichess's blind mode; replicating it fully is out of scope [lichess §5].
 - **Navigable move list:** each move is a button and the arrow keys move within the list (a single tab stop) [A2.7-2].
 - **Never color alone:** check with text, categories with a symbol, results with a word, the clock with seconds, sounds with a visual equivalent.
 - **Targets:** editor palette 44×44, board navigation at least 32 px, engine-line moves at least 24 px tall [A13].

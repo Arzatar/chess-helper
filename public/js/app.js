@@ -7,7 +7,9 @@ import { icon, kingIcon, installIcons } from './ui-icons.js';
 import { formatNumber, formatEval, formatEvalFor, evalLevel, evalLevelText, advantageWords } from './format.js';
 import { openingName } from './openings.js';
 import { t, has, lookup, setLanguage, language, intlLocale, onLanguageChange, LANGUAGES } from './i18n.js';
-import { displaySan, displaySanInText } from './notation.js';
+import { displaySan, sanHtml, sanTextHtml, setNotation } from './notation.js';
+import { soundFor, createSoundPlayer } from './sounds.js';
+import { parseTypedMove, moveWords, moveAnnouncement, turnWords, describePosition } from './board-access.js';
 import { explainMove, bestMoveKind } from './explain.js';
 import {
   createGame, addMove, undoMoves, setSide, setResult, setTitle, replay, fenAt, canOverwrite,
@@ -45,6 +47,7 @@ const carried = Settings.carryOver(stored, storageArea); // the processor limit 
 stored = carried.stored;
 let settings = Settings.resolve(stored);
 setLanguage(settings.language);
+setNotation(settings.notation);
 
 // Theme, board color and motion. "Follow Windows" listens to the system and recolors at once,
 // including the desktop window's title bar buttons.
@@ -165,11 +168,13 @@ const S = {
   fullSummary: false,    // the full summary (table by category) is open
   legendOpen: false,     // "What does each category mean?" is open in the full summary
   whatsNew: null,        // version whose "What's new" card is on screen
+  threat: null,          // "Show threat": { fen, loading, uci, move } for the position on the board
+  boardMsg: null,        // the line under the board: { fen, render, cls } (typed move, threat, description)
 };
 
 // ---------------------------------------------------------------- Chess utilities
 const uciToObj = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
-const toRecord = m => ({ san: m.san, uci: m.from + m.to + (m.promotion || ''), from: m.from, to: m.to, fen: m.after, color: m.color });
+const toRecord = m => ({ san: m.san, uci: m.from + m.to + (m.promotion || ''), from: m.from, to: m.to, fen: m.after, before: m.before, color: m.color });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const colorName = c => (c === 'w' ? 'white' : 'black');
 const other = c => (c === 'w' ? 'b' : 'w');
@@ -203,10 +208,10 @@ function pvToSan(fen, pv, max = 16) {
   return out;
 }
 
-/** "12. Nf3" / "12… Nc6", with the piece letters of the interface language. */
+/** "12. Nf3" / "12… Nc6" as HTML, in the chosen notation (letters of the interface language or figurines). */
 function moveLabel(fenBefore, san) {
   const [, turn, , , , full] = fenBefore.split(' ');
-  return `${full}${turn === 'w' ? '.' : '…'} ${displaySan(san)}`;
+  return `${full}${turn === 'w' ? '.' : '…'} ${sanHtml(san)}`;
 }
 
 function terminalScore(c) {
@@ -411,6 +416,8 @@ function updateShapes() {
     shapes.push({ orig: m.to, customSvg: { html: badgeSvg(info.cls) } });
     for (const a of moveArrows(S.ply - 1)) shapes.push({ orig: a.uci.slice(0, 2), dest: a.uci.slice(2, 4), brush: a.kind });
   }
+  // "Show threat": the opponent's move as the red arrow (its text is under the board)
+  if (S.threat?.uci && S.threat.fen === fen) shapes.push({ orig: S.threat.uci.slice(0, 2), dest: S.threat.uci.slice(2, 4), brush: 'threat' });
   cg.setAutoShapes(shapes);
 }
 
@@ -442,19 +449,53 @@ async function onBoardMove(orig, dest) {
   }
   const rec = applyMove(fen, { from: orig, to: dest, promotion });
   if (!rec) return refresh();
-  if (practicing) return practiceMove(rec);
-  if (keyBoardState()) return keyReviewMove(rec);
+  playMove(rec);
+}
+
+/** A move made by the user (dragged, clicked or typed), sent where it belongs. */
+function playMove(rec) {
+  if (S.view === 'practice') return practiceMove(rec);
+  if (keyBoardState()) {
+    moveMade(rec); // a Retry in the review
+    return keyReviewMove(rec);
+  }
   userMove(rec);
+}
+
+// ---------------------------------------------------------------- Sounds and announcements
+// docs/design.md §4.3 and §9: one sound per move just played (never while navigating) and the move
+// in words for screen readers.
+const sounds = createSoundPlayer();
+let announceTimer;
+/** Says `text` in the board's aria-live region (cleared first, so the same text is said again). */
+function announce(text) {
+  const el = $('boardAnnounce');
+  el.textContent = '';
+  clearTimeout(announceTimer);
+  announceTimer = setTimeout(() => { el.textContent = text; }, 30);
+}
+/** A move was just played on the board (`rec` from applyMove): its sound and its announcement. */
+function moveMade(rec, { sound = true } = {}) {
+  if (!rec?.before) return;
+  if (sound && settings.sounds) {
+    const kind = soundFor(rec.san);
+    if (kind) sounds.play(kind);
+  }
+  try {
+    const move = new Chess(rec.before).move(uciToObj(rec.uci));
+    announce(moveAnnouncement(move));
+  } catch { /* not legal there: nothing to say */ }
 }
 
 // ---------------------------------------------------------------- Moves
 // A move made on the board. In the game: if it is the one that came next, go forward; if not, in
 // your own games it replaces the continuation and in imported ones it opens a variation (they are never changed).
 function userMove(rec) {
-  if (S.variation) { exploreMove(rec); return refresh(); } // redraw and analyze the new position
+  if (S.variation) { moveMade(rec, { sound: false }); exploreMove(rec); return refresh(); } // redraw and analyze the new position
   const next = S.game.moves[S.ply];
-  if (next?.uci === rec.uci) { S.ply++; return refresh(); }
-  if (!canOverwrite(S.game)) { S.variation = { basePly: S.ply, moves: [rec], ply: 1 }; return refresh(); }
+  if (next?.uci === rec.uci) { moveMade(rec, { sound: false }); S.ply++; return refresh(); }
+  if (!canOverwrite(S.game)) { moveMade(rec, { sound: false }); S.variation = { basePly: S.ply, moves: [rec], ply: 1 }; return refresh(); }
+  moveMade(rec); // playing: your own game changes
   stopReview();
   S.game = addMove(S.game, rec.uci, { atPly: S.ply });
   S.ply++;
@@ -520,6 +561,7 @@ function afterGameChange() {
   if (c.isGameOver() && !S.game.result) {
     const result = c.isCheckmate() ? (c.turn() === 'w' ? '0-1' : '1-0') : '1/2-1/2';
     S.game = setResult(S.game, result, endReason(c));
+    setTimeout(() => announce(resultWords(S.game.result)), 600); // after the move itself
   }
   recomputeAnalysis();
   scheduleSave();
@@ -578,6 +620,7 @@ async function botMove(color, fen, n, retry = 0) {
     return;
   }
   const followed = S.ply === n && !S.variation; // if you were looking at the end, you keep looking at it
+  moveMade(applyMove(fen, uci));
   S.game = addMove(S.game, uci);
   if (followed) S.ply = S.game.moves.length;
   afterGameChange();
@@ -728,7 +771,7 @@ const playingBot = () => hasBot() && hasHuman() && !S.game.result;
 let liveTimer, renderQueued = false;
 
 function wantLive() {
-  return (S.engineOn || S.bot.hint) && !S.review?.running && !S.batch && S.view === 'game' && !keyHides();
+  return (S.engineOn || S.bot.hint) && !S.review?.running && !S.batch && S.view === 'game' && !keyHides() && !S.threat?.loading;
 }
 
 // Stops the engine, unless it is analyzing history games (that is stopped separately)
@@ -806,7 +849,7 @@ function renderLive() {
       const san = pvToSan(fen, l.pv);
       const neg = l.score.mate != null ? l.score.win === 'b' : l.score.cp < 0;
       return `<div class="pv-line"><span class="pv-eval ${neg ? 'neg' : ''}">${formatScore(l.score)}</span>` +
-        `<span class="pv-moves">${san.map((m, j) => `${m.prefix ? `<span class="num">${m.prefix}</span>` : ''}<span class="mv" data-line="${i}" data-idx="${j}">${esc(displaySan(m.san))}</span>`).join(' ')}</span></div>`;
+        `<span class="pv-moves">${san.map((m, j) => `${m.prefix ? `<span class="num">${m.prefix}</span>` : ''}<span class="mv" data-line="${i}" data-idx="${j}">${sanHtml(m.san)}</span>`).join(' ')}</span></div>`;
     }).join('')
     : pvEmpty(t('app.engine.calculating'));
 }
@@ -999,7 +1042,7 @@ function renderComment() {
   if (!inf || keyReviewShown()) return card.classList.add('hidden');
   const m = mainMoves()[i], fenBefore = mainFen(i);
   const before = S.results[i]?.score, after = S.results[i + 1]?.score;
-  let html = `<div class="title">${badge(inf.cls)} <span>${esc(t('app.comment.title', { move: moveLabel(fenBefore, m.san), verb: CLASSES[inf.cls].verb }))}</span>
+  let html = `<div class="title">${badge(inf.cls)} <span>${t('app.comment.title', { move: moveLabel(fenBefore, m.san), verb: esc(CLASSES[inf.cls].verb) })}</span>
     <span class="evals">${formatScore(before)} → ${formatScore(after)}</span></div>`;
   const change = evalChangeText(i);
   if (change) html += `<div class="eval-change">${esc(change)}</div>`;
@@ -1013,17 +1056,17 @@ function renderComment() {
   }
   // Why: concrete causes taken from the engine lines (undefended piece, mate, material…)
   const why = explainMove({ fenBefore, uci: m.uci, color: m.color, cls: inf.cls, before: S.results[i], after: S.results[i + 1] });
-  if (why.good) html += `<div class="why good">${t('app.comment.goodWhy', { move: esc(displaySan(m.san)), text: esc(displaySanInText(why.good)) })}</div>`;
-  if (why.bad) html += `<div class="why bad">${esc(displaySanInText(why.bad))}</div>`;
+  if (why.good) html += `<div class="why good">${t('app.comment.goodWhy', { move: sanHtml(m.san), text: sanTextHtml(why.good) })}</div>`;
+  if (why.bad) html += `<div class="why bad">${sanTextHtml(why.bad)}</div>`;
   if (inf.best && inf.best !== m.uci && inf.cls !== 'book') {
     const line = pvToSan(fenBefore, inf.bestPv || [inf.best], 10);
-    const bestSan = esc(displaySan(line[0]?.san ?? inf.best));
+    const bestSan = sanHtml(line[0]?.san ?? inf.best);
     const showLine = `<button class="small" id="btnShowLine" data-icon-end="play">${esc(showLineLabel(why.betterKind))}</button>`;
     html += why.better
-      ? `<div class="why better">${t('app.comment.bestWhy', { move: bestSan, text: esc(displaySanInText(why.better)) })}</div>
+      ? `<div class="why better">${t('app.comment.bestWhy', { move: bestSan, text: sanTextHtml(why.better) })}</div>
         <div class="line">${showLine}</div>`
       : `<div class="detail">${t('app.comment.bestWas', { move: bestSan })}</div>
-        <div class="line">${line.map(x => `${x.prefix} ${esc(displaySan(x.san))}`).join(' ')}
+        <div class="line">${line.map(x => `${x.prefix} ${sanHtml(x.san)}`).join(' ')}
         ${showLine}</div>`;
   }
   html += arrowLegend(i);
@@ -1177,7 +1220,7 @@ function momentTexts(m) {
   const why = explainMove({ fenBefore, uci: mv.uci, color: m.color, cls: m.cls, before, after });
   const inf = S.analysis.info[m.ply];
   const pv = inf.bestPv || [inf.best];
-  const bestSan = inf.best ? displaySan(pvToSan(fenBefore, [inf.best])[0]?.san ?? inf.best) : '';
+  const bestSan = inf.best ? pvToSan(fenBefore, [inf.best])[0]?.san ?? inf.best : '';
   return { mv, fenBefore, why, inf, pv, bestSan, label: moveLabel(fenBefore, mv.san) };
 }
 
@@ -1212,31 +1255,31 @@ function renderKeyReview() {
   } else {
     const x = momentTexts(m);
     const who = m.mine === true ? 'mine' : m.mine === false ? 'theirs' : m.color;
-    const title = `<div class="title">${badge(m.cls)} <span>${esc(t(`app.keyReview.played.${who}`, { move: x.label, noun: t(`app.keyReview.noun.${m.cls}`) }))}</span></div>`;
+    const title = `<div class="title">${badge(m.cls)} <span>${t(`app.keyReview.played.${who}`, { move: x.label, noun: esc(t(`app.keyReview.noun.${m.cls}`)) })}</span></div>`;
     const change = evalChangeText(m.ply);
     const changeLine = change ? `<div class="eval-change">${esc(change)}</div>` : '';
-    const better = x.why.better ? displaySanInText(x.why.better) : null;
+    const better = x.why.better ? sanTextHtml(x.why.better) : null;
     if (r.state === 'explained') {
       body = title + changeLine;
       if (m.kind === 'great') {
         body += `<div class="why good">${x.why.good
-          ? t('app.comment.goodWhy', { move: esc(displaySan(x.mv.san)), text: esc(displaySanInText(x.why.good)) })
+          ? t('app.comment.goodWhy', { move: sanHtml(x.mv.san), text: sanTextHtml(x.why.good) })
           : esc(t(`app.keyReview.greatWhy.${m.cls}`))}</div>`;
         buttons = keyButton('line', showLineLabel(x.why.goodKind), { iconEnd: 'play' });
       } else if (m.retry) {
-        if (x.why.bad) body += `<div class="why bad">${esc(displaySanInText(x.why.bad))}</div>`;
+        if (x.why.bad) body += `<div class="why bad">${sanTextHtml(x.why.bad)}</div>`;
         buttons = keyButton('retry', t('app.keyReview.retry'), { primary: true, iconName: 'undo-2', title: t('app.keyReview.retryTip') })
           + keyButton('best', t('app.keyReview.showBest'));
       } else {
         if (x.bestSan) {
           body += `<div class="why better">${better
-            ? t('app.keyReview.shouldHaveWhy', { move: esc(x.bestSan), text: esc(better) })
-            : t('app.keyReview.shouldHave', { move: esc(x.bestSan) })}</div>`;
+            ? t('app.keyReview.shouldHaveWhy', { move: sanHtml(x.bestSan), text: better })
+            : t('app.keyReview.shouldHave', { move: sanHtml(x.bestSan) })}</div>`;
         }
         if (m.missedBy != null) {
           const reply = mainMoves()[m.missedBy];
           const replyLabel = moveLabel(mainFen(m.missedBy), reply.san);
-          body += `<div class="kr-missed">${esc(t(m.mine === false ? 'app.keyReview.notPunished' : 'app.keyReview.notPunishedSide', { move: replyLabel }))}
+          body += `<div class="kr-missed">${t(m.mine === false ? 'app.keyReview.notPunished' : 'app.keyReview.notPunishedSide', { move: replyLabel })}
             <button class="link-button" data-act="jump">${esc(t('app.keyReview.seeReply'))}</button></div>`;
         }
         if (x.bestSan) buttons = keyButton('line', showLineLabel(x.why.betterKind), { iconEnd: 'play' });
@@ -1261,13 +1304,13 @@ function renderKeyReview() {
     } else if (r.state === 'right') {
       const same = r.attempt === m.best;
       body = `<p class="kr-right" data-icon="circle-check"><strong>${esc(t('app.keyReview.right'))}</strong></p>`;
-      if (!same) body = `<p class="kr-right" data-icon="circle-check">${t('app.keyReview.rightOther', { move: esc(x.bestSan) })}</p>`;
-      if (better) body += `<div class="why better">${t('app.keyReview.betterWhy', { move: esc(x.bestSan), text: esc(better) })}</div>`;
+      if (!same) body = `<p class="kr-right" data-icon="circle-check">${t('app.keyReview.rightOther', { move: sanHtml(x.bestSan) })}</p>`;
+      if (better) body += `<div class="why better">${t('app.keyReview.betterWhy', { move: sanHtml(x.bestSan), text: better })}</div>`;
       buttons = keyButton('next', t('app.keyReview.next'), { primary: true, iconEnd: 'chevron-right', title: t('app.keyReview.nextTip') });
     } else if (r.state === 'solution') {
       body = title + `<div class="why better">${better
-        ? t('app.keyReview.solutionWhy', { move: esc(x.bestSan), text: esc(better) })
-        : t('app.keyReview.solution', { move: esc(x.bestSan) })}</div>`;
+        ? t('app.keyReview.solutionWhy', { move: sanHtml(x.bestSan), text: better })
+        : t('app.keyReview.solution', { move: sanHtml(x.bestSan) })}</div>`;
       buttons = keyButton('next', t('app.keyReview.next'), { primary: true, iconEnd: 'chevron-right', title: t('app.keyReview.nextTip') });
     }
   }
@@ -1368,7 +1411,7 @@ function renderBotHint() {
     const n = line.score?.mate != null ? Math.abs(line.score.mate) : null;
     el.textContent = kind ? KINDS[kind].hint(n) : t('app.keyReview.hintGeneric');
   } else if (step === 2) el.innerHTML = t('app.botHint.piece', { square: esc(u.slice(0, 2)) });
-  else el.innerHTML = t('app.botHint.move', { move: esc(displaySan(pvToSan(fen, [u])[0]?.san ?? u)) });
+  else el.innerHTML = t('app.botHint.move', { move: sanHtml(pvToSan(fen, [u])[0]?.san ?? u) });
 }
 
 function renderGraph() {
@@ -1434,7 +1477,7 @@ function moveRows(moves, startFen, activeIdx, cellAttrs, timing = null) {
     else if (i === 0) { html += `<div class="num">${num}.</div><div class="move">…</div>`; rowStart = -1; }
     const inf = S.analysis?.info[i];
     const showBadge = inf && ['brilliant', 'great', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'].includes(inf.cls);
-    html += `<div class="move ${i === activeIdx ? 'active' : ''}" data-san="${esc(m.san)}" ${cellAttrs(i)}${i === activeIdx ? ' aria-current="true"' : ''}><span>${esc(displaySan(m.san))}</span>${showBadge ? badge(inf.cls) : ''}</div>`;
+    html += `<div class="move ${i === activeIdx ? 'active' : ''}" data-san="${esc(m.san)}" ${cellAttrs(i)}${i === activeIdx ? ' aria-current="true"' : ''}><span>${sanHtml(m.san)}</span>${showBadge ? badge(inf.cls) : ''}</div>`;
     const rowEnds = m.color === 'b' || i === moves.length - 1;
     if (timing && rowEnds) {
       if (m.color === 'w') html += '<div class="move filler"></div>';
@@ -1486,7 +1529,7 @@ function renderVariation() {
   el.innerHTML = `<span class="label">${esc(t('app.moves.variation'))}</span>` + v.moves.map((m, i) => {
     const prefix = m.color === 'w' ? `${num}. ` : (i === 0 ? `${num}… ` : '');
     if (m.color === 'b') num++;
-    return `<span class="num">${prefix}</span><span class="mv ${i === v.ply - 1 ? 'active' : ''}" data-vply="${i + 1}">${esc(displaySan(m.san))}</span>`;
+    return `<span class="num">${prefix}</span><span class="mv ${i === v.ply - 1 ? 'active' : ''}" data-vply="${i + 1}">${sanHtml(m.san)}</span>`;
   }).join(' ') + `<button class="tertiary small" id="btnExitVar" data-icon="x">${esc(t('app.moves.backToGame'))}</button>`;
 }
 
@@ -1505,7 +1548,7 @@ function renderModeNotice() {
     $('btnModeNotice').textContent = t('app.moves.backToGame');
   } else {
     const ply = S.ply;
-    $('modeNoticeText').textContent = ply ? t('app.mode.earlier', { move: moveLabel(mainFen(ply - 1), mainMoves()[ply - 1].san) }) : t('app.mode.start');
+    $('modeNoticeText').innerHTML = ply ? t('app.mode.earlier', { move: moveLabel(mainFen(ply - 1), mainMoves()[ply - 1].san) }) : esc(t('app.mode.start'));
     $('btnModeNotice').textContent = t('app.mode.goToEnd');
   }
 }
@@ -2155,7 +2198,163 @@ function refresh() {
   renderStartHere();
   renderWhatsNew();
   renderTip();
+  renderBoardAccess();
 }
+
+// ---------------------------------------------------------------- Board accessibility (design.md §9)
+// "Your move" field, "Describe" and "Threat" under the board, with one message line for the three.
+
+/** Where a typed move would go: { fen, can } (can: it is your turn there), or null (editor). */
+function typingTarget() {
+  if (S.edit || S.view === 'new') return null;
+  if (S.view === 'practice') {
+    const cur = S.practice.cur;
+    return cur ? { fen: cur.fen, can: !cur.done && !cur.busy && turnOf(cur.fen) === cur.ex.color } : null;
+  }
+  const kb = keyBoardState();
+  if (kb) return { fen: kb.fen, can: kb.movable === turnOf(kb.fen) };
+  const fen = current().fen;
+  return { fen, can: canUserMove(fen) && !new Chess(fen).isGameOver() };
+}
+
+/** Shows a message under the board for the position `fen`; it goes when that position changes. */
+function boardMessage(fen, render, cls = '') {
+  S.boardMsg = { fen, render, cls };
+  renderBoardMessage();
+}
+
+function renderBoardMessage() {
+  const el = $('boardMessage');
+  const target = typingTarget();
+  const msg = S.boardMsg;
+  if (msg && (!target || msg.fen !== target.fen)) S.boardMsg = null;
+  const html = S.boardMsg ? S.boardMsg.render() : '';
+  if (el.innerHTML !== html) el.innerHTML = html;
+  el.className = `board-message ${S.boardMsg?.cls || ''}`;
+}
+
+/** The board's name for screen readers, the "Threat" button and the message line. */
+function renderBoardAccess() {
+  const target = typingTarget();
+  if (target?.fen) $('board').setAttribute('aria-label', t('app.board.name', { turn: turnWords(target.fen) }));
+  if (S.threat && (S.view !== 'game' || S.threat.fen !== current().fen)) S.threat = null;
+  const on = !!S.threat;
+  const btn = $('btnThreat');
+  btn.setAttribute('aria-pressed', String(on));
+  $('btnThreatLabel').textContent = t(on ? 'app.board.threatHide' : 'app.board.threat');
+  btn.title = t(on ? 'app.board.threatHideTip' : 'app.board.threatTip');
+  btn.disabled = S.view !== 'game' || keyHides();
+  $('typeMove').disabled = !target;
+  renderBoardMessage();
+}
+
+// ---- "Your move"
+function typedResult() {
+  const target = typingTarget();
+  const text = $('typeMove').value;
+  if (!target?.fen || !text.trim()) return { target, res: null };
+  return { target, res: parseTypedMove(text, target.fen) };
+}
+
+function typedMessage(text, res) {
+  if (res.ok) return { render: () => esc(t('app.access.preview', { move: moveWords(res.move) })), cls: '' };
+  const values = { text: text.trim() };
+  if (res.error === 'ambiguous') {
+    values.moves = res.matches.map(m => displaySan(m)).join(', ');
+    values.example = displaySan(res.matches[0]);
+  }
+  return { render: () => esc(t(`app.access.${res.error}`, values)), cls: 'error' };
+}
+
+function onTypeInput() {
+  const { target, res } = typedResult();
+  if (!res || res.error === 'empty') { S.boardMsg = null; return renderBoardMessage(); }
+  const text = $('typeMove').value;
+  const m = typedMessage(text, res);
+  boardMessage(target.fen, m.render, m.cls);
+}
+
+function onTypeEnter() {
+  const { target, res } = typedResult();
+  if (!res) return;
+  if (!res.ok) return onTypeInput();
+  if (!target.can) {
+    const playing = S.view === 'practice' || keyBoardState() || hasBot();
+    return boardMessage(target.fen, () => esc(t(playing ? 'app.access.notYourTurn' : 'app.access.notHere')), 'error');
+  }
+  const rec = applyMove(target.fen, { from: res.move.from, to: res.move.to, promotion: res.move.promotion });
+  if (!rec) return;
+  $('typeMove').value = '';
+  S.boardMsg = null;
+  playMove(rec);
+}
+
+// ---- "Describe"
+function describeBoard() {
+  const target = typingTarget();
+  if (!target?.fen) return;
+  const fen = target.fen;
+  boardMessage(fen, () => {
+    const d = describePosition(fen);
+    return esc(`${d.white} ${d.black} ${d.turn}`);
+  });
+}
+
+// ---- "Threat" (X): what the opponent would play if it were their turn, as the red arrow
+function nullMoveFen(fen) {
+  const parts = fen.split(' ');
+  parts[1] = parts[1] === 'w' ? 'b' : 'w';
+  parts[3] = '-';
+  return parts.join(' ');
+}
+
+async function toggleThreat() {
+  if (S.view !== 'game' || S.edit || keyHides()) return;
+  const fen = current().fen;
+  if (S.threat?.fen === fen) {
+    S.threat = null;
+    S.boardMsg = null;
+    return refresh();
+  }
+  const c = new Chess(fen);
+  if (c.isGameOver()) return boardMessage(fen, () => esc(t('app.threat.over')));
+  if (c.inCheck()) return boardMessage(fen, () => esc(t('app.threat.inCheck')));
+  if (!engineFree() || S.bot.thinking) return boardMessage(fen, () => esc(t('app.threat.busy')), 'error');
+  const threat = { fen, loading: true };
+  S.threat = threat;
+  boardMessage(fen, () => esc(t('app.threat.thinking')));
+  clearTimeout(liveTimer);
+  S.live = {};
+  stopEngine();
+  refresh();
+  const other = nullMoveFen(fen);
+  const res = await evalFen(other, 14);
+  if (S.threat !== threat) return;
+  threat.loading = false;
+  const uci = res?.pv?.[0];
+  let move = null;
+  try { move = uci ? new Chess(other).move(uciToObj(uci)) : null; } catch { /* not legal */ }
+  if (!move) {
+    S.threat = null;
+    boardMessage(fen, () => esc(t('app.threat.none')), 'error');
+    return refresh();
+  }
+  threat.uci = uci;
+  threat.move = move;
+  boardMessage(fen, () => t('app.threat.text', {
+    side: esc(t(`app.threat.side.${move.color === 'w' ? 'white' : 'black'}`)), move: sanHtml(move.san), words: esc(moveWords(move)),
+  }), 'threat');
+  announce(t('app.threat.text', { side: t(`app.threat.side.${move.color === 'w' ? 'white' : 'black'}`), move: displaySan(move.san), words: moveWords(move) }));
+  refresh();
+}
+
+$('btnThreat').onclick = () => toggleThreat();
+$('btnDescribe').onclick = () => describeBoard();
+$('typeMove').addEventListener('input', onTypeInput);
+$('typeMove').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); onTypeEnter(); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); $('typeMove').value = ''; S.boardMsg = null; renderBoardMessage(); $('typeMove').blur(); }
+});
 
 function switchView(view) {
   const wasEditing = !!S.edit, wasPracticing = S.view === 'practice';
@@ -2349,6 +2548,7 @@ async function practiceMove(rec) {
   const cur = S.practice.cur;
   if (!cur || cur.done || cur.busy) return updateBoard();
   if (cur.ex.kind === 'convert') return convertMove(rec);
+  moveMade(rec);
   cur.fen = rec.fen;
   cur.last = [rec.from, rec.to];
   cur.shapes = [];
@@ -2399,10 +2599,11 @@ async function opponentReply(uci) {
   const rec = applyMove(cur.fen, uci);
   cur.busy = false;
   if (!rec) return solvePractice();
+  moveMade(rec);
   cur.fen = cur.stepFen = rec.fen;
   cur.last = cur.stepLast = [rec.from, rec.to];
   cur.moves.push(rec.san);
-  cur.feedback = feedback('ok', () => esc(t('app.practice.opponentPlayed', { move: displaySan(rec.san), n })));
+  cur.feedback = feedback('ok', () => t('app.practice.opponentPlayed', { move: sanHtml(rec.san), n }));
   updateBoard();
   renderPractice();
 }
@@ -2413,6 +2614,7 @@ function practiceWrong(text) {
   cur.wrong++;
   cur.busy = true;
   cur.feedback = feedback('bad', () => esc(t('app.practice.wrong', { text: text() })));
+  announce(`${t('app.access.wrong')} ${text()}`);
   updateBoard();
   renderPractice();
   setTimeout(() => {
@@ -2427,8 +2629,8 @@ function practiceWrong(text) {
 }
 
 const playedNote = ex => `<p class="played-note">${ex.bad
-  ? t('app.practice.playedWhy', { move: esc(moveLabel(ex.fen, ex.playedSan)), why: esc(displaySanInText(ex.bad)) })
-  : t('app.practice.played', { move: esc(moveLabel(ex.fen, ex.playedSan)) })}</p>`;
+  ? t('app.practice.playedWhy', { move: moveLabel(ex.fen, ex.playedSan), why: sanTextHtml(ex.bad) })
+  : t('app.practice.played', { move: moveLabel(ex.fen, ex.playedSan) })}</p>`;
 
 function solvePractice() {
   const cur = S.practice.cur;
@@ -2437,9 +2639,10 @@ function solvePractice() {
   const firstTry = cur.wrong === 0 && cur.hint < 2;
   saveAttempt(cur.ex.id, firstTry);
   const sameAsBest = cur.moves[0] === cur.ex.bestSan;
+  announce(t('app.access.correct'));
   cur.feedback = feedback('ok', () => {
     const ex = cur.ex;
-    const why = ex.better ? esc(t('app.practice.why', { move: displaySan(ex.bestSan), text: displaySanInText(ex.better) })) : '';
+    const why = ex.better ? t('app.practice.why', { move: sanHtml(ex.bestSan), text: sanTextHtml(ex.better) }) : '';
     return `<strong>${esc(t('app.practice.correct'))}</strong> ${esc(comeBackText(ex.id))}`
       + (why ? `<p>${sameAsBest ? why : t('app.practice.otherMove', { why })}</p>` : '')
       + playedNote(ex);
@@ -2474,15 +2677,15 @@ async function showPracticeSolution() {
     if (new Chess(fen).isGameOver()) break;
   }
   if (!recs.length) { cur.busy = false; return renderPractice(); }
-  const lineText = () => recs.map((r, i) => (i === 0 || r.before.split(' ')[1] === 'w' ? moveLabel(r.before, r.san) : displaySan(r.san))).join(' ');
+  const lineText = () => recs.map((r, i) => (i === 0 || r.before.split(' ')[1] === 'w' ? moveLabel(r.before, r.san) : sanHtml(r.san))).join(' ');
   cur.shapes = [{ orig: recs[0].from, dest: recs[0].to, brush: 'best' }];
   cur.feedback = feedback('info', () => {
     const ex = cur.ex;
-    const shown = esc(displaySan(recs[0].san));
+    const shown = sanHtml(recs[0].san);
     return (first && ex.better
-      ? t('app.practice.solutionWhy', { move: shown, why: esc(displaySanInText(ex.better)) })
+      ? t('app.practice.solutionWhy', { move: shown, why: sanTextHtml(ex.better) })
       : t('app.practice.solution', { move: shown }))
-      + (recs.length > 1 ? `<p class="solution-line">${t('app.practice.solutionLine', { line: esc(lineText()) })}</p>` : '')
+      + (recs.length > 1 ? `<p class="solution-line">${t('app.practice.solutionLine', { line: lineText() })}</p>` : '')
       + playedNote(ex);
   });
   updateBoard();
@@ -2571,6 +2774,7 @@ async function convertMove(rec) {
     return renderPractice();
   }
   const color = cur.ex.color;
+  moveMade(rec);
   cur.chess.move(uciToObj(rec.uci));
   cur.fen = cur.stepFen = rec.fen;
   cur.last = cur.stepLast = [rec.from, rec.to];
@@ -2615,6 +2819,7 @@ async function convertMove(rec) {
     updateBoard();
     return renderPractice();
   }
+  moveMade(reply);
   cur.chess.move(uciToObj(uci));
   cur.fen = cur.stepFen = reply.fen;
   cur.last = cur.stepLast = [reply.from, reply.to];
@@ -2624,18 +2829,19 @@ async function convertMove(rec) {
   cur.bestFen = reply.fen;
   if (cur.chess.isCheckmate()) return endConvert(false, () => t('app.practice.convert.mated'));
   if (cur.chess.isDraw()) return endConvert(false, () => drawText(cur.chess));
-  cur.feedback = feedback('ok', () => esc(`${convertProgress(cur, turns, score)} ${t('app.practice.convert.opponentPlayed', { move: displaySan(reply.san) })}`));
+  cur.feedback = feedback('ok', () => `${esc(convertProgress(cur, turns, score))} ${t('app.practice.convert.opponentPlayed', { move: sanHtml(reply.san) })}`);
   updateBoard();
   renderPractice();
 }
 
-const convertPlayedNote = ex => `<p class="played-note">${t(ex.result === '1/2-1/2' ? 'app.practice.convert.playedDraw' : 'app.practice.convert.playedLoss', { move: esc(moveLabel(ex.fen, ex.playedSan)) })}</p>`;
+const convertPlayedNote = ex => `<p class="played-note">${t(ex.result === '1/2-1/2' ? 'app.practice.convert.playedDraw' : 'app.practice.convert.playedLoss', { move: moveLabel(ex.fen, ex.playedSan) })}</p>`;
 
 function endConvert(passed, text) {
   const cur = S.practice.cur;
   cur.done = true;
   cur.busy = false;
   cur.passed = passed;
+  announce(text());
   saveAttempt(cur.ex.id, passed && cur.hint < 2 && !cur.helped);
   cur.feedback = feedback(passed ? 'ok' : 'bad', () => `<strong>${esc(text())}</strong> ${esc(comeBackText(cur.ex.id))}${convertPlayedNote(cur.ex)}`);
   updateBoard();
@@ -2689,7 +2895,7 @@ async function convertShowMove() {
   if (!rec) return renderPractice();
   cur.helped = true;
   cur.shapes = [{ orig: rec.from, dest: rec.to, brush: 'best' }];
-  cur.feedback = feedback('info', () => t('app.practice.convert.goodMove', { move: esc(displaySan(rec.san)) }));
+  cur.feedback = feedback('info', () => t('app.practice.convert.goodMove', { move: sanHtml(rec.san) }));
   updateBoard();
   renderPractice();
 }
@@ -2721,6 +2927,7 @@ async function openExerciseGame() {
 
 function renderPractice() {
   if (S.view !== 'practice') return;
+  renderBoardAccess();
   const P = S.practice, cur = P.cur;
   document.querySelectorAll('#practiceFilter button').forEach(b => b.classList.toggle('active', b.dataset.group === P.group));
   const show = (id, on) => $(id).classList.toggle('hidden', !on);
@@ -3342,9 +3549,13 @@ function applySettings(before) {
   if (changed('analysisDepth') && !S.review?.running) { $('reviewDepth').value = String(settings.analysisDepth); renderReviewButton(); }
   if (changed('maxCpu')) engine.setMaxCpu(settings.maxCpu);
   if (changed('singleKeys')) renderShortcuts();
+  if (changed('notation')) { setNotation(settings.notation); refresh(); renderPractice(); }
   if (changed('language')) setLanguage(settings.language); // redraws every text (onLanguageChange)
   renderSettings();
 }
+
+// A short opening in the chosen notation, next to the option
+const NOTATION_EXAMPLE = [['1.', 'e4'], ['', 'e5'], ['2.', 'Nf3'], ['', 'Nc6'], ['3.', 'Bb5'], ['', 'Qe7'], ['4.', 'O-O']];
 
 function openSettings(cat = null) {
   if (cat) settingsCat = cat;
@@ -3373,6 +3584,7 @@ function renderSettings() {
     reset.setAttribute('aria-label', t('app.settings.resetLabel', { option: name }));
     reset.title = t('app.settings.resetTip');
   }
+  $('notationExample').innerHTML = NOTATION_EXAMPLE.map(([n, san]) => (n ? `${n} ${sanHtml(san)}` : sanHtml(san))).join(' ');
   $('aboutVersion').textContent = status?.version ? t('app.settings.version', { version: status.version }) : 'Chess Helper';
   $('aboutEngine').textContent = status ? t('app.settings.engineInfo', { engine: status.engine }) : '';
   renderSettingsView();
@@ -3467,6 +3679,7 @@ const SHORTCUTS = [
   { keys: [['F']], what: 'flip', single: true },
   { keys: [['H']], what: 'history', single: true },
   { keys: [['L']], what: 'engine', single: true },
+  { keys: [['X']], what: 'threat', single: true },
   { keys: [['ctrl', 'F']], what: 'search' },
   { keys: [['ctrl', 'Z']], what: 'undo' },
   { keys: [['ctrl', 'O']], what: 'openFile' },
@@ -3619,6 +3832,7 @@ document.addEventListener('keydown', e => {
   const key = e.key.toLowerCase();
   if (e.key === '?') { e.preventDefault(); openShortcuts(); } else if (key === 'f') $('btnFlip').click();
   else if (key === 'h') { e.preventDefault(); toggleHistory(); } else if (key === 'l' && S.view === 'game' && !S.edit) setEngine(!S.engineOn);
+  else if (key === 'x' && S.view === 'game' && !S.edit) toggleThreat();
 });
 document.querySelector('.board-wrap').addEventListener('wheel', e => {
   if (S.view !== 'game') return;

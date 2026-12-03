@@ -116,7 +116,8 @@
   --layout-gap: var(--space-6);
   --layout-pad: var(--space-4);
   --board-room: 96px;
-  --board: min(calc(100vh - 184px), calc(100vw - var(--panel-max) - var(--board-room)));
+  /* 208 px of height around the board: title bar, tabs, the two player tags, the controls row and the message line */
+  --board: min(calc(100vh - 208px), calc(100vw - var(--panel-max) - var(--board-room)));
   color-scheme: dark;
 }
 
@@ -307,8 +308,44 @@ select {
 .player-tag .rating { color: var(--muted); font-weight: 400; }
 .player-tag .acc { font: var(--text-caption) var(--font-ui); padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--panel-2); color: var(--text); }
 
-.board-controls { display: flex; gap: var(--space-2); padding-left: calc(var(--evalbar-w) + var(--space-2)); }
-.board-controls button { --icon-size: var(--icon-md); flex: 1; padding: var(--space-1); }
+.board-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-left: calc(var(--evalbar-w) + var(--space-2)); }
+.board-controls button { --icon-size: var(--icon-md); flex: 1 1 32px; min-width: 32px; padding: var(--space-1); }
+/* "Threat" and "Describe" carry their word; "Your move" takes the rest of the row (docs/design.md §9) */
+.board-controls .threat-btn, .board-controls .describe-btn { flex: 0 0 auto; padding: var(--space-1) var(--space-2); }
+.threat-btn[aria-pressed="true"] { border-color: var(--arrow-threat); box-shadow: inset 0 0 0 1px var(--arrow-threat); }
+.type-move {
+  flex: 1 1 120px; min-width: 120px;
+  background: var(--bg-2);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  padding: var(--space-1) var(--space-2);
+}
+.board-message {
+  margin: 0; min-height: 20px;
+  padding-left: calc(var(--evalbar-w) + var(--space-2));
+  color: var(--text-2);
+  max-width: calc(var(--board) + var(--evalbar-w) + var(--space-2));
+}
+.board-message.error { color: var(--error-text); }
+.board-message.threat::before { content: ""; display: inline-block; width: 16px; height: 4px; margin-right: var(--space-2); vertical-align: middle; border-radius: var(--radius-pill); background: var(--arrow-threat); }
+/* Only for screen readers: the board's announcements and the field's label */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* Figurines (figurines.css): the letter is kept for copying and screen readers, its glyph is not painted */
+.fig {
+  display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -0.25em; margin: -0.1em 0;
+  overflow: hidden; text-indent: 2em; white-space: nowrap;
+  background-color: currentColor;
+  -webkit-mask: var(--fig) center / contain no-repeat; mask: var(--fig) center / contain no-repeat;
+  -webkit-mask-source-type: luminance; mask-mode: luminance;
+}
+.fig[data-piece="k"] { --fig: var(--fig-k); }
+.fig[data-piece="q"] { --fig: var(--fig-q); }
+.fig[data-piece="r"] { --fig: var(--fig-r); }
+.fig[data-piece="b"] { --fig: var(--fig-b); }
+.fig[data-piece="n"] { --fig: var(--fig-n); }
+.notation-example { margin: var(--space-2) 0 0; color: var(--text-2); }
+.notation-example .san { color: var(--text); font-weight: 600; margin-left: var(--space-1); }
 
 /* ---------- Evaluation bar ---------- */
 .evalbar {
@@ -661,6 +698,12 @@ button.game-item { width: 100%; text-align: left; border: none; border-left: 4px
 @media (max-width: 999px) {
   .brand-name { display: none; }
 }
+/* Narrow board (half screen and below): "Threat" and "Describe" keep only their icon on screen; the
+   word stays as their accessible name, and the tooltip says what they do */
+@media (max-width: 959px) {
+  .board-controls .threat-btn, .board-controls .describe-btn { flex: 1 1 32px; padding: var(--space-1); }
+  .board-controls .btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 /* Below 900 px (only in the browser: the window's minimum is 900): one column, the panel under the board */
 @media (max-width: 899px) {
   :root { --board: min(calc(100vw - 72px), 640px); }
@@ -809,7 +852,8 @@ details.more summary:hover { color: var(--text); }
 /* While the board is being set up there are no players and no game navigation: the editor's
    actions take the place of the navigation buttons, next to Flip */
 body.editing .player-tag { visibility: hidden; }
-body.editing #btnFirst, body.editing #btnPrev, body.editing #btnNext, body.editing #btnLast { display: none; }
+body.editing #btnFirst, body.editing #btnPrev, body.editing #btnNext, body.editing #btnLast,
+body.editing #btnThreat, body.editing .type-move, body.editing #btnDescribe, body.editing .board-message { display: none; }
 .editor-only { display: none; }
 body.editing .board-controls .editor-only { display: inline-flex; flex: 2; }
 
@@ -887,7 +931,8 @@ body.editing .board-controls .editor-only { display: inline-flex; flex: 2; }
 
 /* ---------- Practice ---------- */
 /* The evaluation bar and the game's tags keep their space; of the board controls only Flip applies */
-body.practicing .player-tag, body.practicing .evalbar, body.practicing .board-controls > :not(#btnFlip) { visibility: hidden; }
+body.practicing .player-tag, body.practicing .evalbar, body.practicing .board-controls > :is(#btnFirst, #btnPrev, #btnNext, #btnLast) { visibility: hidden; }
+body.practicing #btnThreat { display: none; }
 .practice-head h2 { margin-bottom: var(--space-1); }
 .practice-stats { margin: 0; color: var(--text-2); }
 .practice-total { margin: 0 0 var(--space-2); color: var(--muted); font: var(--text-caption) var(--font-ui); }
@@ -952,6 +997,27 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 }
 :root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {
   animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important;
+}
+
+/* ---------- Windows high contrast (forced-colors, docs/design.md §9) ----------
+   The interface takes the system colors; the board, the evaluation bar and the category icons keep
+   theirs, because without them the squares and the categories cannot be told apart. */
+@media (forced-colors: active) {
+  .cg-wrap, .board-preview, .evalbar, .cls-icon { forced-color-adjust: none; }
+  button, .chips button, .tabs button, .type-move { border: 1px solid ButtonText; }
+  button[aria-pressed="true"], .chips button.active, .tabs button.active { border-color: Highlight; outline: 2px solid Highlight; }
+  .card, dialog, .history, .notice, .toast, .banner { border: 1px solid CanvasText; }
+  /* Icons and figurines are masks painted with the text color: keep them painted */
+  [data-icon]::before, [data-icon-end]::after, .notice::before, .fig { forced-color-adjust: none; }
+  /* Switches: the knob in the text color, and on is the system highlight */
+  .notice::before { background-color: CanvasText; }
+  .switch span, .switch span::before { forced-color-adjust: none; }
+  .switch span { background: Canvas; border-color: ButtonText; }
+  .switch span::before { background: ButtonText; }
+  .switch input:checked + span { background: Highlight; border-color: Highlight; }
+  .switch input:checked + span::before { background: HighlightText; }
+  .board-message.threat::before { forced-color-adjust: none; }
+  :focus-visible { outline-color: Highlight; }
 }
 
 /* ---------- Errors: banner that stays until closed ---------- */

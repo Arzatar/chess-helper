@@ -8,9 +8,11 @@
 export const OPTIONS = {
   language: { default: 'en', values: ['en', 'es'] },
   theme: { default: 'dark', values: ['dark', 'light', 'system'] },
+  sounds: { default: true, values: [true, false] },
   board: { default: 'blue', values: ['blue', 'brown', 'green'] },
   squareCoords: { default: false, values: [false, true] },
   animation: { default: true, values: [true, false] },
+  notation: { default: 'letters', values: ['letters', 'figurines'] },
   analysisDepth: { default: 20, values: [16, 20, 24] },
   multipv: { default: 3, values: [1, 2, 3, 5] },
   liveDepth: { default: 30, values: [24, 30, 40, 0] }, // 0: no limit
