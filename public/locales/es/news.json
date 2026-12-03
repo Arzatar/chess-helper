@@ -2,6 +2,9 @@
   "title": "Novedades de la versión {version}",
   "close": "Cerrar las novedades",
   "notes": {
+    "1.16.0": [
+      "Nuevos sonidos de jugada: más graves y suaves, para que no cansen si juegas muchas partidas. Ahora vienen desactivados: actívalos en Configuración › General, donde también puedes elegir su volumen."
+    ],
     "1.15.0": [
       "Sonidos: un sonido corto cuando una pieza se mueve, captura o da jaque mientras juegas, practicas o reintentas un error. Puedes apagarlos en Ajustes › General.",
       "Figuras: en Ajustes › Tablero › Notación de jugadas puedes ver las piezas dibujadas (♘f3) en lugar de letras.",

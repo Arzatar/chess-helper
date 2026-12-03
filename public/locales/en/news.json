@@ -2,6 +2,9 @@
   "title": "What's new in version {version}",
   "close": "Close what's new",
   "notes": {
+    "1.16.0": [
+      "New move sounds: lower and softer, so they do not tire when you play many games. They are now off by default: turn them on in Settings › General, where you can also choose their volume."
+    ],
     "1.15.0": [
       "Sounds: a short sound when a piece moves, captures or gives check while you play, practice or retry a mistake. You can turn them off in Settings › General.",
       "Figurines: in Settings › Board › Move notation you can see the pieces drawn (♘f3) instead of letters.",

@@ -8,7 +8,7 @@
 export const OPTIONS = {
   language: { default: 'en', values: ['en', 'es'] },
   theme: { default: 'dark', values: ['dark', 'light', 'system'] },
-  sounds: { default: true, values: [true, false] },
+  sounds: { default: false, values: [false, true] }, // off until the user turns them on
   soundVolume: { default: 1, values: [1, 0.75, 0.5, 0.25] },
   board: { default: 'blue', values: ['blue', 'brown', 'green'] },
   squareCoords: { default: false, values: [false, true] },

@@ -38,6 +38,12 @@ export default async ({ app, page, ok, sleep, text, visible, lang, tr, pattern }
 
   await page.goto(app.base, { waitUntil: 'networkidle0' });
   await sleep(800);
+  // Sounds start off; they are turned on here for the checks that follow
+  await openSettings(page, 'general');
+  ok(!(await page.$eval('#settingsDialog input[name="sounds"]', i => i.checked)), 'Sounds are off by default');
+  await page.click('#settingsDialog [data-setting="sounds"] .switch'); await sleep(300);
+  await page.keyboard.press('Escape'); await sleep(200);
+  ok((await readSettings()).sounds === true, 'and can be turned on');
   ok(await page.$eval('#board', b => b.getAttribute('role') === 'img') && await page.$eval('#board', b => b.getAttribute('aria-label')) === tr('app.board.name', { turn: tr('app.access.whiteToMove') }),
     'the board is named, with whose turn it is');
 
@@ -121,15 +127,15 @@ export default async ({ app, page, ok, sleep, text, visible, lang, tr, pattern }
 
   // ---------------------------------------------------------------- Sounds off
   await openSettings(page, 'general');
-  await page.click('#settingsDialog [data-setting="sounds"] .switch'); await sleep(300);
+  await page.click('#settingsDialog [data-reset="sounds"]'); await sleep(300);
   await page.keyboard.press('Escape'); await sleep(200);
-  ok((await readSettings()).sounds === false, 'Sounds can be turned off');
+  ok(!('sounds' in await readSettings()), 'Reset turns Sounds off again (the default)');
   await clearSounds();
   await play('e5');
   const off = { moves: await moves(), sounds: await sounds() };
   ok(off.moves === 2 && off.sounds.length === 0, `with sounds off, a move plays none (${JSON.stringify(off)})`);
   await openSettings(page, 'general');
-  await page.click('#settingsDialog [data-reset="sounds"]'); await sleep(300);
+  await page.click('#settingsDialog [data-setting="sounds"] .switch'); await sleep(300);
   await page.keyboard.press('Escape'); await sleep(200);
 
   // ---------------------------------------------------------------- A game against a bot, typed
