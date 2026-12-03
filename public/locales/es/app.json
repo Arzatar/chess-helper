@@ -68,6 +68,9 @@
     "on": "Activado",
     "off": "Desactivado",
     "reduceMotionHint": "Las piezas saltan a su casilla y los paneles se abren sin deslizarse.",
+    "shortcuts": "Atajos de teclado",
+    "shortcutsHint": "Todas las teclas que puedes usar en la app. La tecla ? también abre esta lista.",
+    "shortcutsButton": "Ver los atajos",
     "singleKeys": "Atajos de una tecla (F, H, L, X, ?)",
     "singleKeysHint": "Apágalos si controlas el PC con la voz, para que una palabra dicha no los active sin querer. Las flechas y los atajos con Ctrl siguen funcionando.",
     "version": "Chess Helper, versión {version}",
@@ -85,14 +88,12 @@
     "history": "Historial",
     "historyTip": "Historial de partidas (H)",
     "historyTitle": "Historial de partidas",
-    "help": "Ayuda",
+    "contact": "Contacto",
+    "contactTip": "Informa un problema o sugiere una idea en GitHub (se abre en tu navegador)",
     "helpCheck": "Buscar actualizaciones",
     "helpLogs": "Abrir carpeta de registros",
     "helpProject": "Página del proyecto",
-    "update": "Instalar actualización",
-    "helpTip": "Ayuda: atajos de teclado, acerca de la app y actualizaciones",
-    "helpShortcuts": "Atajos de teclado",
-    "helpAbout": "Acerca de Chess Helper"
+    "update": "Instalar actualización"
   },
   "status": {
     "connecting": "Conectando…",

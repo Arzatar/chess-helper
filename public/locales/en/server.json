@@ -8,7 +8,7 @@
   "not-found": "That game does not exist. It may have been deleted.",
   "invalid-data": "Invalid data.",
   "save-failed": "Could not save. Check that the disk is not full and try again.",
-  "internal": "Something went wrong in the app. If it happens again, open the log folder from ? (Help).",
+  "internal": "Something went wrong in the app. If it happens again, open the logs folder from Settings › About.",
   "engine-error": "The engine could not finish that analysis. Try again.",
   "engine-crashed": "Stockfish closed unexpectedly (code {exitCode}).",
   "engine-missing": "Stockfish was not found at {path}. Reinstall the app (when developing: run npm run setup).",

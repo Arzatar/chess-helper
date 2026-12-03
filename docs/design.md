@@ -242,7 +242,7 @@ There are no sounds for right or wrong answers, game end or celebrations. These 
 
 ```
 ┌ Title bar (48 px) ───────────────────────────────────────────────────────────────┐
-│ [History]  Chess Helper  [Help]   Game · Play · Practice   ● Engine ready  [Settings]  ⤓  _ □ ✕ │
+│ [History]  Chess Helper   Game · Play · Practice   ● Engine ready  [Settings]  [Contact]  ⤓  _ □ ✕ │
 ├───────────────────────────────────────────────┬──────────────────────────────────┤
 │ top player · clock                             │ Card panel                       │
 │ ▌ ┌──────────── board ──────────────┐          │ (most important card on top)     │
@@ -407,7 +407,7 @@ The general parts (buttons, fields, menus, dialogs, toasts) follow the guide. On
 | Inline notice | Variation mode, editor problems, Practice answer, form errors | One component with 4 types (info, success, warning, error), always with icon and text [A14.7] |
 | Persistent banner | Errors with no field of origin (saving, reading a file, engine error) | Stays until the user closes it; "Details" for the technical text |
 | Toast | Confirmations only: "PGN copied", "Game deleted · Undo" | Top right, never covering the board navigation; pauses under the pointer; `aria-live` [A9] |
-| Menu | Help | Arrow keys to move, focus on the first item when opened, Esc to close [A11] |
+| Contact button | Top right, labeled "Contact"; opens the GitHub issues page in the browser. A plain link, not a menu (the Help menu was removed in 1.17.0: its items live in Settings). The update arrow appears to its right and moves it left | Owner's decision |
 | Evaluation bar | Advantage in the position | See §4.2 |
 | Move list | Game and variations | Two columns (number, White, Black); each move is a focusable button; category icon on the right; time column at 12 px [A2.7]; notation per §7.4 |
 | Engine line | Engine card | Evaluation + clickable moves at least 24 px tall [A2.3-3] |
@@ -569,7 +569,7 @@ Shortcuts appear in each button's tooltip ("Flip board (F)") and in a shortcut s
 | Esc | Close the panel, dialog or menu; leave the variation; drop the editor brush | Partial | |
 | Ctrl+O | Import from a PGN file | Exists | Desktop convention |
 | Ctrl+, | Settings | Exists | Desktop convention |
-| ? or Ctrl+/ | Shortcut sheet | Exists | Lichess (?), Discord (Ctrl+/). Detected by the typed character, so it works on Spanish keyboards too; also in the Help menu |
+| ? or Ctrl+/ | Shortcut sheet | Exists | Lichess (?), Discord (Ctrl+/). Detected by the typed character, so it works on Spanish keyboards too; also in Settings › Accessibility (See the shortcuts) |
 | Ctrl+= / Ctrl+− / Ctrl+0 | Zoom | Exists | Guide |
 
 **The space bar does not play the engine's move**, unlike Lichess: in an app for learning, revealing the solution with a key that is easy to hit by accident goes against principle 1.

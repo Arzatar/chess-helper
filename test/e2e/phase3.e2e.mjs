@@ -274,18 +274,21 @@ export default async ({ app, page, ok, sleep, seed, text, visible, lang, tr, pat
   await page.keyboard.press('?'); await sleep(300);
   ok(await page.$eval('#shortcutsDialog', d => d.open) && await page.$$eval('#shortcutsTable tr', e => e.length) >= 10, '? opens the shortcut sheet');
   await page.keyboard.press('Escape'); await sleep(200);
-  await page.focus('#btnHelp');
-  await page.keyboard.press('ArrowDown'); await sleep(200);
-  ok(await page.evaluate(() => document.activeElement?.dataset.act) === 'shortcuts', 'the Help menu opens with the arrow keys on its first item');
-  await page.keyboard.press('ArrowDown'); await sleep(100);
-  ok(await page.evaluate(() => document.activeElement?.dataset.act) === 'about', 'and the arrows move inside it');
+  // Contact: a plain button at the right of the bar that opens the issues page (no menu)
+  ok(await text('#btnContact') === tr('app.top.contact') && !(await page.$eval('#btnContact', b => b.hasAttribute('aria-haspopup'))), 'Contact is a labeled button, not a menu');
+  const order = await page.$eval('.topbar', bar => [...bar.children].filter(e => getComputedStyle(e).display !== 'none').map(e => e.id || e.className).slice(-2));
+  ok(order.join(' ') === 'btnSettings btnContact', `it is the last item at the right (${order.join(', ')})`);
+  const newTab = new Promise(resolve => page.browser().once('targetcreated', target => resolve(target)));
+  await page.click('#btnContact');
+  const target = await Promise.race([newTab, sleep(3000).then(() => null)]);
+  ok(target?.url() === 'https://github.com/Arzatar/chess-helper/issues', `it opens the issues page on GitHub (${target?.url()})`);
+  if (target) await (await target.page())?.close().catch(() => {});
+  // Keyboard shortcuts, formerly in the Help menu, are in Settings › Accessibility
+  await openSettings(page, 'accessibility');
+  await page.click('#btnShortcuts'); await sleep(300);
+  ok(await page.$eval('#shortcutsDialog', d => d.open), 'Settings › Accessibility › See the shortcuts opens the shortcut sheet');
   await page.keyboard.press('Escape'); await sleep(200);
-  ok(await page.$eval('#helpMenu', m => m.classList.contains('hidden')) && await page.evaluate(() => document.activeElement?.id) === 'btnHelp', 'Esc closes it and returns to Help');
-  await page.focus('#btnHelp');
-  await page.keyboard.press('Enter'); await sleep(200);
-  await page.keyboard.press('ArrowDown'); await sleep(100);
-  await page.keyboard.press('Enter'); await sleep(400);
-  ok(await page.$eval('#settingsDialog', d => d.open) && await visible('#settingsContent [data-cat="about"]'), 'Help › About opens Settings › About');
+  ok(!(await page.$eval('#shortcutsDialog', d => d.open)) && await page.$eval('#settingsDialog', d => d.open), 'Esc comes back to Settings');
   await page.keyboard.press('Escape'); await sleep(200);
 
   // ---------------------------------------------------------------- The last view is remembered

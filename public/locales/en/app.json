@@ -68,6 +68,9 @@
     "on": "On",
     "off": "Off",
     "reduceMotionHint": "Pieces jump to their square and panels open without sliding.",
+    "shortcuts": "Keyboard shortcuts",
+    "shortcutsHint": "Every key you can use in the app. The ? key also opens this list.",
+    "shortcutsButton": "See the shortcuts",
     "singleKeys": "Single-key shortcuts (F, H, L, X, ?)",
     "singleKeysHint": "Turn them off if you control the PC by voice, so a spoken word does not press them by accident. The arrow keys and the shortcuts with Ctrl keep working.",
     "version": "Chess Helper, version {version}",
@@ -85,14 +88,12 @@
     "history": "History",
     "historyTip": "Game history (H)",
     "historyTitle": "Game history",
-    "help": "Help",
+    "contact": "Contact",
+    "contactTip": "Report a problem or suggest an idea on GitHub (opens in your browser)",
     "helpCheck": "Check for updates",
     "helpLogs": "Open the logs folder",
     "helpProject": "Project page",
-    "update": "Install update",
-    "helpTip": "Help: keyboard shortcuts, about the app and updates",
-    "helpShortcuts": "Keyboard shortcuts",
-    "helpAbout": "About Chess Helper"
+    "update": "Install update"
   },
   "status": {
     "connecting": "Connecting…",

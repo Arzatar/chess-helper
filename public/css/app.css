@@ -956,27 +956,13 @@ body.practicing #btnThreat { display: none; }
 .title-actions { display: none; align-items: center; }
 body.desktop .title-actions { display: flex; }
 body:not(.desktop) .desktop-only { display: none; }
-.help-menu { margin-left: calc(-1 * var(--space-3)); }
 body.desktop .topbar {
   -webkit-app-region: drag;   /* drag the window from the bar (double click: maximize) */
   user-select: none;
   padding-right: calc(var(--controls-w, 138px) + var(--space-2)); /* room for minimize, maximize and close */
 }
 body.desktop .topbar button, body.desktop .topbar select, body.desktop .topbar input,
-body.desktop .topbar .engine-status, body.desktop .topbar .menu { -webkit-app-region: no-drag; }
-.help-menu { position: relative; }
-.help-menu .menu {
-  position: absolute; left: 0; top: calc(100% + var(--space-2)); z-index: 120;
-  min-width: 232px; padding: var(--space-1);
-  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-overlay);
-  box-shadow: var(--shadow-flyout);
-  display: flex; flex-direction: column;
-}
-.help-menu .menu.hidden { display: none; }
-.help-menu .menu button { background: none; border: none; text-align: left; padding: var(--space-2) var(--space-3); justify-content: flex-start; }
-.help-menu .menu button:hover, .help-menu .menu button:focus-visible { background: var(--surface-hover); }
-.help-menu .menu button span { flex: 1; }
-.help-menu .menu button kbd { margin-left: var(--space-4); }
+body.desktop .topbar .engine-status { -webkit-app-region: no-drag; }
 /* As in Discord: only the green arrow, no box; it appears only when a version is ready */
 .update-btn {
   width: 36px; height: 36px; padding: 0;

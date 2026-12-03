@@ -34,16 +34,6 @@
   <header class="topbar">
     <button class="tertiary history-toggle" id="btnHistory" data-icon="history" data-i18n="app.top.history" data-i18n-title="app.top.historyTip" title="Game history (H)">History</button>
     <div class="brand"><span class="brand-icon" data-icon="chess-knight" aria-hidden="true"></span> <span class="brand-name">Chess Helper</span> <small class="app-version" id="appVersion"></small></div>
-    <div class="help-menu">
-      <button class="tertiary help-btn" id="btnHelp" data-icon="circle-help" data-i18n-title="app.top.helpTip" title="Help: shortcuts, about and updates" aria-haspopup="menu" aria-expanded="false" aria-controls="helpMenu"><span data-i18n="app.top.help">Help</span></button>
-      <div class="menu hidden" id="helpMenu" role="menu" aria-labelledby="btnHelp">
-        <button data-act="shortcuts" role="menuitem" tabindex="-1" data-icon="keyboard"><span data-i18n="app.top.helpShortcuts">Keyboard shortcuts</span><kbd>?</kbd></button>
-        <button data-act="about" role="menuitem" tabindex="-1" data-icon="info"><span data-i18n="app.top.helpAbout">About Chess Helper</span></button>
-        <button data-act="check" role="menuitem" tabindex="-1" class="desktop-only" data-icon="download"><span data-i18n="app.top.helpCheck">Check for updates</span></button>
-        <button data-act="logs" role="menuitem" tabindex="-1" class="desktop-only" data-icon="folder-open"><span data-i18n="app.top.helpLogs">Open the logs folder</span></button>
-        <button data-act="project" role="menuitem" tabindex="-1" data-icon="external-link"><span data-i18n="app.top.helpProject">Project page</span></button>
-      </div>
-    </div>
     <nav class="tabs">
       <button data-view="game" class="active" data-i18n="app.tabs.game">Game</button>
       <button data-view="new" data-i18n="app.tabs.play">Play</button>
@@ -51,6 +41,9 @@
     </nav>
     <div class="engine-status" id="engineStatus" role="status"><span class="dot" aria-hidden="true"></span><span id="engineStatusText" data-i18n="app.status.connecting">Connecting…</span></div>
     <button class="tertiary icon-btn settings-btn" id="btnSettings" data-icon="settings" data-i18n-title="app.settings.open" data-i18n-aria-label="app.settings.open" aria-label="Settings"></button>
+    <!-- Contact: opens the project's issues page on GitHub in the browser (a plain link, not a menu).
+         It sits at the right; when an update is ready its arrow appears after it and moves it left. -->
+    <button class="tertiary contact-btn" id="btnContact" data-icon="message-circle" data-i18n-title="app.top.contactTip" title="Report a problem or suggest an idea on GitHub (opens in your browser)"><span data-i18n="app.top.contact">Contact</span></button>
     <!-- Desktop app only: update button next to the window buttons (only when one is ready) -->
     <div class="title-actions">
       <button class="update-btn hidden" id="btnUpdate" data-i18n-aria-label="app.top.update" aria-label="Install update">
@@ -492,6 +485,11 @@
 
         <section class="settings-group" data-cat="accessibility">
           <h3 data-i18n="app.settings.cat.accessibility">Accessibility</h3>
+          <div class="setting">
+            <span class="setting-label" data-i18n="app.settings.shortcuts">Keyboard shortcuts</span>
+            <p class="hint" data-i18n="app.settings.shortcutsHint">Every key you can use in the app. The ? key also opens this list.</p>
+            <div class="btn-row"><button type="button" id="btnShortcuts" data-icon="keyboard" data-i18n="app.settings.shortcutsButton">See the shortcuts</button></div>
+          </div>
           <fieldset class="setting" data-setting="reduceMotion">
             <legend data-i18n="app.settings.reduceMotion">Reduce motion</legend>
             <div class="setting-options">

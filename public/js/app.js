@@ -3307,6 +3307,7 @@ async function loadPgnFromDialog(review) {
 // ---------------------------------------------------------------- Events
 const desktop = window.desktop; // exposed by electron/preload.cjs; it does not exist in the browser
 const PROJECT_URL = 'https://github.com/Arzatar/chess-helper';
+const ISSUES_URL = `${PROJECT_URL}/issues`;
 
 document.querySelectorAll('.topbar .tabs button').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
 $('btnFirst').onclick = () => navigate('first');
@@ -3560,7 +3561,6 @@ const NOTATION_EXAMPLE = [['1.', 'e4'], ['', 'e5'], ['2.', 'Nf3'], ['', 'Nc6'], 
 
 function openSettings(cat = null) {
   if (cat) settingsCat = cat;
-  toggleHelp(false);
   $('settingsSearch').value = '';
   renderSettings();
   if (!$('settingsDialog').open) $('settingsDialog').showModal();
@@ -3649,6 +3649,7 @@ $('btnResetAll').onclick = resetAllSettings;
 $('btnAboutCheck').onclick = () => checkUpdatesNow();
 $('btnAboutLogs').onclick = () => desktop?.openLogs();
 $('btnAboutProject').onclick = () => openProject();
+$('btnShortcuts').onclick = () => openShortcuts(); // over Settings: Esc comes back to it
 $('btnAboutCopy').onclick = async () => {
   try { await navigator.clipboard.writeText(diagnostics()); toast(t('app.settings.diagnosticsCopied')); } catch { showError(t('app.settings.diagnosticsError')); }
 };
@@ -3700,61 +3701,16 @@ function renderShortcuts() {
 }
 
 function openShortcuts() {
-  toggleHelp(false);
   renderShortcuts();
   if (!$('shortcutsDialog').open) $('shortcutsDialog').showModal();
 }
 $('shortcutsClose').onclick = () => $('shortcutsDialog').close();
 
-// ---------------------------------------------------------------- Help menu
-// A labeled menu next to the app's name: arrow keys move, Esc closes and returns to the button.
-const helpItems = () => [...$('helpMenu').querySelectorAll('[role="menuitem"]')].filter(b => getComputedStyle(b).display !== 'none');
-
-function toggleHelp(open = $('helpMenu').classList.contains('hidden'), focusItem = 0) {
-  const wasOpen = !$('helpMenu').classList.contains('hidden');
-  $('helpMenu').classList.toggle('hidden', !open);
-  $('btnHelp').setAttribute('aria-expanded', String(open));
-  if (open) helpItems().at(focusItem)?.focus();
-  else if (wasOpen && $('helpMenu').contains(document.activeElement)) $('btnHelp').focus();
-}
-
+// ---------------------------------------------------------------- Contact
+// The Contact button opens the project's issues page in the browser, where people leave problems
+// and ideas (in the desktop app, main.js sends every new window to the system browser).
 const openProject = () => (desktop ? desktop.openProject() : window.open(PROJECT_URL, '_blank', 'noopener'));
-
-function helpAction(act) {
-  toggleHelp(false);
-  if (act === 'shortcuts') openShortcuts();
-  if (act === 'about') openSettings('about');
-  if (act === 'check') checkUpdatesNow();
-  if (act === 'logs') desktop?.openLogs();
-  if (act === 'project') openProject();
-}
-
-$('btnHelp').onclick = e => { e.stopPropagation(); toggleHelp(); };
-$('btnHelp').addEventListener('keydown', e => {
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault();
-    e.stopPropagation();
-    toggleHelp(true, e.key === 'ArrowDown' ? 0 : -1);
-  }
-});
-$('helpMenu').onclick = e => {
-  const act = e.target.closest('[data-act]')?.dataset.act;
-  if (act) helpAction(act);
-};
-$('helpMenu').addEventListener('keydown', e => {
-  const items = helpItems();
-  const i = items.indexOf(document.activeElement);
-  const go = n => { e.preventDefault(); items[(n + items.length) % items.length].focus(); };
-  if (e.key === 'ArrowDown') go(i + 1);
-  else if (e.key === 'ArrowUp') go(i - 1);
-  else if (e.key === 'Home') go(0);
-  else if (e.key === 'End') go(items.length - 1);
-  else if (e.key === 'Escape') { e.preventDefault(); toggleHelp(false); }
-  else if (e.key === 'Tab') toggleHelp(false);
-  else return;
-  e.stopPropagation(); // the game's arrow keys do not move while the menu is open
-});
-document.addEventListener('click', e => { if (!e.target.closest('.help-menu')) toggleHelp(false); });
+$('btnContact').onclick = () => window.open(ISSUES_URL, '_blank', 'noopener');
 
 // A language change redraws everything that has text, without reloading
 onLanguageChange(() => {
@@ -3820,7 +3776,6 @@ document.addEventListener('keydown', e => {
     if (main) { e.preventDefault(); main.click(); return; }
   }
   if (e.key === 'Escape') {
-    toggleHelp(false);
     if (S.edit?.brush) return setBrush(null);
     if (S.variation && S.view === 'game') return leaveVariation();
     return;
