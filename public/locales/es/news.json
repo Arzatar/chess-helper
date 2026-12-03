@@ -2,6 +2,9 @@
   "title": "Novedades de la versión {version}",
   "close": "Cerrar las novedades",
   "notes": {
+    "1.17.0": [
+      "\"Contacto\", arriba a la derecha, abre la página donde puedes informar un problema o sugerir una idea. Reemplaza al menú Ayuda: los atajos de teclado ahora están en Configuración › Accesibilidad, y las actualizaciones y la carpeta de registros en Configuración › Acerca de."
+    ],
     "1.16.0": [
       "Nuevos sonidos de jugada: más graves y suaves, para que no cansen si juegas muchas partidas. Ahora vienen desactivados: actívalos en Configuración › General, donde también puedes elegir su volumen."
     ],

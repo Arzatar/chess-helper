@@ -2,6 +2,9 @@
   "title": "What's new in version {version}",
   "close": "Close what's new",
   "notes": {
+    "1.17.0": [
+      "\"Contact\", at the top right, opens the page where you can report a problem or suggest an idea. It replaces the Help menu: the keyboard shortcuts are now in Settings › Accessibility, and updates and the logs folder in Settings › About."
+    ],
     "1.16.0": [
       "New move sounds: lower and softer, so they do not tire when you play many games. They are now off by default: turn them on in Settings › General, where you can also choose their volume."
     ],

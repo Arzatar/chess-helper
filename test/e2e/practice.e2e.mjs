@@ -242,7 +242,9 @@ export default async ({ app, page, ok, sleep, seed, text, lang, tr, pattern }) =
   ok(!(await page.$eval('#practiceGame', e => e.classList.contains('hidden'))), 'Practice shows which game is being practiced');
   ok(+(await page.$eval('#practiceStats', e => e.dataset.total)) === expected, `only that game's exercises (${expected})`);
   // The game's exercises may all be done for today (the earlier steps solve some): Keep practicing
-  if (await visible('#btnPracticeAhead')) { await page.click('#btnPracticeAhead'); await sleep(600); }
+  // (Practice may still be redrawing: wait for it, then click through the page, which never misses)
+  await sleep(400);
+  if (await visible('#btnPracticeAhead')) { await page.$eval('#btnPracticeAhead', b => b.click()); await sleep(600); }
   const shownId = await page.$eval('#practiceSource', e => e.dataset.exercise);
   ok(all.find(x => x.id === shownId)?.gameId === target.id, 'the exercise is from that game');
   await page.click('#btnPracticeAllGames'); await sleep(800);
