@@ -386,6 +386,17 @@
             <p class="hint" data-i18n="app.settings.soundsHint">A short sound when a piece moves, captures or gives check while you play, practice or retry a mistake. Never while you step through a game.</p>
             <button type="button" class="tertiary small setting-reset" data-reset="sounds" data-icon="rotate-ccw" data-i18n="app.settings.reset">Reset</button>
           </div>
+          <fieldset class="setting" data-setting="soundVolume">
+            <legend data-i18n="app.settings.soundVolume">Sound volume</legend>
+            <div class="setting-options">
+              <label><input type="radio" name="soundVolume" value="1"> <span data-pct="1">100%</span></label>
+              <label><input type="radio" name="soundVolume" value="0.75"> <span data-pct="0.75">75%</span></label>
+              <label><input type="radio" name="soundVolume" value="0.5"> <span data-pct="0.5">50%</span></label>
+              <label><input type="radio" name="soundVolume" value="0.25"> <span data-pct="0.25">25%</span></label>
+            </div>
+            <p class="hint" data-i18n="app.settings.soundVolumeHint">How loud the move sounds are. 100% is already soft; lower it if you play many games in a row.</p>
+            <button type="button" class="tertiary small setting-reset" data-reset="soundVolume" data-icon="rotate-ccw" data-i18n="app.settings.reset">Reset</button>
+          </fieldset>
         </section>
 
         <section class="settings-group" data-cat="board">

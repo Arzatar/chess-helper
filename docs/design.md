@@ -229,10 +229,10 @@ Blue is equal to or better than brown for every arrow that carries meaning. The 
 | Which sounds | Three: **move**, **capture** and **check**. Castling and promotion use the move sound. One sound per move, by priority: check, then capture, then move. |
 | When | When playing (against a bot or in your own games on the Play tab), in Practice, and when you try a move yourself during a guided-review Retry. Both your moves and the opponent's replies. |
 | Never | When stepping through a game (arrows, mouse wheel, clicking the move list or the chart), when importing or analyzing, for engine lines, at startup, or for errors. Sound marks a move just made on the board, not navigation. |
-| Length and volume | Short (300 ms or less) and soft, below the system volume. A new sound cuts the previous one; they never pile up. |
-| Switch | Settings › General › Sounds, **on by default**. Applies instantly. |
+| Length and volume | Short (500 ms or less) and soft: they repeat on every move, so they must not tire. Low tones (250–500 Hz) with no bright overtones and a gentle start, never a click or a high note. 100% plays at half the 1.15.0 level (the owner found that one too loud and too sharp). A new sound cuts the previous one; they never pile up. |
+| Switch and volume | Settings › General › Sounds, **on by default**, and Sound volume: **100%** · 75% · 50% · 25%. Both apply instantly. |
 | Visual equivalent | Always: the piece moves, the capture removes a piece, check shows the red glow and the word "Check" (§9). Nothing is communicated only by sound. |
-| Files | Bundled with the app (no download), in a free license compatible with GPL-3.0; the source and license are noted in the README. They are synthesized by `scripts/make-sounds.mjs` (a soft wooden tock, two knocks, a two-note chime), so they are part of the project under GPL-3.0. |
+| Files | Bundled with the app (no download), in a free license compatible with GPL-3.0; the source and license are noted in the README. They are synthesized by `scripts/make-sounds.mjs` (a low felt tock, the same twice, two round notes rising a third), so they are part of the project under GPL-3.0. |
 
 There are no sounds for right or wrong answers, game end or celebrations. These could be added later with the same switch.
 
@@ -377,6 +377,7 @@ A page with categories, a search box at the top and instant changes (GUIA.md ›
 | **General** | Language | **English** · Español. Changes the whole interface instantly, including the move letters. Only the interface: saved games, PGN files and names are not translated. |
 | | Theme | **Dark** · Light · Follow Windows |
 | | Sounds | **On** · Off (move, capture and check while playing and practicing) |
+| | Sound volume | **100%** · 75% · 50% · 25% (100% is already soft) |
 | **Board** | Board color | **Blue** · Brown · Green, shown as small board previews |
 | | Move notation | **Letters** (Ng5 in English, Cg5 in Spanish) · Figurines (♞g5), with a live example |
 | | Coordinates on every square | On · **Off** |

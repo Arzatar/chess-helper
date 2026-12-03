@@ -1,6 +1,8 @@
 // Makes the move sounds in public/sounds (docs/design.md §4.3): move, capture and check. They are
 // synthesized here, not recorded or downloaded, so they are part of this project and share its
-// license (GPL-3.0). Short (300 ms or less) and soft. Run with: node scripts/make-sounds.mjs
+// license (GPL-3.0). They repeat on every move, so they are low and soft: tones between 250 and
+// 500 Hz with no bright overtones, a gentle start instead of a click, and a dull thud of noise
+// filtered below ~200 Hz. Run with: node scripts/make-sounds.mjs
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -11,15 +13,29 @@ const OUT = fileURLToPath(new URL('../public/sounds/', import.meta.url));
 let seed = 12345;
 const noise = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x3fffffff - 1; };
 
-/** A damped sine: frequency (Hz), decay time (s), amplitude, start (s). */
-const tone = (f, decay, amp, start = 0) => t => (t < start ? 0 : amp * Math.exp(-(t - start) / decay) * Math.sin(2 * Math.PI * f * (t - start)));
-/** A short burst of filtered noise (the "click" of wood on wood). */
-function click(decay, amp, start = 0, smooth = 0.35) {
+/**
+ * A soft tone: frequency (Hz), decay time (s), amplitude, start (s). It rises over `attack` seconds
+ * (no click) and its pitch settles from slightly above, like a felt mallet on wood.
+ */
+const soft = (f, decay, amp, start = 0, attack = 0.005, drop = 0.12) => {
+  let phase = 0, last = 0;
+  return t => {
+    if (t < start) return 0;
+    const u = t - start;
+    phase += 2 * Math.PI * f * (1 + drop * Math.exp(-u / 0.02)) * (u - last);
+    last = u;
+    const rise = u < attack ? 0.5 - 0.5 * Math.cos(Math.PI * u / attack) : 1;
+    return amp * rise * Math.exp(-u / decay) * Math.sin(phase);
+  };
+};
+/** A dull thud: noise filtered low (one-pole, ~200 Hz), with a soft start. */
+function thud(decay, amp, start = 0, smooth = 0.03) {
   let last = 0;
   return t => {
     if (t < start) return 0;
-    last += smooth * (noise() - last); // one-pole low-pass
-    return amp * Math.exp(-(t - start) / decay) * last;
+    const u = t - start;
+    last += smooth * (noise() - last);
+    return amp * Math.min(1, u / 0.003) * Math.exp(-u / decay) * last * 8;
   };
 }
 
@@ -30,8 +46,8 @@ function render(seconds, parts, peak) {
     const t = i / RATE;
     data[i] = parts.reduce((sum, p) => sum + p(t), 0);
   }
-  // Fade in over 1 ms and out over the last 15 ms, so there are no pops; then normalize to `peak`
-  const fadeIn = RATE * 0.001, fadeOut = RATE * 0.015;
+  // Fade in over 2 ms and out over the last 30 ms, so there are no pops; then normalize to `peak`
+  const fadeIn = RATE * 0.002, fadeOut = RATE * 0.03;
   for (let i = 0; i < n; i++) data[i] *= Math.min(1, i / fadeIn, (n - 1 - i) / fadeOut);
   const max = data.reduce((m, v) => Math.max(m, Math.abs(v)), 0) || 1;
   return data.map(v => (v / max) * peak);
@@ -48,12 +64,12 @@ function wav(samples) {
 }
 
 const SOUNDS = {
-  // A soft wooden "tock"
-  move: render(0.12, [click(0.004, 1), tone(1150, 0.018, 0.9), tone(520, 0.03, 0.6)], 0.55),
-  // Two quick, heavier knocks
-  capture: render(0.16, [click(0.006, 1), tone(820, 0.025, 0.8), tone(380, 0.04, 0.7), click(0.006, 0.8, 0.032), tone(700, 0.025, 0.6, 0.032)], 0.7),
-  // A short two-note chime (a fifth), still soft
-  check: render(0.3, [tone(988, 0.09, 0.6), tone(1480, 0.07, 0.35), tone(1319, 0.09, 0.5, 0.07), tone(1976, 0.06, 0.25, 0.07)], 0.45),
+  // A soft, low "tock", like a piece set down on a felt board
+  move: render(0.18, [soft(310, 0.045, 1), soft(620, 0.02, 0.12), thud(0.012, 0.35)], 0.29),
+  // The same, a little lower and fuller, twice: one piece leaves, the other lands
+  capture: render(0.24, [soft(260, 0.05, 1), thud(0.014, 0.4), soft(230, 0.055, 0.85, 0.055), thud(0.012, 0.3, 0.055)], 0.43),
+  // Two low, round notes rising a third (G4, B4): noticeable, never sharp
+  check: render(0.5, [soft(392, 0.14, 0.9, 0, 0.012, 0), soft(784, 0.05, 0.06, 0, 0.012, 0), soft(494, 0.16, 0.8, 0.1, 0.012, 0), soft(988, 0.05, 0.05, 0.1, 0.012, 0)], 0.37),
 };
 
 mkdirSync(OUT, { recursive: true });

@@ -36,11 +36,11 @@ The app **updates itself**, like Discord. When it opens, every hour while it sta
 - **Bots**: from ~400 Elo up to Stockfish's full strength, or an exact Elo. Includes undo, resign and a hint in steps (what to look for, which piece, the move).
 - **Going back**: in your own games, playing something else from an earlier position replaces the continuation; in imported games it opens a variation and the real game is left untouched.
 - **Under the board**: **Threat** (or X) draws as a red arrow what your opponent would play if it were their turn, with its name in words. **Your move** lets you play by typing (Nf3, e4, O-O; English or Spanish letters in either language), and says the move in words before you press Enter. **Describe** lists the pieces of each side. Moves just played, the end of a game and the answers in Practice are also read out to screen readers.
-- **Sounds**: a short sound for a move, a capture or a check while you play, in Practice and when you retry a mistake; never while you step through a game. They can be turned off in Settings › General.
+- **Sounds**: a short sound for a move, a capture or a check while you play, in Practice and when you retry a mistake; never while you step through a game. They are low and soft; Settings › General turns them off or lowers their volume.
 
 Shortcuts: ← → to move through the moves, ↑ ↓ (or Home / End) to go to the start or the end, F to flip the board, H for the history, L to turn the engine on or off, X to show the threat, Ctrl+F to search your games, Ctrl+Z to undo, Ctrl+O to open a .pgn file, Ctrl+, for Settings, and the mouse wheel over the board. Press ? (or Ctrl+/, or Help › Keyboard shortcuts) for the full list. The single-key ones can be turned off in Settings › Accessibility.
 
-**Settings** (Ctrl+,) has the theme (Dark, Light or Follow Windows), sounds, the board color (Blue, Brown or Green), the move notation (letters of the interface language, or figurines drawn with the board's pieces), the analysis and engine options, the processor limit and About. Every option applies at once and has Reset. Deleting a game or resigning acts at once and shows **Undo**; deleted games stay in a `trash` folder in the data folder for 30 days.
+**Settings** (Ctrl+,) has the theme (Dark, Light or Follow Windows), sounds and their volume, the board color (Blue, Brown or Green), the move notation (letters of the interface language, or figurines drawn with the board's pieces), the analysis and engine options, the processor limit and About. Every option applies at once and has Reset. Deleting a game or resigning acts at once and shows **Undo**; deleted games stay in a `trash` folder in the data folder for 30 days.
 
 ### How close it is to chess.com
 

@@ -15,11 +15,17 @@ export function soundFor(san, { navigating = false } = {}) {
   return 'move';
 }
 
+// The loudest the sounds play (Volume 100% in Settings): half of what 1.15.0 used, since they
+// repeat on every move. The Volume option scales it down from there.
+export const MAX_VOLUME = 0.3;
+
 /**
  * Plays the sounds. A new sound cuts the one that is still playing, so they never pile up.
- * `makeAudio` builds an audio element from a URL (the browser's Audio by default).
+ * `makeAudio` builds an audio element from a URL (the browser's Audio by default); `level` is the
+ * Volume setting, from 0 to 1.
  */
-export function createSoundPlayer({ makeAudio = src => new Audio(src), volume = 0.6 } = {}) {
+export function createSoundPlayer({ makeAudio = src => new Audio(src), level = 1 } = {}) {
+  let volume = MAX_VOLUME * level;
   const cache = new Map();
   let playing = null;
   const get = kind => {
@@ -32,6 +38,11 @@ export function createSoundPlayer({ makeAudio = src => new Audio(src), volume = 
     return cache.get(kind);
   };
   return {
+    /** Changes the volume (the Volume setting, 0 to 1), also of the sounds already loaded. */
+    setLevel(value) {
+      volume = MAX_VOLUME * value;
+      for (const audio of cache.values()) audio.volume = volume;
+    },
     /** Loads the files ahead, so the first move does not wait for them. */
     preload() { SOUNDS.forEach(get); },
     play(kind) {

@@ -32,6 +32,8 @@
     "themeHint": "The colors of the whole app. \"Follow Windows\" changes them when Windows switches between light and dark.",
     "sounds": "Sounds",
     "soundsHint": "A short sound when a piece moves, captures or gives check while you play, practice or retry a mistake. Never while you step through a game.",
+    "soundVolume": "Sound volume",
+    "soundVolumeHint": "How loud the move sounds are. 100% is already soft; lower it if you play many games in a row.",
     "board": "Board color",
     "boardBlue": "Blue",
     "boardBrown": "Brown",

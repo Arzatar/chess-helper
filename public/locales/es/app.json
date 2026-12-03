@@ -32,6 +32,8 @@
     "themeHint": "Los colores de toda la app. \"Como Windows\" los cambia cuando Windows pasa de claro a oscuro.",
     "sounds": "Sonidos",
     "soundsHint": "Un sonido corto cuando una pieza se mueve, captura o da jaque mientras juegas, practicas o reintentas un error. Nunca al recorrer una partida.",
+    "soundVolume": "Volumen de los sonidos",
+    "soundVolumeHint": "Qué tan fuerte suenan las jugadas. El 100% ya es suave; bájalo si juegas muchas partidas seguidas.",
     "board": "Color del tablero",
     "boardBlue": "Azul",
     "boardBrown": "Marrón",

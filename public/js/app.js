@@ -465,7 +465,7 @@ function playMove(rec) {
 // ---------------------------------------------------------------- Sounds and announcements
 // docs/design.md §4.3 and §9: one sound per move just played (never while navigating) and the move
 // in words for screen readers.
-const sounds = createSoundPlayer();
+const sounds = createSoundPlayer({ level: settings.soundVolume });
 let announceTimer;
 /** Says `text` in the board's aria-live region (cleared first, so the same text is said again). */
 function announce(text) {
@@ -3549,6 +3549,7 @@ function applySettings(before) {
   if (changed('analysisDepth') && !S.review?.running) { $('reviewDepth').value = String(settings.analysisDepth); renderReviewButton(); }
   if (changed('maxCpu')) engine.setMaxCpu(settings.maxCpu);
   if (changed('singleKeys')) renderShortcuts();
+  if (changed('soundVolume')) sounds.setLevel(settings.soundVolume);
   if (changed('notation')) { setNotation(settings.notation); refresh(); renderPractice(); }
   if (changed('language')) setLanguage(settings.language); // redraws every text (onLanguageChange)
   renderSettings();
