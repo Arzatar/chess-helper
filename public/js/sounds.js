@@ -15,9 +15,9 @@ export function soundFor(san, { navigating = false } = {}) {
   return 'move';
 }
 
-// The loudest the sounds play (Volume 100% in Settings): half of what 1.15.0 used, since they
+// The loudest the sounds play (Volume 100% in Settings): three quarters of what 1.15.0 used, since they
 // repeat on every move. The Volume option scales it down from there.
-export const MAX_VOLUME = 0.3;
+export const MAX_VOLUME = 0.45;
 
 /**
  * Plays the sounds. A new sound cuts the one that is still playing, so they never pile up.

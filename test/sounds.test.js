@@ -36,18 +36,18 @@ test('a new sound cuts the one still playing; the files are bundled', () => {
   for (const s of SOUNDS) assert.ok(existsSync(new URL(`../public/sounds/${s}.wav`, import.meta.url)), `${s}.wav`);
 });
 
-test('volume: 100% is half of the old level, and the Volume option lowers it', () => {
-  assert.equal(MAX_VOLUME, 0.3);
+test('volume: 100% is three quarters of the old level, and the Volume option lowers it', () => {
+  assert.equal(MAX_VOLUME, 0.45);
   assert.deepEqual(OPTIONS.soundVolume.values, [1, 0.75, 0.5, 0.25]);
   assert.equal(OPTIONS.soundVolume.default, 1);
   const made = [];
   const player = createSoundPlayer({ level: 0.5, makeAudio: src => { const a = { src, play: () => Promise.resolve(), pause() {} }; made.push(a); return a; } });
   player.play('move');
-  assert.equal(made[0].volume, 0.15);
+  assert.equal(made[0].volume, 0.225);
   player.setLevel(0.25);
-  assert.equal(made[0].volume, 0.075); // also the sounds already loaded
+  assert.equal(made[0].volume, 0.1125); // also the sounds already loaded
   player.play('check');
-  assert.equal(made[1].volume, 0.075);
+  assert.equal(made[1].volume, 0.1125);
 });
 
 test('the sounds are low and soft: almost nothing above 1 kHz, gentle start', () => {
